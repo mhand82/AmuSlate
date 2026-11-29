@@ -1,0 +1,36 @@
+name: Hardware or Enclosure Task
+description: Track wiring, Fusion 360 CAD, Bambu Studio PETG-CF prints, or magnet/battery fit
+title: "[Hardware/Enclosure]: "
+labels: ["hardware", "enclosure"]
+body:
+  - type: dropdown
+    id: subsystem
+    attributes:
+      label: Subsystem
+      options:
+        - ESP32-WROOM-32D + ESP32-L / ESP32-FTS02 Stack
+        - GDEY075T7-T01 Display + GT911 Touch
+        - DRV2605L + LRA Haptics
+        - 3000mAh LiPo + 6-Pin USB-C Breakout + Battery Sense
+        - Fusion 360 CAD / Bambu Studio PETG-CF Shell & Tambour Cover
+        - 1" x 1/4" Cylinder Neodymium Magnet Mounting
+    validations:
+      required: true
+
+  - type: textarea
+    id: measurements_changes
+    attributes:
+      label: Dimensions, Pinouts, or Tolerances
+      description: Record caliper readings (mm), GPIO pins, or slicer/CAD adjustments.
+      placeholder: "- Verify tambour groove clearance and keep magnets clear of LRA actuator"
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: safety_checks
+    attributes:
+      label: Pre-Build & Fit Checks
+      options:
+        - label: Confirmed 3.3V logic safety and SPI/I2C pin assignments in pins.h
+        - label: Checked clearance around GDEY075T7-T01, GT911, USB-C breakout, and 3000mAh battery
+        - label: Updated docs/hardware-specs.md or hardware/wiring-diagram.md if specs changed
