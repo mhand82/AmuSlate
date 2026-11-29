@@ -86,3 +86,16 @@ Following Amuslate's UI standard, the layout fits strictly within `800 × 480` w
 | [ Quit         ]  |   | CASH: $420 | EVENT: Muddy ridge road slows pace.  |   |
 |                   |   +---------------------------------------------------+   |
 +-------------------+-----------------------------------------------------------+
+#pragma once
+#include <stdint.h>
+#include "ui_config.h"
+
+namespace BootleggerHaptics {
+
+constexpr uint8_t EVENT_ACTION_TAP        = AmuslateUI::HAPTIC_TAP_LIGHT;    // Effect 1
+constexpr uint8_t EVENT_ADVANCE_LEG       = AmuslateUI::HAPTIC_MOVE_CONFIRM; // Effect 14
+constexpr uint8_t EVENT_BREAKDOWN_BLOCK   = AmuslateUI::HAPTIC_INVALID_MOVE; // Effect 47
+constexpr uint8_t EVENT_AMBUSH_TURN_READY = AmuslateUI::HAPTIC_TURN_NOTIFY;  // Effect 10
+constexpr uint8_t EVENT_RUN_OUTCOME       = AmuslateUI::HAPTIC_GAME_OVER;    // Effect 52
+
+} // namespace BootleggerHaptics
