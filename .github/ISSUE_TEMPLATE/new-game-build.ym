@@ -1,0 +1,47 @@
+name: New Amuslate Game Build
+description: Track rules, 800x480 E-ink UI, DRV2605L haptics, and save/network support for a game
+title: "[Game]: "
+labels: ["game", "firmware"]
+body:
+  - type: input
+    id: game_title
+    attributes:
+      label: Game Title & Category
+      description: Example - Backgammon (Grid & Strategy) or Uno (Card & Tile)
+      placeholder: "Backgammon - Grid & Strategy"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: target_stage
+    attributes:
+      label: Target Milestone
+      options:
+        - v.01 (Early Prototype)
+        - v.1 (Playable Baseline)
+        - Polish / AI / Multiplayer
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: amuslate_standards
+    attributes:
+      label: Amuslate Hardware & UI Checklist
+      options:
+        - label: Fits 800x480 GDEY075T7-T01 viewport with zero scrolling
+          required: true
+        - label: Uses left-rail navigation and >=44x44 px GT911 touch targets
+          required: true
+        - label: Clean HUD only (battery icon + percentage; zero hardware/MCU labels on screen)
+          required: true
+        - label: Uses DRV2605L LRA haptics for touch, valid moves, errors, and turns (no audio)
+          required: true
+        - label: Saves/loads state via LittleFS (/saves/<slug>.json) and respects 8-refresh full clear rule
+        - label: Supports 1P AI, single-screen 2P, ESP-NOW, or Supabase turn sync
+
+  - type: textarea
+    id: design_notes
+    attributes:
+      label: Rules, Board Layout & Haptic Notes
+      description: Outline board/card layout, AI or multiplayer flow, and special haptic cues.
+      placeholder: "- Board on left/center, digital dice roller in viewport\n- Effect 14 on move confirm, Effect 47 on invalid move"
