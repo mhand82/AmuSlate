@@ -9,16 +9,25 @@ Amuslate is a portable, refrigerator-mountable 7.5-inch E-ink tabletop gaming ta
 * **Multi-Mode Connectivity:** Offline AI opponents, local peer-to-peer play via ESP-NOW, and asynchronous cloud multiplayer backed by Supabase.
 * **Persistent State:** Automatic game state saving to LittleFS and RTC memory across deep-sleep cycles.
 
-## Game Library & Milestones
+## Game Library & Development Roadmap
+
+### Active Baselines & Prototypes
 | Game | Current Baseline | Status |
 | :--- | :--- | :--- |
-| **Chess** | `chess v.1` | Playable baseline (alpha-beta pruning AI, 1-ply/2-ply toggle) |
+| **Chess** | `chess v.1` | Playable baseline (4-tier AI, move log, undo prompt, ESP-NOW & Supabase) |
 | **Checkers** | `checkers v.1` | Playable baseline |
 | **Othello** | `Othello V.1` | Playable baseline |
-| **Connect Four** | `Connect Four V.1` | Playable baseline |
+| **Connect Four** | `Connect Four V.1` | Playable baseline (4/5/6-in-a-row modes, winner modal) |
 | **Battleship** | `battleship v.01` | Early prototype |
-| **Go** | `go v.01` | Early prototype |
-| **Prohibition Bootlegger** | Concept / Spec | Oregon Trail-inspired survival & ambush game (Solo Bootlegger, Solo Agent, 2-Player) |
+| **Go** | `go v.01` | Early prototype (includes interactive beginner tutorial) |
+| **Prohibition Bootlegger** | Spec / Concept | Oregon Trail-inspired survival & ambush game (`docs/game-design/prohibition-bootlegger.md`) |
+
+### Planned Backlog (Full Checklist in [`docs/game-roadmap.md`](docs/game-roadmap.md))
+* **Grid & Strategy:** Backgammon (with digital dice roller), Gomoku, Dots and Boxes, Tic-Tac-Toe
+* **Card & Tile (Hidden-Info / Pass & Play / Network):** Uno, Texas Hold'em Poker, Phase 10, Blackjack, Spades, Hearts, Scrabble, Mahjong, Rummikub, Dominoes
+* **Track, Dice & Story:** Ludo / Parcheesi, Yahtzee, Liar's Dice, Snakes and Ladders, Shared Community Wagon / Caravan Trail
+* **Hidden-Grid, Deduction & Tabletop:** Clue, The Resistance / Avalon, Catan, Ticket to Ride
+* **Casual & Daily Puzzles:** Wordle, Sudoku, Crosswords, Solitaire, Text-Based Choose-Your-Own-Adventure RPGs
 
 ## UI & Firmware Rules
 1. **Clean HUD:** Never display hardware component names, board titles, or technical specs anywhere on the game UI.
