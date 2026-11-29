@@ -1,0 +1,12 @@
+Category,Component,Model / Part Number,Quantity,Key Specifications,Notes
+Compute,Primary Microcontroller,ESP32-WROOM-32D,1,Dual-core LX6 240MHz / 4MB Flash / Wi-Fi + BT 4.2,Main system controller (no PSRAM; use paged rendering)
+Compute,Companion Carrier Board,ESP32-L,1,Breakout / carrier interface,Mounts ESP32-WROOM-32D
+Compute,Storage & Expansion Board,ESP32-FTS02,1,Integrated microSD card slot (SPI),Stores game assets and persistent board saves
+Display,7.5-inch Capacitive E-Ink Display,Good Display GDEY075T7-T01,1,800x480 resolution / pre-bonded GT911 capacitive touch,SPI display + I2C touch (0x5D / 0x14)
+Haptics,Haptic Motor Driver,DRV2605L,1,I2C haptic driver (0x5A) with built-in LRA waveform library,Shares I2C bus with GT911; replaces audio
+Haptics,Haptic Actuator,Linear Resonant Actuator (LRA),1,3.3V-compatible coin/rectangular LRA,Keep isolated from side neodymium magnets
+Power,Rechargeable Battery,YDL 3.7V 3000mAh LiPo,1,3.7V nominal / 4.2V full / 3000mAh capacity,Internal battery bay in PETG-CF housing
+Power,Charging Port Breakout,6-Pin USB-C Female Breakout Board,1,VBUS / GND / CC1 / CC2 / D+ / D-,Verify 5.1kOhm CC resistors for C-to-C charging
+Power,Battery Sense Resistors,100kOhm 1/4W Resistors,2,1% tolerance voltage divider (BAT+ to GPIO 34 to GND),Scales 4.2V max down to 2.1V for ADC1
+Enclosure,3D Printing Filament,PETG-CF (Carbon Fiber PETG),1,Sliced in Bambu Studio / Fusion 360 CAD design,Main housing + optional sliding tambour cover
+Mounting,Neodymium Magnets,1" x 1/4" Cylinder Neodymium Magnets,4,High-pull axial cylinder magnets spaced along side walls,Secures tablet vertically to refrigerator doors
