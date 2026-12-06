@@ -224,11 +224,13 @@ alter table public.device_checkins enable row level security;
 revoke all on all tables in schema public from anon, authenticated;
 
 -- Profiles: expose safe profile columns only; pin_hash must never be client-readable.
-grant insert, update on public.profiles to authenticated;
+grant insert (id, display_name, stay_logged_in_default)
+  on public.profiles to authenticated;
+grant update (display_name, stay_logged_in_default)
+  on public.profiles to authenticated;
 grant select (id, display_name, role, stay_logged_in_default, created_at)
   on public.profiles to authenticated;
 revoke update (role) on public.profiles from authenticated;
-revoke all (pin_hash) on public.profiles from anon, authenticated;
 
 create policy profiles_select_policy on public.profiles
   for select to authenticated
