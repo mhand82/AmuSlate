@@ -1,0 +1,7 @@
+# Edge Functions with custom device-token and dispatcher-secret authentication.
+# These endpoints validate their own credentials inside the handler.
+[functions.device-check-in]
+verify_jwt = false
+
+[functions.dispatch-location-alerts]
+verify_jwt = false
