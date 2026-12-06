@@ -14,7 +14,7 @@ This is not continuous GPS tracking. The ESP32 has no assumed GPS receiver. Loca
 4. The website displays a pending state such as "Location requested; waiting for the device to check in." It must not imply that a location is already known.
 5. Repeated clicks are idempotent. They must not create duplicate requests or duplicate alerts.
 
-The trigger must not be implemented as an unrestricted browser update to `public.devices`. The current initial schema has admin-only device policies and no device-owner relationship; owner-scoped access and a trusted RPC/Edge Function must be added before this flow can ship. Keep privileged Supabase keys server-side.
+The trigger is implemented by the owner-scoped `set_device_lost(p_device_id, p_is_lost)` RPC in the second migration. The website must call this RPC rather than update `public.devices` directly. The database rejects the lost-mode request with `location_tracking_opt_out` if tracking is disabled; lost mode never flips that preference. Keep privileged Supabase keys server-side.
 
 ## 2. Device behavior at next wake
 
@@ -26,7 +26,7 @@ At the next scheduled or user-initiated wake:
 4. Include the scan observations, battery percentage, firmware version, request/event identifier, and observation timestamp in the authenticated check-in.
 5. Queue the report durably until the server acknowledges it. Use an idempotency key so retries cannot create duplicate check-ins or alerts.
 6. Clear the local one-shot request only after the server acknowledges receipt. If the network is unavailable, retain the request and retry at a later wake with bounded backoff.
-7. Return to normal deep-sleep behavior. Lost mode must not keep the radio awake or prevent offline play.
+7. Return to normal deep-sleep behavior. While lost mode remains active and tracking remains enabled, each later successful wake-sync may perform another bounded scan so change-only alerts can be evaluated. Mark found stops further scans when the device receives the updated directives. Lost mode must not keep the radio awake or prevent offline play.
 
 The device should not show a lost-mode screen, emit haptics, or make sounds. Do not bypass normal wake limits, battery safeguards, or user-configured connectivity rules.
 
@@ -72,13 +72,13 @@ Do not store SSIDs, payloads, credentials, or unrelated user/game data. Bound th
 
 ### Server-side check-in record
 
-The existing `device_checkins` table already has `wifi_aps`, `resolved_location`, `location_changed`, and `checked_in_at` fields. Before production, define a validated JSON shape and add the missing operational fields through a new migration (for example, request ID, firmware version, resolution confidence/provider, and alert/deduplication state). Do not alter an already-applied migration.
+The second migration adds normalized location fields to `devices`, plus `device_location_events`, `device_alert_outbox`, and `device_audit_events`. Raw `device_checkins` remain unavailable to authenticated clients. The check-in Edge Function validates a compact BSSID/RSSI payload and rejects SSID/name fields. The alert outbox uses unique event keys and retries delivery. Firmware version and request IDs are not yet included in the schema and remain follow-up additions.
 
 BSSID values are persistent network identifiers and can reveal location patterns. Restrict raw observations to trusted server-side processing and authorized device owners, encrypt transport, minimize retention, and never expose raw scan data through public views or logs. Admin access should be audited. The current schema's admin-only check-in policy is a safe baseline; do not broaden it to all authenticated users.
 
 ## 6. Required backend boundaries
 
-Before implementation, add a device ownership model (for example, `devices.owner_id` referencing `profiles.id`) and enforce it in trusted server operations. A device must authenticate as that registered device; never trust a client-supplied `device_id` alone.
+The second migration adds `devices.owner_id`, one-time claim-code hashes, and per-device credential hashes. An operator provisions a claim-code hash; the owner claims the device through `claim_device`, which returns a random bearer token once. The check-in Edge Function validates that token against the stored hash before accepting payloads. Never trust a client-supplied `device_id` alone.
 
 Recommended server operations:
 
@@ -102,4 +102,4 @@ The device should not receive broad database write privileges. Use narrowly scop
 
 ## Current-schema gap summary
 
-The initial schema contains the beginnings of this feature (`devices.is_lost`, `request_location_next_wake`, `location_tracking_enabled`, and `device_checkins.wifi_aps/resolved_location/location_changed`). It does **not** yet contain device ownership, device authentication, an audit/event queue, location confidence/provider metadata, or change-alert deduplication. Its current device and check-in RLS policies are admin-only, and there is no Edge Function implementing the flow. This document is a design contract, not a claim that lost-device tracking is deployed.
+The initial schema contains the original device and check-in fields. The second migration and Edge Functions now provide the ownership/claim primitives, owner RPCs, per-device token verification, server-side location metadata, confirmation logic, audit events, and an alert outbox. These files are committed but are **not deployed** until the migration, function secrets, functions, provider adapter, and alert scheduler are configured in a Supabase project.
