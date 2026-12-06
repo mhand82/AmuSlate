@@ -48,6 +48,7 @@ create table if not exists public.device_alert_outbox (
   owner_id uuid not null references public.profiles(id) on delete cascade,
   status text not null default 'pending' check (status in ('pending', 'sending', 'delivered', 'failed')),
   attempts smallint not null default 0 check (attempts between 0 and 10),
+  claimed_at timestamptz,
   next_attempt_at timestamptz not null default now(),
   last_error text,
   delivered_at timestamptz,
@@ -168,6 +169,7 @@ as $$
 declare v_uid uuid := auth.uid(); v_owner uuid;
 begin
   if v_uid is null then raise exception 'authentication_required' using errcode = '28000'; end if;
+  if p_enabled is null then raise exception 'invalid_tracking_setting' using errcode = '22023'; end if;
   select owner_id into v_owner from public.devices where id = p_device_id for update;
   if not found or (v_owner is distinct from v_uid and not (select private.is_admin())) then
     raise exception 'device_not_owned' using errcode = '42501';
@@ -197,6 +199,7 @@ declare
   v_device public.devices%rowtype;
 begin
   if v_uid is null then raise exception 'authentication_required' using errcode = '28000'; end if;
+  if p_is_lost is null then raise exception 'invalid_lost_setting' using errcode = '22023'; end if;
   select * into v_device from public.devices where id = p_device_id for update;
   if not found or (v_device.owner_id is distinct from v_uid and not (select private.is_admin())) then
     raise exception 'device_not_owned' using errcode = '42501';
@@ -467,6 +470,10 @@ security definer
 set search_path = ''
 as $$
 begin
+  update public.device_alert_outbox
+     set status = 'pending', claimed_at = null
+   where status = 'sending' and claimed_at < now() - interval '10 minutes';
+
   return query
   with picked as (
     select o.id
@@ -480,7 +487,7 @@ begin
   ),
   claimed as (
     update public.device_alert_outbox o
-       set status = 'sending', attempts = attempts + 1
+       set status = 'sending', attempts = attempts + 1, claimed_at = now()
       from picked
      where o.id = picked.id
      returning o.*
@@ -509,7 +516,8 @@ begin
                        else 'pending' end,
          next_attempt_at = now() + interval '5 minutes',
          last_error = case when p_success then null else left(coalesce(p_error, 'delivery_failed'), 500) end,
-         delivered_at = case when p_success then now() else null end
+         delivered_at = case when p_success then now() else null end,
+         claimed_at = null
    where id = p_outbox_id and status = 'sending';
 end;
 $$;
@@ -536,6 +544,7 @@ declare
   v_player public.match_players%rowtype;
 begin
   if auth.uid() is null then raise exception 'authentication_required' using errcode = '28000'; end if;
+  if p_expected_version is null then raise exception 'expected_version_required' using errcode = '22023'; end if;
   if p_public_state is null or jsonb_typeof(p_public_state) <> 'object'
      or pg_column_size(p_public_state) > 16384 then
     raise exception 'invalid_public_state' using errcode = '22023';
@@ -599,7 +608,7 @@ declare
   v_player public.match_players%rowtype;
 begin
   if auth.uid() is null then raise exception 'authentication_required' using errcode = '28000'; end if;
-  if p_mode not in ('self', 'end') then raise exception 'invalid_quit_mode' using errcode = '22023'; end if;
+  if p_mode is null or p_mode not in ('self', 'end') then raise exception 'invalid_quit_mode' using errcode = '22023'; end if;
 
   select * into v_match from public.matches where id = p_match_id for update;
   if not found then raise exception 'match_not_found' using errcode = 'P0002'; end if;
