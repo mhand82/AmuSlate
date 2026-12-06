@@ -42,5 +42,6 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205000002_device_security_location_and_match_rpcs.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/match_authorization_order.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/match_action_receipts.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/match_rpc_cutover.sql
       - name: Execute runtime assertions
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/match_receipts_runtime.sql
