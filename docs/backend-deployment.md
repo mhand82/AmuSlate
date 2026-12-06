@@ -13,7 +13,7 @@ Do not edit an already-applied migration. Use a new numbered migration for follo
 
 ## Device provisioning and claiming
 
-Each device must be provisioned by a trusted operator with a unique, one-time claim code. Generate a random claim code of at least 16 characters (32 random bytes recommended). In the Supabase SQL Editor, run the following with the real hardware UID and a one-time claim code, then deliver the claim code to the device owner through a separate secure channel:
+Each device must be provisioned by a trusted operator with a unique, one-time claim code. The signed-in owner must also have a corresponding `public.profiles` row; the original schema does not install an automatic Auth-to-profile trigger, so create that profile through the website's trusted signup flow (or the documented owner SQL bootstrap for test accounts) before claiming. Generate a random claim code of at least 16 characters (32 random bytes recommended). In the Supabase SQL Editor, run the following with the real hardware UID and a one-time claim code, then deliver the claim code to the device owner through a separate secure channel:
 
 ```sql
 insert into public.devices (hardware_uid, friendly_name, claim_code_hash)
