@@ -194,3 +194,11 @@ Backend compatibility is not complete until:
 - [ ] Gemini UI/turn-cue ZIP is reviewed against the OS Integration Contract and integrated in a dedicated PR.
 
 Until then, repository status remains **committed source / not deployed / not runtime-verified**.
+
+
+### Platform source links
+
+- [Supabase breaking changes and Data API exposure timeline](https://supabase.com/changelog?types=breaking-change)
+- [Supabase Data API changelog](https://supabase.com/changelog?tags=data+apis)
+- [Supabase CLI documentation](https://supabase.com/docs/reference/cli/introduction)
+- [Supabase Edge Functions documentation](https://supabase.com/docs/guides/functions)
