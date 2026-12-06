@@ -17,6 +17,7 @@ Deno.serve(async (req: Request) => {
     const webhookUrl = Deno.env.get("LOCATION_ALERT_WEBHOOK_URL");
     const webhookSecret = Deno.env.get("LOCATION_ALERT_WEBHOOK_SECRET");
     if (!webhookUrl || !webhookSecret) return jsonResponse({ error: "alert_delivery_not_configured" }, 503);
+    if (new URL(webhookUrl).protocol !== "https:") return jsonResponse({ error: "https_webhook_required" }, 500);
 
     const { data: events, error } = await supabase.rpc("claim_pending_location_alerts", { p_limit: 20 });
     if (error) throw new Error("Unable to claim alert events");
