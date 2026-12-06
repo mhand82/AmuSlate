@@ -11,7 +11,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "unauthorized" }, 401);
     }
 
-    const supabase = createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"), {
+    const supabase = createClient(requireEnv("SUPABASE_URL"), (Deno.env.get("SUPABASE_SECRET_KEY") ?? requireEnv("SUPABASE_SERVICE_ROLE_KEY")), {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const webhookUrl = Deno.env.get("LOCATION_ALERT_WEBHOOK_URL");
