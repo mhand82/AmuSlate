@@ -2,7 +2,7 @@
 
 ## Display and rendering contract
 
-The primary display is an 800×480 E-Ink panel with four grayscale levels. Treat the display as a constrained, reflective, slow-refresh surface rather than a conventional LCD:
+The primary display is an 800×480 E-Ink panel with four grayscale levels. Treat it as a constrained, reflective, slow-refresh surface rather than a conventional LCD:
 
 - Design all screens for the fixed 800×480 landscape canvas.
 - Use only the four supported grayscale levels; avoid assumptions about full-color assets or gradients.
@@ -33,6 +33,10 @@ The device should spend most of its lifetime asleep. On wake:
 5. Persist the sync cursor/acknowledgement locally before returning to sleep.
 
 Use explicit timeouts, retry limits, backoff, and payload bounds. Network failure must not prevent offline play or destroy pending local moves. Queue outbound events durably before transmission; make server operations idempotent so a retry cannot duplicate a move or match result. Never embed Supabase service-role/secret keys in device firmware.
+
+## Lost-device and check-in flow
+
+The silent owner-triggered lost-device workflow, next-wake Wi-Fi scan, change-only location alerts, bounded LittleFS breadcrumbs, privacy constraints, and required backend gaps are specified in [Lost-device and check-in flow](lost-device-check-in.md). This is a design contract; it is not deployed by the initial schema alone.
 
 ## Dual-partition OTA guardrails
 
