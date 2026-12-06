@@ -226,7 +226,7 @@ begin
   return jsonb_build_object(
     'device_id', p_device_id,
     'is_lost', p_is_lost,
-    'request_location_next_wake', case when p_is_lost then true else false end,
+    'request_location_next_wake', case when p_is_lost then (not v_device.is_lost or v_device.request_location_next_wake) else false end,
     'location_tracking_enabled', v_device.location_tracking_enabled
   );
 end;
@@ -346,7 +346,7 @@ begin
           power(sin(radians(v_lon - v_device.last_location_lon) / 2), 2)
         ));
 
-        if v_distance >= 250 then
+        if v_distance >= greatest(250, coalesce(v_accuracy, 0) + coalesce(v_device.last_location_accuracy_m, 0)) then
           if v_device.candidate_location_lat is not null then
             v_candidate_distance := 6371000 * 2 * asin(sqrt(
               power(sin(radians(v_lat - v_device.candidate_location_lat) / 2), 2) +
