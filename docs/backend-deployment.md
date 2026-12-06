@@ -115,7 +115,7 @@ Configure a scheduler (Supabase Cron, CI scheduler, or an external scheduler) to
 
 ## Secrets and deployment
 
-Copy `supabase/.env.example` to a private file outside Git (or set the values in the Dashboard). Never put service-role keys, provider keys, dispatch secrets, or webhook secrets in browser code, firmware, or committed files.
+Copy `supabase/.env.example` to `supabase/.env` (ignored by Git) or set the values in the Dashboard. Prefer the current `SUPABASE_SECRET_KEY` server-side key; the function supports the legacy `SUPABASE_SERVICE_ROLE_KEY` as a fallback. Never put secret keys, provider keys, dispatch secrets, or webhook secrets in browser code, firmware, or committed files.
 
 Typical CLI workflow (check `supabase --help` for your installed CLI version; CLI v3 changes some local/remote defaults):
 
