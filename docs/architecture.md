@@ -60,3 +60,4 @@ Supabase provides cloud persistence and asynchronous multiplayer coordination. T
 - [Hardware specifications](hardware-specs.md)
 - [UI/UX guidelines](ui-ux-guidelines.md)
 - [Game roadmap](game-roadmap.md)
+- [Backend deployment and RPC guide](backend-deployment.md)
