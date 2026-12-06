@@ -20,14 +20,14 @@ uint32_t recordCrc(const std::string& record) {
     return computeCrc32(reinterpret_cast<const uint8_t*>(record.data()), kCrcOffset);
 }
 
-bool validPin(std::string_view pin) {
+}  // namespace
+
+bool isH2PinDigits(std::string_view pin) {
     return pin.size() >= 6 && pin.size() <= 12 &&
            std::all_of(pin.begin(), pin.end(), [](char digit) {
                return digit >= '0' && digit <= '9';
            });
 }
-
-}  // namespace
 
 Status H2PinRetryGuard::load(const std::string& account, uint8_t& remaining) {
     const auto path = retryPath(account);
@@ -70,7 +70,7 @@ Status H2PinRetryGuard::resetAfterVerifiedSignIn(const std::string& account,
 
 Status H2PinRetryGuard::verifyPin(const std::string& account, std::string_view pin,
                                  IH2PinMatcher& matcher) {
-    if (!isH2PlayerAccountId(account) || !validPin(pin)) return Status::BadArg;
+    if (!isH2PlayerAccountId(account) || !isH2PinDigits(pin)) return Status::BadArg;
     if (storage_.journalState() != JournalState::None) return Status::IoFail;
     if (!storage_.isMounted()) return Status::NotMounted;
     if (storage_.isOtaFrozen()) return Status::OtaFreeze;

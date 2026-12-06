@@ -1,4 +1,5 @@
 #include "amuslate/h2_esp32_auth_transport.h"
+#include "amuslate/h2_esp32_pin_store.h"
 #include "amuslate/h2_littlefs_files.h"
 #include "amuslate/h2_persistent_storage.h"
 
@@ -6,15 +7,22 @@
 // network setup. This image is a compiler/linker probe, not console firmware.
 namespace {
 amuslate::H2LittleFsFiles files;
-amuslate::H2PersistentStorage storage(files);
+amuslate::H2Esp32PinStore pinStore;
+amuslate::H2PersistentStorage storage(files, &pinStore);
 amuslate::H2Esp32AuthTransport transport(nullptr);
 amuslate::H2SupabaseAuth auth(transport, {}, {});
 amuslate::H2PlayerSession session(storage, auth);
 amuslate::H2Kernel kernel(storage, session);
+amuslate::H2ProtectedPin protectedPin(storage, pinStore);
 }
 
 void setup() {
+    const auto pinStatus = pinStore.begin();
+    kernel.switchUser("guest", true, "", 0);
     kernel.boot("guest", nullptr, 0);
+    if (pinStatus == amuslate::Status::Ok) {
+        protectedPin.verify("00000000-0000-0000-0000-000000000001", "000000");
+    }
 }
 
 void loop() {}

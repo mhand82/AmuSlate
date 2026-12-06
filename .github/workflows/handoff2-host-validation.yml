@@ -39,3 +39,16 @@ jobs:
           "$RUNNER_TEMP/amuslate-platformio/bin/pip" install platformio==6.1.18
           cp test/esp32_auth_link_probe.cpp src/esp32_auth_link_probe.cpp
           "$RUNNER_TEMP/amuslate-platformio/bin/pio" run -e esp32dev
+      - name: Compile the provisioned encrypted-NVS code path
+        working-directory: validation/handoff2/firmware
+        run: |
+          "$RUNNER_TEMP/amuslate-platformio/bin/pio" run -e esp32dev -t compiledb
+          python - <<'PY'
+          import json, os, pathlib, shlex, subprocess
+          commands = json.loads(pathlib.Path("compile_commands.json").read_text())
+          entry = next(c for c in commands if c["file"].endswith("src/core/h2_esp32_pin_store.cpp"))
+          args = entry.get("arguments") or shlex.split(entry["command"])
+          args[args.index("-o") + 1] = str(pathlib.Path(os.environ["RUNNER_TEMP"]) / "pin-store-secure-path.o")
+          subprocess.run(args + ["-DCONFIG_NVS_ENCRYPTION=1"], cwd=entry["directory"], check=True)
+          print("Encrypted NVS PIN store code path compiled")
+          PY

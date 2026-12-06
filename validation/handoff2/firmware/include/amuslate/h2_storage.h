@@ -3,6 +3,13 @@
 #include <vector>
 #include "amuslate/h2_types.h"
 namespace amuslate {
+class IH2AccountCredentialsCleanup {
+public:
+ virtual ~IH2AccountCredentialsCleanup() = default;
+ // Called only after the account cleanup journal is durable.
+ // Erasing a previously removed account must succeed.
+ virtual Status eraseAccountCredentials(const std::string& account) = 0;
+};
 class IH2Storage {public:
 virtual ~IH2Storage()=default;
 virtual Status mount()=0; virtual bool isMounted() const=0; virtual void setOtaFreeze(bool)=0; virtual bool isOtaFrozen() const=0; virtual JournalState journalState() const=0;

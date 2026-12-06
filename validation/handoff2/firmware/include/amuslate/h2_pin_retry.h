@@ -5,6 +5,8 @@
 
 namespace amuslate {
 
+bool isH2PinDigits(std::string_view pin);
+
 class IH2PinMatcher {
 public:
     virtual ~IH2PinMatcher() = default;
