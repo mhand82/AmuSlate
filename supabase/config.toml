@@ -1,3 +1,5 @@
+project_id = "amuslate"
+
 # Edge Functions with custom device-token and dispatcher-secret authentication.
 # These endpoints validate their own credentials inside the handler.
 [functions.device-check-in]
