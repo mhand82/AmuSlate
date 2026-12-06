@@ -56,8 +56,8 @@ std::string_view textField(ArduinoJson::JsonVariantConst value) {
 }  // namespace
 
 H2SupabaseAuth::H2SupabaseAuth(IH2AuthTransport& transport, std::string_view projectRef,
-                               std::string_view publishableKey)
-    : transport_(transport) {
+                               std::string_view publishableKey, bool enableReviewedMoveRpc)
+    : transport_(transport), moveRpcEnabled_(enableReviewedMoveRpc) {
     constexpr std::string_view prefix = "sb_publishable_";
     if (!validProjectRef(projectRef) || publishableKey.size() <= prefix.size() ||
         publishableKey.size() > 128 || publishableKey.substr(0, prefix.size()) != prefix ||
@@ -127,6 +127,19 @@ Status H2SupabaseAuth::revokePlayer(std::string_view credential) {
     std::string ignored;
     return authResponse(transport_.request(H2AuthRequest::LogoutLocal, issuer_ + "/logout?scope=local",
                        publishableKey_, credential, 0, ignored), 204);
+}
+
+int H2SupabaseAuth::submitMove(std::string_view bearer, const std::string& body,
+                              std::string& response) {
+    response.clear();
+    if (!moveRpcEnabled_ || issuer_.empty() || !trustedEpochSec() ||
+        body.empty() || body.size() > kMaxOutboxBytes) return -1;
+    std::string payload;
+    if (!readPayload(bearer, payload)) return -1;
+    const auto endpoint = issuer_.substr(0, issuer_.size() - sizeof("/auth/v1") + 1) +
+                          "/rest/v1/rpc/submit_move";
+    return transport_.postMove(endpoint, publishableKey_, bearer, body,
+                               H2MoveSync::kResponseLimit, response);
 }
 
 }  // namespace amuslate

@@ -14,8 +14,14 @@ public:
     uint64_t trustedEpochSec() const override;
     int request(H2AuthRequest method, const std::string& url, const std::string& publishableKey,
                 std::string_view bearer, size_t responseLimit, std::string& response) override;
+    int postMove(const std::string& url, const std::string& publishableKey,
+                 std::string_view bearer, const std::string& body,
+                 size_t responseLimit, std::string& response) override;
 
 private:
+    int perform(const std::string& url, const std::string& publishableKey,
+                std::string_view bearer, bool get, const std::string* body,
+                size_t responseLimit, std::string& response);
     const char* caPem_;
     uint64_t epochAnchor_ = 0;
     int64_t monotonicAnchor_ = 0;

@@ -1,5 +1,6 @@
 #include "amuslate/h2_auth_kernel.h"
 #include "amuslate/h2_move_request.h"
+#include "amuslate/h2_move_sync.h"
 #include "amuslate/h2_persistent_storage.h"
 
 #include <ArduinoJson.h>
@@ -17,6 +18,7 @@ constexpr const char* action = "bd387e3d-a470-490b-acd6-83d050f87ca3";
 class Files final : public H2DurableFiles {
 public:
     std::map<std::string, std::string> data;
+    bool failAckRemoval = false;
     bool mount() override { return true; }
     bool capacity(uint64_t& total, uint64_t& used) override {
         total = 1048576;
@@ -43,7 +45,11 @@ public:
         data.erase(it);
         return true;
     }
-    bool remove(const std::string& path) override { data.erase(path); return true; }
+    bool remove(const std::string& path) override {
+        if (failAckRemoval && path == "/h2o_0") return false;
+        data.erase(path);
+        return true;
+    }
 };
 
 class Session final : public IH2KernelSession {
@@ -58,9 +64,98 @@ public:
     }
     Status logout(bool, bool) override { return Status::Ok; }
 };
+
+class PlayerAuth final : public IH2PlayerAuth {
+public:
+    uint64_t now = 100;
+    Status verifyPlayer(std::string_view bearer, H2VerifiedPlayer& player) override {
+        if (bearer != "fixture-player") return Status::AuthRequired;
+        player = {account, 200};
+        return Status::Ok;
+    }
+    Status revokePlayer(std::string_view) override { return Status::Ok; }
+    uint64_t trustedEpochSec() const override { return now; }
+};
+
+class MoveTransport final : public IH2MoveTransport {
+public:
+    int http = -1;
+    std::string response;
+    std::string expectedBody;
+    unsigned calls = 0;
+
+    int submitMove(std::string_view bearer, const std::string& body, std::string& out) override {
+        assert(bearer == "fixture-player");
+        assert(body == expectedBody);
+        ++calls;
+        out = response;
+        return http;
+    }
+};
+
+void testMoveTransport() {
+    Files files;
+    H2PersistentStorage storage(files);
+    PlayerAuth auth;
+    H2PlayerSession session(storage, auth);
+    H2Kernel kernel(storage, session);
+    MoveTransport wire;
+    H2MoveSync sync(kernel, session, wire);
+    assert(sync.sendNext(account, match) == Status::AuthRequired && wire.calls == 0);
+    assert(session.signIn("fixture-player") == Status::Ok);
+    assert(kernel.boot(account, nullptr, 100).canPlay);
+    Checkpoint checkpoint;
+    checkpoint.ownerAccountId = account;
+    checkpoint.matchId = match;
+    checkpoint.stateVersion = 8;
+    checkpoint.activeSeat = 1;
+    checkpoint.publicJson = "{}";
+    assert(kernel.queueMultiplayerMove(account, checkpoint, action, 7, 100) == Status::Ok);
+    OutboxItem pending;
+    assert(kernel.nextPendingMove(account, match, pending) == Status::Ok);
+    wire.expectedBody = pending.payloadJson;
+    storage.setOtaFreeze(true);
+    assert(sync.sendNext(account, match) == Status::OtaFreeze && wire.calls == 0);
+    storage.setOtaFreeze(false);
+    assert(sync.sendNext(account, match) == Status::IoFail);
+    assert(kernel.nextPendingMove(account, match, pending) == Status::Ok);
+    wire.http = 200;
+    const auto ackStart = "{\"match_id\":\"" + std::string(match) + "\",\"action_id\":\"";
+    wire.response = ackStart + "wrong\",\"version\":8,\"active_seat\":1}";
+    assert(sync.sendNext(account, match) == Status::Corrupted);
+    assert(kernel.nextPendingMove(account, match, pending) == Status::Ok);
+    wire.response = ackStart + action + "\",\"version\":8,\"active_seat\":0}";
+    assert(sync.sendNext(account, match) == Status::BadVersion);
+    wire.response = ackStart + action + "\",\"version\":8,\"active_seat\":1}";
+    files.failAckRemoval = true;
+    assert(sync.sendNext(account, match) == Status::IoFail);
+    assert(files.exists("/h2ack") && files.exists("/h2o_0"));
+    assert(sync.sendNext(account, match) == Status::IoFail && wire.calls == 4);
+    files.failAckRemoval = false;
+    assert(kernel.boot(account, nullptr, 101).canPlay);
+    assert(kernel.nextPendingMove(account, match, pending) == Status::NotFound);
+    assert(kernel.loadMatch(account, match, checkpoint) == Status::Ok);
+    assert(checkpoint.ackedCloudVersion == 8);
+
+    const std::string next = "bd387e3d-a470-490b-acd6-83d050f87ca4";
+    checkpoint.stateVersion = 9;
+    assert(kernel.queueMultiplayerMove(account, checkpoint, next, 8, 101) == Status::Ok);
+    assert(kernel.nextPendingMove(account, match, pending) == Status::Ok);
+    wire.expectedBody = pending.payloadJson;
+    wire.http = 500;
+    wire.response = R"({"code":"40001"})";
+    assert(sync.sendNext(account, match) == Status::BadVersion);
+    std::vector<OutboxItem> outbox;
+    assert(storage.listOutbox(account, outbox) == Status::Ok && outbox.size() == 1);
+    assert(outbox[0].state == OutboxState::StaleConflict && outbox[0].lastError == 40001);
+    assert(outbox[0].payloadJson == wire.expectedBody);
+    assert(sync.sendNext(account, match) == Status::BadVersion && wire.calls == 5);
+    std::cout << "H2_MOVE_TRANSPORT_RECOVERY_PASS\n";
+}
 }  // namespace
 
 int main() {
+    testMoveTransport();
     Checkpoint checkpoint;
     checkpoint.ownerAccountId = account;
     checkpoint.matchId = match;

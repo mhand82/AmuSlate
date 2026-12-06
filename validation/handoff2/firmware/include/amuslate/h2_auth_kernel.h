@@ -44,6 +44,7 @@ public:
     uint32_t hapticsFired() const { return hapticsFired_; }
 
 private:
+    friend class H2MoveSync;
     Status accessStatus(const std::string& actor) const;
     IH2Storage& repo_;
     IH2KernelSession& session_;

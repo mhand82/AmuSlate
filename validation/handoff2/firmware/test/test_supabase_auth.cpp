@@ -61,6 +61,16 @@ public:
         return status;
     }
     uint64_t trustedEpochSec() const override { return now; }
+    int postMove(const std::string& url, const std::string& publishableKey,
+                 std::string_view bearer, const std::string& body,
+                 size_t limit, std::string& response) override {
+        ++calls;
+        assert(url == "https://abcdefghijklmnopqrst.supabase.co/rest/v1/rpc/submit_move");
+        assert(publishableKey == key && bearer == expectedBearer && body == "{}");
+        assert(limit == H2MoveSync::kResponseLimit);
+        response = "{}";
+        return status;
+    }
 };
 }  // namespace
 
@@ -120,5 +130,11 @@ int main() {
     assert(transport.lastRequest == H2AuthRequest::LogoutLocal);
     transport.status = 500;
     assert(auth.revokePlayer(valid) == Status::IoFail);
+    std::string reply;
+    calls = transport.calls;
+    assert(auth.submitMove(valid, "{}", reply) == -1 && transport.calls == calls);
+    H2SupabaseAuth candidate(transport, ref, key, true);
+    transport.status = 200;
+    assert(candidate.submitMove(valid, "{}", reply) == 200 && reply == "{}");
     std::cout << "H2_SUPABASE_AUTH_CONTRACT_PASS\n";
 }

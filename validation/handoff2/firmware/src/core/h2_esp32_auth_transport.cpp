@@ -53,6 +53,19 @@ uint64_t H2Esp32AuthTransport::trustedEpochSec() const {
 int H2Esp32AuthTransport::request(H2AuthRequest method, const std::string& url,
                                 const std::string& publishableKey, std::string_view bearer,
                                 size_t responseLimit, std::string& response) {
+    return perform(url, publishableKey, bearer, method == H2AuthRequest::GetUser,
+                   nullptr, responseLimit, response);
+}
+
+int H2Esp32AuthTransport::postMove(const std::string& url, const std::string& publishableKey,
+                                 std::string_view bearer, const std::string& body,
+                                 size_t responseLimit, std::string& response) {
+    return perform(url, publishableKey, bearer, false, &body, responseLimit, response);
+}
+
+int H2Esp32AuthTransport::perform(const std::string& url, const std::string& publishableKey,
+                                std::string_view bearer, bool get, const std::string* body,
+                                size_t responseLimit, std::string& response) {
     response.clear();
     const uint64_t trusted = trustedEpochSec();
     const auto wall = time(nullptr);
@@ -79,8 +92,18 @@ int H2Esp32AuthTransport::request(H2AuthRequest method, const std::string& url,
         for (size_t i = 0; i < authorization.length(); ++i) header[i] = 0;
     }
 
-    const int status = method == H2AuthRequest::GetUser ? http.GET() : http.sendRequest("POST");
-    if (status != 200 || method != H2AuthRequest::GetUser) return status;
+    int status;
+    if (body) {
+        http.addHeader("Content-Type", "application/json");
+        http.addHeader("Accept", "application/json");
+        // Arduino HTTPClient uses a mutable pointer for its read-only send buffer.
+        auto* data = reinterpret_cast<uint8_t*>(const_cast<char*>(body->data()));
+        status = http.sendRequest("POST", data, body->size());
+    } else {
+        status = get ? http.GET() : http.sendRequest("POST");
+    }
+    const bool readMoveError = body && status >= 400 && status <= 500;
+    if (responseLimit == 0 || (status != 200 && !readMoveError)) return status;
     const int length = http.getSize();
     if (length >= 0 && static_cast<size_t>(length) > responseLimit) return -1;
     BoundedResponse sink(response, responseLimit);

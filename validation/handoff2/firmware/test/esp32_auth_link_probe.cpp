@@ -13,6 +13,7 @@ amuslate::H2Esp32AuthTransport transport(nullptr);
 amuslate::H2SupabaseAuth auth(transport, {}, {});
 amuslate::H2PlayerSession session(storage, auth);
 amuslate::H2Kernel kernel(storage, session);
+amuslate::H2MoveSync moveSync(kernel, session, auth);
 amuslate::H2ProtectedPin protectedPin(storage, pinStore);
 }
 
@@ -20,6 +21,7 @@ void setup() {
     const auto pinStatus = pinStore.begin();
     kernel.switchUser("guest", true, "", 0);
     kernel.boot("guest", nullptr, 0);
+    moveSync.sendNext("guest", "00000000-0000-0000-0000-000000000001");
     if (pinStatus == amuslate::Status::Ok) {
         protectedPin.verify("00000000-0000-0000-0000-000000000001", "000000");
     }

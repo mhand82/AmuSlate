@@ -73,6 +73,12 @@ struct BodyWriter {
     }
 };
 
+std::string movePrefix(const OutboxItem& item) {
+    return "{\"p_match_id\":\"" + item.matchId + "\",\"p_action_id\":\"" + item.actionId +
+           "\",\"p_expected_version\":" + std::to_string(item.expectedVersion) +
+           ",\"p_next_active_seat\":";
+}
+
 Status appendState(std::string_view state, size_t limit, std::string& body) {
     if (state.size() > limit) return Status::TooLarge;
     if (state.find('\0') != state.npos) return Status::BadArg;
@@ -106,10 +112,7 @@ Status makeH2MoveRequest(const Checkpoint& checkpoint, std::string_view actionId
     item.expectedVersion = expectedVersion;
     item.createdEpochSec = nowSec;
     auto& body = item.payloadJson;
-    body = "{\"p_match_id\":\"" + item.matchId + "\",\"p_action_id\":\"" + item.actionId +
-           "\",\"p_expected_version\":" + std::to_string(expectedVersion) +
-           ",\"p_next_active_seat\":" + std::to_string(checkpoint.activeSeat) +
-           ",\"p_public_state\":";
+    body = movePrefix(item) + std::to_string(checkpoint.activeSeat) + ",\"p_public_state\":";
     auto status = appendState(checkpoint.publicJson, kMaxPublicBytes, body);
     if (status != Status::Ok) return status;
     body += ",\"p_private_state\":";
@@ -123,6 +126,24 @@ Status makeH2MoveRequest(const Checkpoint& checkpoint, std::string_view actionId
     if (body.size() > kMaxOutboxBytes) return Status::TooLarge;
     out = std::move(item);
     return Status::Ok;
+}
+
+bool readH2MoveRequestSeat(const OutboxItem& item, uint16_t& seat) {
+    const auto prefix = movePrefix(item);
+    std::string_view body = item.payloadJson;
+    if (body.size() > kMaxOutboxBytes || body.substr(0, prefix.size()) != prefix) return false;
+    body.remove_prefix(prefix.size());
+    const size_t digits = body.find(',');
+    if (digits == body.npos || digits == 0 || digits > 3) return false;
+    unsigned value = 0;
+    for (char digit : body.substr(0, digits)) {
+        if (digit < '0' || digit > '9') return false;
+        value = value * 10 + static_cast<unsigned>(digit - '0');
+    }
+    constexpr std::string_view field = ",\"p_public_state\":";
+    if (value > UINT8_MAX || body.substr(digits, field.size()) != field) return false;
+    seat = static_cast<uint16_t>(value);
+    return true;
 }
 
 Status H2Kernel::queueMultiplayerMove(const std::string& actor, Checkpoint& checkpoint,

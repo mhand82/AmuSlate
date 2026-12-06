@@ -46,6 +46,7 @@ public:
     Status logout(bool keepSaves, bool failIo) override;
 
 private:
+    friend class H2MoveSync;
     void clearSession();
     bool trustedTime(uint64_t now) const;
 
