@@ -7,6 +7,8 @@
 
 namespace amuslate {
 
+bool isH2PlayerAccountId(std::string_view account);
+
 struct H2VerifiedPlayer {
     std::string accountId;
     uint64_t expiresAt = 0;

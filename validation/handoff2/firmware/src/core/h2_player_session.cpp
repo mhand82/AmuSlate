@@ -11,15 +11,6 @@ bool lowercaseHex(char character) {
            (character >= 'a' && character <= 'f');
 }
 
-bool playerId(std::string_view account) {
-    if (account.size() != 36) return false;
-    for (size_t i = 0; i < account.size(); ++i) {
-        const bool separator = i == 8 || i == 13 || i == 18 || i == 23;
-        if (separator ? account[i] != '-' : !lowercaseHex(account[i])) return false;
-    }
-    return account != "00000000-0000-0000-0000-000000000000";
-}
-
 bool guestId(std::string_view account) {
     if (account == "guest") return true;
     if (account.size() <= 6 || account.size() > kMaxAcctLen || account.substr(0, 6) != "guest_") {
@@ -32,6 +23,15 @@ bool guestId(std::string_view account) {
 }
 
 }  // namespace
+
+bool isH2PlayerAccountId(std::string_view account) {
+    if (account.size() != 36) return false;
+    for (size_t i = 0; i < account.size(); ++i) {
+        const bool separator = i == 8 || i == 13 || i == 18 || i == 23;
+        if (separator ? account[i] != '-' : !lowercaseHex(account[i])) return false;
+    }
+    return account != "00000000-0000-0000-0000-000000000000";
+}
 
 H2PlayerSession::H2PlayerSession(IH2Storage& storage, IH2PlayerAuth& auth)
     : storage_(storage), auth_(auth) {}
@@ -61,7 +61,7 @@ Status H2PlayerSession::signIn(std::string_view credential) {
     const auto status = auth_.verifyPlayer(credential, verified);
     if (status != Status::Ok) return status;
     const uint64_t now = auth_.trustedEpochSec();
-    if (!trustedTime(now) || !playerId(verified.accountId) || verified.expiresAt <= now) {
+    if (!trustedTime(now) || !isH2PlayerAccountId(verified.accountId) || verified.expiresAt <= now) {
         return Status::AuthRequired;
     }
 

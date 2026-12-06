@@ -22,7 +22,7 @@ class H2PersistentStorage final : public IH2Storage {
   auto a=raw.substr(4,raw.size()-8);if(!cloudId(a,kMaxAcctLen))return Status::Corrupted;
   // Never discard an unsent or conflicted action.
   for(size_t i=0;i<kMaxOutboxEntries;i++){OutboxItem x;auto st=tx.read(a,i,x);if(st==Status::Ok)return Status::AuthRequired;if(st!=Status::NotFound&&st!=Status::AccountMismatch)return st;}
-  for(const auto* kind:{"/h2c_","/h2s_"}){const auto prefix=std::string(kind)+std::to_string(a.size())+"_"+a+"_";for(;;){std::string path;if(!fs.firstWithPrefix(prefix,path))return Status::IoFail;if(path.empty())break;if(path.compare(0,prefix.size(),prefix)!=0||!fs.remove(path)||fs.exists(path))return Status::IoFail;}}
+  for(const auto* kind:{"/h2c_","/h2s_","/h2pin_"}){const auto prefix=std::string(kind)+std::to_string(a.size())+"_"+a+"_";for(;;){std::string path;if(!fs.firstWithPrefix(prefix,path))return Status::IoFail;if(path.empty())break;if(path.compare(0,prefix.size(),prefix)!=0||!fs.remove(path)||fs.exists(path))return Status::IoFail;}}
   return fs.remove("/h2cleanup")?Status::Ok:Status::IoFail;
  }
  Status gate(bool write=false) const {if(!mounted)return Status::NotMounted;if(journalState()!=JournalState::None)return Status::IoFail;if(write&&frozen)return Status::OtaFreeze;return Status::Ok;}

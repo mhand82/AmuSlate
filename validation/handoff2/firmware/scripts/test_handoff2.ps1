@@ -19,7 +19,7 @@ try {
         test_durable_files = @()
         test_checkpoint_files = $recordSources
         test_transaction_files = $recordSources
-        test_persistent_storage = $recordSources + @('src/core/h2_auth_kernel.cpp', 'src/core/h2_player_session.cpp')
+        test_persistent_storage = $recordSources + @('src/core/h2_auth_kernel.cpp', 'src/core/h2_player_session.cpp', 'src/core/h2_pin_retry.cpp')
     }
 
     foreach ($suite in $suites.GetEnumerator()) {
