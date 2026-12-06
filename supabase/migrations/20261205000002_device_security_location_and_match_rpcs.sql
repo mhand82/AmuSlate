@@ -471,7 +471,8 @@ set search_path = ''
 as $$
 begin
   update public.device_alert_outbox
-     set status = 'pending', claimed_at = null
+     set status = case when attempts >= 5 then 'failed' else 'pending' end,
+         claimed_at = null
    where status = 'sending' and claimed_at < now() - interval '10 minutes';
 
   return query
