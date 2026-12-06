@@ -68,6 +68,8 @@ create table if not exists public.device_audit_events (
   created_at timestamptz not null default now()
 );
 
+alter table public.devices enable row level security;
+alter table public.device_checkins enable row level security;
 alter table public.device_location_events enable row level security;
 alter table public.device_alert_outbox enable row level security;
 alter table public.device_audit_events enable row level security;
