@@ -4,7 +4,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$compilerPath = (Get-Command $Compiler -CommandType Application).Source
+$compilerPath = (Get-Command $Compiler -CommandType Application | Select-Object -First 1).Source
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 $outputPath = (Resolve-Path -LiteralPath $OutputDirectory).Path
 
