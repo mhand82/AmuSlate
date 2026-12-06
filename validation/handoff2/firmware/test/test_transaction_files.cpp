@@ -1,0 +1,70 @@
+#include "amuslate/h2_transaction_files.h"
+#include "amuslate/h2_checkpoint_files.h"
+#include <cassert>
+#include <map>
+#include <iostream>
+using namespace amuslate;
+struct Fake: H2DurableFiles {
+ std::map<std::string,std::string>& disk; int fail=0; uint64_t cap=1048576; bool failRemove=false; bool failCommitRemove=false; std::string failReplacePath;
+ explicit Fake(std::map<std::string,std::string>& d):disk(d){}
+ bool capacity(uint64_t& t,uint64_t& u) override{t=cap;u=0;for(auto& kv:disk)u+=kv.second.size();return true;}
+ bool mount() override{return true;}
+ bool exists(const std::string& p) override{return disk.count(p);}
+ bool read(const std::string& p,std::string& d,size_t l) override{if(fail==2||!exists(p)||disk.at(p).size()>l)return false;d=disk.at(p);return true;}
+ bool write(const std::string& p,const std::string& d) override{disk[p]=fail==1?d.substr(0,1):d;return fail!=1;}
+ bool replace(const std::string& a,const std::string& b) override{if(fail==3||b==failReplacePath)return false;disk[b]=disk.at(a);disk.erase(a);return true;}
+ bool remove(const std::string& p) override{if((failRemove&&p=="/h2o_0")||(failCommitRemove&&p=="/h2txn"))return false;disk.erase(p);return true;}
+};
+static void testCommitPublicationBoundaries() {
+    Checkpoint checkpoint;
+    checkpoint.ownerAccountId = "alice";
+    checkpoint.matchId = "match";
+    checkpoint.publicJson = "before";
+    OutboxItem action;
+    action.ownerAccountId = checkpoint.ownerAccountId;
+    action.matchId = checkpoint.matchId;
+    action.actionId = "move_1";
+    action.payloadJson = "{\"private_state\":{\"original\":true}}";
+
+    for (const char* failedPath : {"/h2txn", "/h2o_0", "/h2c_5_alice_match"}) {
+        std::map<std::string, std::string> disk;
+        Fake files(disk);
+        H2CheckpointFiles saves(files);
+        assert(saves.save("alice", checkpoint) == Status::Ok);
+
+        auto next = checkpoint;
+        ++next.stateVersion;
+        next.publicJson = "after";
+        action.expectedVersion = checkpoint.stateVersion;
+        H2TransactionFiles transaction(files);
+        files.failReplacePath = failedPath;
+        assert(transaction.commit("alice", next, action) == Status::IoFail);
+
+        Fake rebooted(disk);
+        H2TransactionFiles recovered(rebooted);
+        H2CheckpointFiles restored(rebooted);
+        const bool committed = std::string(failedPath) != "/h2txn";
+        OutboxItem pending;
+        if (committed) assert(recovered.read("alice", 0, pending) == Status::IoFail);
+        assert(recovered.recover() == Status::Ok);
+        assert(recovered.recover() == Status::Ok);
+
+        Checkpoint loaded;
+        assert(restored.load("alice", "match", loaded) == Status::Ok);
+        assert(loaded.publicJson == (committed ? "after" : "before"));
+        assert(recovered.read("alice", 0, pending) == (committed ? Status::Ok : Status::NotFound));
+        if (committed) {
+            assert(pending.actionId == action.actionId);
+            assert(pending.expectedVersion == action.expectedVersion);
+            assert(pending.payloadJson == action.payloadJson);
+            auto staleAction = action;
+            staleAction.actionId = "stale_move";
+            assert(recovered.commit("alice", checkpoint, staleAction) == Status::BadVersion);
+            assert(!disk.count("/h2txn"));
+            assert(recovered.read("alice", 1, staleAction) == Status::NotFound);
+        }
+    }
+    std::cout << "H2_COMMIT_PUBLICATION_BOUNDARIES_PASS\n";
+}
+
+int main(){testCommitPublicationBoundaries();std::map<std::string,std::string> disk;Fake f(disk);H2TransactionFiles t(f);Checkpoint c;c.ownerAccountId="alice";c.matchId="match";c.publicJson="new";OutboxItem x;x.ownerAccountId="alice";x.matchId="match";x.actionId="action";x.payloadJson="move";assert(t.commit("bob",c,x)==Status::AccountMismatch);assert(t.commit("alice",c,x)==Status::Ok);Fake reboot(disk);H2TransactionFiles r(reboot);OutboxItem got;assert(r.read("alice",0,got)==Status::Ok&&got.payloadJson=="move");assert(r.read("bob",0,got)==Status::AccountMismatch);assert(r.commit("alice",c,x)==Status::Ok);assert(r.read("alice",1,got)==Status::NotFound);reboot.failCommitRemove=true;assert(r.commit("alice",c,x)==Status::IoFail);auto marker=disk.at("/h2txn");disk["/h2txn"].back()^=1;assert(r.recover()==Status::Corrupted);disk["/h2txn"]=marker;auto staged=disk.at("/h2txn_c");disk["/h2txn_c"].back()^=1;assert(r.recover()==Status::Corrupted);disk["/h2txn_c"]=staged;reboot.failCommitRemove=false;assert(r.recover()==Status::Ok);std::cout<<"H2_COMMIT_BINDING_PASS\n";assert(r.read("alice",1,got)==Status::NotFound);disk["/h2o_0"].back()^=1;assert(r.read("alice",0,got)==Status::Corrupted);disk["/h2o_0"].back()^=1;AckInfo ack;ack.ownerAccountId="alice";ack.matchId="match";ack.actionId="action";ack.serverVersion=1;ack.accepted=true;assert(r.acknowledge("bob",ack)==Status::AccountMismatch);reboot.cap=131072;assert(r.acknowledge("alice",ack)==Status::NoSpace);reboot.cap=1048576;reboot.failRemove=true;assert(r.acknowledge("alice",ack)==Status::IoFail);assert(r.read("alice",0,got)==Status::IoFail);Fake again(disk);H2TransactionFiles recovered(again);assert(recovered.recover()==Status::Ok);assert(recovered.read("alice",0,got)==Status::NotFound);H2CheckpointFiles saves(again);Checkpoint saved;assert(saves.load("alice","match",saved)==Status::Ok&&saved.ackedCloudVersion==1);assert(recovered.recover()==Status::Ok);assert(recovered.commit("alice",c,x)==Status::BadVersion);assert(!disk.count("/h2txn"));c=saved;assert(recovered.commit("alice",c,x)==Status::Ok);AckInfo stale=ack;stale.accepted=false;stale.stale40001=true;assert(recovered.acknowledge("bob",stale)==Status::AccountMismatch);again.fail=3;assert(recovered.acknowledge("alice",stale)==Status::IoFail);again.fail=0;assert(recovered.read("alice",0,got)==Status::Ok&&got.state==OutboxState::Pending);assert(recovered.acknowledge("alice",stale)==Status::Ok);Fake finalBoot(disk);H2TransactionFiles finalRepo(finalBoot);assert(finalRepo.read("alice",0,got)==Status::Ok&&got.state==OutboxState::StaleConflict&&got.lastError==40001&&got.payloadJson=="move");assert(finalRepo.commit("alice",c,x)==Status::BadArg);assert(finalRepo.markConflict("alice","match","action",42501)==Status::Ok);assert(finalRepo.read("alice",0,got)==Status::Ok&&got.lastError==42501);std::cout<<"H2_PERSISTENT_CONFLICT_PASS\n";std::cout<<"H2_DURABLE_ACK_CAPACITY_PASS\n";std::cout<<"H2_TRANSACTION_COMPONENT_PASS\n";}

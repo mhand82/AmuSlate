@@ -1,0 +1,20 @@
+name: Handoff 2 host validation
+on:
+  push:
+    branches: [dev/handoff2-validation]
+    paths:
+      - 'validation/handoff2/**'
+      - '.github/workflows/handoff2-host-validation.yml'
+permissions:
+  contents: read
+jobs:
+  host-regressions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and run strict C++17 suites
+        shell: pwsh
+        run: ./validation/handoff2/firmware/scripts/test_handoff2.ps1

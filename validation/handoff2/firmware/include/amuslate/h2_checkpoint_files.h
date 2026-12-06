@@ -1,0 +1,29 @@
+#pragma once
+#include "h2_durable_files.h"
+#include "h2_record.h"
+namespace amuslate {
+// Single writer. Flat names use length prefixes to avoid account/match collisions.
+class H2CheckpointFiles {
+ H2DurableFiles& fs;
+ static bool id(const std::string& s,size_t max){if(s.empty()||s.size()>max||s=="."||s==".."||(s.size()>=4&&s.substr(s.size()-4)==".bak")||(s.size()>=6&&s.substr(s.size()-6)==".stage"))return false;for(char c:s)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='-'||c=='.'))return false;return true;}
+ static std::string path(const std::string& a,const std::string& m){return "/h2c_"+std::to_string(a.size())+"_"+a+"_"+m;}
+ static constexpr size_t limit=24800;
+ Status read(const std::string& p,const std::string& a,const std::string& m,Checkpoint& out){if(!fs.exists(p))return Status::NotFound;std::string raw;if(!fs.read(p,raw,limit))return Status::IoFail;Checkpoint c;auto st=decodeH2Record(raw,c);if(st!=Status::Ok)return st;if(c.ownerAccountId!=a||c.matchId!=m)return Status::AccountMismatch;out=std::move(c);return Status::Ok;}
+public:
+ explicit H2CheckpointFiles(H2DurableFiles& f):fs(f){}
+ Status checkVersion(const std::string& account, const Checkpoint& candidate) {
+  Checkpoint current;
+  const auto status = load(account, candidate.matchId, current);
+  if (status == Status::NotFound) return Status::Ok;
+  if (status != Status::Ok) return status;
+  if (candidate.stateVersion < current.stateVersion ||
+      candidate.ackedCloudVersion < current.ackedCloudVersion) {
+   return Status::BadVersion;
+  }
+  return Status::Ok;
+ }
+ Status admitSlot(const std::string& a,const std::string& m){if(!id(a,kMaxAcctLen)||!id(m,kMaxMatchLen))return Status::BadArg;auto p=path(a,m);if(fs.exists(p)||fs.exists(p+".bak"))return Status::Ok;size_t n=0;if(!fs.checkpointSlots(n))return Status::IoFail;return n<kMaxConcurrentMatches?Status::Ok:Status::NoSpace;}
+ Status save(const std::string& a,const Checkpoint& c){if(!id(a,kMaxAcctLen)||!id(c.matchId,kMaxMatchLen))return Status::BadArg;if(a!=c.ownerAccountId)return Status::AccountMismatch;std::string raw;if(!encodeH2Record(c,raw))return Status::BadArg;auto p=path(a,c.matchId);if(fs.exists(p)){std::string old;if(!fs.read(p,old,limit))return Status::IoFail;Checkpoint prev;auto st=decodeH2Record(old,prev);if(st==Status::Ok){if(prev.ownerAccountId!=a||prev.matchId!=c.matchId)return Status::AccountMismatch;if(!durableReplace(fs,p+".bak",old,limit))return Status::IoFail;}}return durableReplace(fs,p,raw,limit)?Status::Ok:Status::IoFail;}
+ Status load(const std::string& a,const std::string& m,Checkpoint& out,bool* backup=nullptr){if(backup)*backup=false;if(!id(a,kMaxAcctLen)||!id(m,kMaxMatchLen))return Status::BadArg;auto p=path(a,m);auto st=read(p,a,m,out);if(st==Status::Ok||st==Status::AccountMismatch||st==Status::IoFail)return st;auto b=read(p+".bak",a,m,out);if(b==Status::Ok){if(backup)*backup=true;return b;}return b==Status::NotFound?st:b;}
+};
+}
