@@ -1,0 +1,126 @@
+#include "amuslate/h2_supabase_auth.h"
+
+#include <ArduinoJson.h>
+#include <algorithm>
+
+namespace amuslate {
+namespace {
+
+constexpr size_t kMaxUserResponseBytes = 4096;
+constexpr std::string_view alphabet =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+bool readPayload(std::string_view jwt, std::string& payload) {
+    if (jwt.size() > kMaxJwtLen) return false;
+    const auto first = jwt.find('.');
+    if (first == 0 || first == jwt.npos) return false;
+    const auto last = jwt.find('.', first + 1);
+    if (last == jwt.npos || last == first + 1 || last + 1 == jwt.size()) return false;
+    if (jwt.substr(0, first).find_first_not_of(alphabet) != jwt.npos ||
+        jwt.substr(last + 1).find_first_not_of(alphabet) != jwt.npos) return false;
+    const auto encoded = jwt.substr(first + 1, last - first - 1);
+    if (encoded.size() % 4 == 1) return false;
+    payload.reserve(encoded.size() * 3 / 4);
+    unsigned bits = 0;
+    unsigned available = 0;
+    for (char character : encoded) {
+        const auto position = alphabet.find(character);
+        if (position == alphabet.npos) return false;
+        bits = (bits << 6) | static_cast<unsigned>(position);
+        available += 6;
+        if (available >= 8) {
+            available -= 8;
+            payload.push_back(static_cast<char>(bits >> available));
+            bits &= (1U << available) - 1U;
+        }
+    }
+    return bits == 0 && payload.find('\0') == payload.npos;
+}
+
+Status authResponse(int status, int expected) {
+    if (status == expected) return Status::Ok;
+    return status == 401 || status == 403 ? Status::AuthRequired : Status::IoFail;
+}
+
+bool validProjectRef(std::string_view ref) {
+    return ref.size() == 20 && std::all_of(ref.begin(), ref.end(), [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+    });
+}
+
+}  // namespace
+
+H2SupabaseAuth::H2SupabaseAuth(IH2AuthTransport& transport, std::string_view projectRef,
+                               std::string_view publishableKey)
+    : transport_(transport) {
+    constexpr std::string_view prefix = "sb_publishable_";
+    if (!validProjectRef(projectRef) || publishableKey.size() <= prefix.size() ||
+        publishableKey.size() > 128 || publishableKey.substr(0, prefix.size()) != prefix ||
+        publishableKey.find_first_not_of(alphabet) != publishableKey.npos) return;
+    issuer_ = "https://" + std::string(projectRef) + ".supabase.co/auth/v1";
+    publishableKey_ = publishableKey;
+}
+
+uint64_t H2SupabaseAuth::trustedEpochSec() const {
+    return transport_.trustedEpochSec();
+}
+
+Status H2SupabaseAuth::verifyPlayer(std::string_view credential, H2VerifiedPlayer& player) {
+    player = {};
+    if (issuer_.empty()) return Status::BadArg;
+    if (!trustedEpochSec()) return Status::AuthRequired;
+    std::string payload;
+    if (!readPayload(credential, payload)) return Status::AuthRequired;
+
+    // Claims are untrusted until Auth accepts this exact bearer over TLS.
+    std::string user;
+    const auto result = authResponse(transport_.request(H2AuthRequest::GetUser, issuer_ + "/user",
+                                     publishableKey_, credential, kMaxUserResponseBytes, user), 200);
+    if (result != Status::Ok) return result;
+    if (user.empty() || user.size() > kMaxUserResponseBytes ||
+        user.find('\0') != user.npos) return Status::Corrupted;
+
+    ArduinoJson::JsonDocument claimFilter;
+    for (const auto* field : {"iss", "aud", "sub", "exp", "role", "session_id", "is_anonymous"}) {
+        claimFilter[field] = true;
+    }
+    ArduinoJson::JsonDocument claims;
+    if (deserializeJson(claims, payload.data(), payload.size(),
+                        ArduinoJson::DeserializationOption::Filter(claimFilter))) {
+        return Status::AuthRequired;
+    }
+    const auto* issuer = claims["iss"].as<const char*>();
+    const auto* subject = claims["sub"].as<const char*>();
+    const auto* session = claims["session_id"].as<const char*>();
+    const auto expires = claims["exp"].as<uint64_t>();
+    const uint64_t now = trustedEpochSec();
+    if (!issuer || issuer_ != issuer || claims["aud"] != "authenticated" ||
+        claims["role"] != "authenticated" || !subject || !*subject || !session || !*session ||
+        !claims["is_anonymous"].is<bool>() || claims["is_anonymous"].as<bool>() ||
+        !claims["exp"].is<uint64_t>() || !now || expires <= now) return Status::AuthRequired;
+
+    ArduinoJson::JsonDocument userFilter;
+    userFilter["id"] = true;
+    userFilter["is_anonymous"] = true;
+    ArduinoJson::JsonDocument verifiedUser;
+    if (deserializeJson(verifiedUser, user.data(), user.size(),
+                        ArduinoJson::DeserializationOption::Filter(userFilter))) {
+        return Status::Corrupted;
+    }
+    if (verifiedUser["id"] != subject || !verifiedUser["is_anonymous"].is<bool>() ||
+        verifiedUser["is_anonymous"].as<bool>()) return Status::AuthRequired;
+    player.accountId = subject;
+    player.expiresAt = expires;
+    return Status::Ok;
+}
+
+Status H2SupabaseAuth::revokePlayer(std::string_view credential) {
+    if (issuer_.empty()) return Status::BadArg;
+    std::string payload;
+    if (!readPayload(credential, payload) || !trustedEpochSec()) return Status::AuthRequired;
+    std::string ignored;
+    return authResponse(transport_.request(H2AuthRequest::LogoutLocal, issuer_ + "/logout?scope=local",
+                       publishableKey_, credential, 0, ignored), 204);
+}
+
+}  // namespace amuslate

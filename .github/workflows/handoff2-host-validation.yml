@@ -18,3 +18,24 @@ jobs:
       - name: Build and run strict C++17 suites
         shell: pwsh
         run: ./validation/handoff2/firmware/scripts/test_handoff2.ps1
+      - name: Build and run the Supabase Auth contract suite
+        working-directory: validation/handoff2/firmware
+        run: |
+          git clone --depth 1 --branch v7.4.2 https://github.com/bblanchon/ArduinoJson.git "$RUNNER_TEMP/ArduinoJson"
+          g++ -std=c++17 -Wall -Wextra -Werror -Iinclude -isystem "$RUNNER_TEMP/ArduinoJson/src" \
+            test/test_supabase_auth.cpp src/core/h2_supabase_auth.cpp -o "$RUNNER_TEMP/test_supabase_auth"
+          "$RUNNER_TEMP/test_supabase_auth"
+  esp32-auth-link-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compile and link the ESP32 Auth and LittleFS components
+        working-directory: validation/handoff2/firmware
+        run: |
+          python -m venv "$RUNNER_TEMP/amuslate-platformio"
+          "$RUNNER_TEMP/amuslate-platformio/bin/pip" install platformio==6.1.18
+          cp test/esp32_auth_link_probe.cpp src/esp32_auth_link_probe.cpp
+          "$RUNNER_TEMP/amuslate-platformio/bin/pio" run -e esp32dev

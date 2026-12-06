@@ -1,0 +1,116 @@
+#include "amuslate/h2_supabase_auth.h"
+
+#include <cassert>
+#include <iostream>
+
+using namespace amuslate;
+
+namespace {
+constexpr std::string_view subject = "bd387e3d-a470-490b-acd6-83d050f87ca1";
+constexpr std::string_view ref = "abcdefghijklmnopqrst";
+constexpr std::string_view issuer = "https://abcdefghijklmnopqrst.supabase.co/auth/v1";
+constexpr std::string_view key = "sb_publishable_fixture";
+
+std::string token(std::string_view json) {
+    constexpr std::string_view alphabet =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    std::string encoded;
+    unsigned bits = 0;
+    unsigned available = 0;
+    for (unsigned char byte : json) {
+        bits = (bits << 8) | byte;
+        available += 8;
+        while (available >= 6) {
+            available -= 6;
+            encoded.push_back(alphabet[(bits >> available) & 63]);
+        }
+    }
+    if (available) encoded.push_back(alphabet[(bits << (6 - available)) & 63]);
+    return "fixture." + encoded + ".signature";
+}
+
+std::string claims(std::string_view iss = issuer, std::string_view audience = "authenticated",
+                   std::string_view role = "authenticated", int expiry = 200, bool anonymous = false) {
+    return "{\"iss\":\"" + std::string(iss) + "\",\"aud\":\"" + std::string(audience) +
+           "\",\"role\":\"" + std::string(role) + "\",\"sub\":\"" + std::string(subject) +
+           "\",\"session_id\":\"fixture\",\"exp\":" + std::to_string(expiry) +
+           ",\"is_anonymous\":" + (anonymous ? "true}" : "false}");
+}
+
+class TestTransport final : public IH2AuthTransport {
+public:
+    int status = 200;
+    uint64_t now = 100;
+    unsigned calls = 0;
+    std::string expectedBearer;
+    std::string user = "{\"id\":\"" + std::string(subject) + "\",\"is_anonymous\":false}";
+    H2AuthRequest lastRequest = H2AuthRequest::GetUser;
+
+    int request(H2AuthRequest method, const std::string& url, const std::string& publishableKey,
+                std::string_view bearer, size_t limit, std::string& response) override {
+        ++calls;
+        lastRequest = method;
+        assert(publishableKey == key);
+        assert(bearer == expectedBearer);
+        if (method == H2AuthRequest::GetUser) {
+            assert(url == std::string(issuer) + "/user" && limit == 4096);
+            response = user;
+        } else {
+            assert(url == std::string(issuer) + "/logout?scope=local" && limit == 0);
+        }
+        return status;
+    }
+    uint64_t trustedEpochSec() const override { return now; }
+};
+}  // namespace
+
+int main() {
+    TestTransport transport;
+    H2SupabaseAuth auth(transport, ref, key);
+    H2VerifiedPlayer player;
+    const auto valid = token(claims());
+    transport.expectedBearer = valid;
+    assert(auth.verifyPlayer(valid, player) == Status::Ok);
+    assert(player.accountId == subject && player.expiresAt == 200);
+    transport.status = 401;
+    assert(auth.verifyPlayer(valid, player) == Status::AuthRequired);
+    assert(player.accountId.empty() && player.expiresAt == 0);
+    transport.status = -1;
+    assert(auth.verifyPlayer(valid, player) == Status::IoFail);
+    transport.status = 200;
+    for (const auto& claim : {claims("https://wrong.invalid"), claims(issuer, "service_role"),
+                              claims(issuer, "authenticated", "service_role"),
+                              claims(issuer, "authenticated", "authenticated", 100),
+                              claims(issuer, "authenticated", "authenticated", 200, true)}) {
+        transport.expectedBearer = token(claim);
+        assert(auth.verifyPlayer(transport.expectedBearer, player) == Status::AuthRequired);
+    }
+
+    transport.expectedBearer = valid;
+    transport.user = "{\"id\":\"other\",\"is_anonymous\":false}";
+    assert(auth.verifyPlayer(valid, player) == Status::AuthRequired);
+    transport.user = "{\"id\":\"" + std::string(subject) + "\",\"is_anonymous\":true}";
+    assert(auth.verifyPlayer(valid, player) == Status::AuthRequired);
+    transport.user = std::string(4097, 'a');
+    assert(auth.verifyPlayer(valid, player) == Status::Corrupted);
+    transport.user = "{";
+    assert(auth.verifyPlayer(valid, player) == Status::Corrupted);
+    auto calls = transport.calls;
+    assert(auth.verifyPlayer("not-a-jwt", player) == Status::AuthRequired);
+    assert(auth.verifyPlayer(valid + ".extra", player) == Status::AuthRequired);
+    transport.now = 0;
+    assert(auth.verifyPlayer(valid, player) == Status::AuthRequired);
+    H2SupabaseAuth invalidProject(transport, "abc.example.invalid", key);
+    assert(invalidProject.verifyPlayer(valid, player) == Status::BadArg);
+    H2SupabaseAuth invalidKey(transport, ref, "legacy-or-privileged-key");
+    assert(invalidKey.verifyPlayer(valid, player) == Status::BadArg);
+    assert(transport.calls == calls);
+
+    transport.now = 100;
+    transport.status = 204;
+    assert(auth.revokePlayer(valid) == Status::Ok);
+    assert(transport.lastRequest == H2AuthRequest::LogoutLocal);
+    transport.status = 500;
+    assert(auth.revokePlayer(valid) == Status::IoFail);
+    std::cout << "H2_SUPABASE_AUTH_CONTRACT_PASS\n";
+}

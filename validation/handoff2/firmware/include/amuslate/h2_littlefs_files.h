@@ -2,6 +2,9 @@
 #include "amuslate/h2_durable_files.h"
 #ifdef ARDUINO_ARCH_ESP32
 #include <LittleFS.h>
+#include <algorithm>
+#include <array>
+#include <cstring>
 namespace amuslate {
 class H2LittleFsFiles final: public H2DurableFiles {
 public:
