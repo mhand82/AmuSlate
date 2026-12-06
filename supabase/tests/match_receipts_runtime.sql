@@ -12,20 +12,20 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001'
 do $$
 declare m uuid := '10000000-0000-0000-0000-000000000001'; a uuid := '20000000-0000-0000-0000-000000000001'; ack jsonb;
 begin
-ack := public.submit_move_idempotent(m,a,1,'{"move":1}',1,null);
+ack := public.submit_move(m,a,1,'{"move":1}',1,null);
 if (ack->>'version')::int is distinct from 2 then raise exception 'wrong version'; end if;
-if public.submit_move_idempotent(m,a,1,'{"move":1}',1,null) is distinct from ack then raise exception 'retry mismatch'; end if;
+if public.submit_move(m,a,1,'{"move":1}',1,null) is distinct from ack then raise exception 'retry mismatch'; end if;
 begin
-perform public.submit_move_idempotent(m,a,1,'{"move":2}',1,null);
+perform public.submit_move(m,a,1,'{"move":2}',1,null);
 raise exception 'changed payload accepted';
 exception when sqlstate '22023' then null; end;
 begin
-perform public.submit_move_idempotent(m,'20000000-0000-0000-0000-000000000002',1,'{}',1,null);
+perform public.submit_move(m,'20000000-0000-0000-0000-000000000002',1,'{}',1,null);
 raise exception 'stale version accepted';
 exception when sqlstate '40001' then null; end;
 perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
 begin
-perform public.submit_move_idempotent(m,a,1,'{"move":1}',1,null);
+perform public.submit_move(m,a,1,'{"move":1}',1,null);
 raise exception 'nonmember accepted';
 exception when sqlstate '42501' then null; end;
 begin
@@ -33,10 +33,14 @@ perform public.submit_move(m,1,'{}',1,null);
 raise exception 'legacy nonmember accepted';
 exception when sqlstate '42501' then null; end;
 perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
-ack := public.submit_move_idempotent(m,'20000000-0000-0000-0000-000000000003',2,'{"move":2}',0,null);
+ack := public.submit_move(m,'20000000-0000-0000-0000-000000000003',2,'{"move":2}',0,null);
 if (ack->>'version')::int is distinct from 3 then raise exception 'second player failed'; end if;
 end $$;
 reset role;
+do $ begin
+if has_function_privilege('authenticated','public.submit_move(uuid,integer,jsonb,integer,jsonb)','EXECUTE') then raise exception 'legacy bypass remains'; end if;
+if has_function_privilege('anon','public.submit_move(uuid,uuid,integer,jsonb,integer,jsonb)','EXECUTE') then raise exception 'anonymous execution granted'; end if;
+end $;
 do $$ begin
 if (select count(*) from private.match_action_receipts) <> 2 then raise exception 'receipt count mismatch'; end if;
 end $$;
