@@ -608,6 +608,10 @@ begin
    order by seat_index limit 1 for update;
   if not found then raise exception 'not_a_match_player' using errcode = '42501'; end if;
 
+  if v_match.creator_id <> auth.uid() and p_mode = 'end' then
+    raise exception 'creator_only_end_match' using errcode = '42501';
+  end if;
+
   if v_match.creator_id = auth.uid() and p_mode = 'end' then
     update public.matches set status = 'cancelled', version = version + 1, updated_at = now()
      where id = p_match_id returning * into v_match;
