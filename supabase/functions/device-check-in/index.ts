@@ -28,6 +28,7 @@ async function resolveWifiLocation(scan: WifiAp[]): Promise<Record<string, unkno
   const endpoint = Deno.env.get("WIFI_GEOLOCATION_URL");
   const apiKey = Deno.env.get("WIFI_GEOLOCATION_API_KEY");
   if (!endpoint || !apiKey || scan.length === 0) return null;
+  if (new URL(endpoint).protocol !== "https:") return null;
 
   // Provider adapter contract: accept { wifiAccessPoints: [{ macAddress, signalStrength }] }
   // and return { location: { lat, lng }, accuracy, confidence? }.
