@@ -37,10 +37,10 @@ ack := public.submit_move(m,'20000000-0000-0000-0000-000000000003',2,'{"move":2}
 if (ack->>'version')::int is distinct from 3 then raise exception 'second player failed'; end if;
 end $$;
 reset role;
-do $ begin
+do $$ begin
 if has_function_privilege('authenticated','public.submit_move(uuid,integer,jsonb,integer,jsonb)','EXECUTE') then raise exception 'legacy bypass remains'; end if;
 if has_function_privilege('anon','public.submit_move(uuid,uuid,integer,jsonb,integer,jsonb)','EXECUTE') then raise exception 'anonymous execution granted'; end if;
-end $;
+end $$;
 do $$ begin
 if (select count(*) from private.match_action_receipts) <> 2 then raise exception 'receipt count mismatch'; end if;
 end $$;
