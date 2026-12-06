@@ -86,6 +86,14 @@ int main() {
         assert(auth.verifyPlayer(transport.expectedBearer, player) == Status::AuthRequired);
     }
 
+    auto invalidExpiry = claims();
+    const auto expiryField = invalidExpiry.find("\"exp\":200");
+    assert(expiryField != std::string::npos);
+    invalidExpiry.replace(expiryField, sizeof("\"exp\":200") - 1,
+                          "\"exp\":\"99999999999999999999999999999\"");
+    transport.expectedBearer = token(invalidExpiry);
+    assert(auth.verifyPlayer(transport.expectedBearer, player) == Status::AuthRequired);
+
     transport.expectedBearer = valid;
     transport.user = "{\"id\":\"other\",\"is_anonymous\":false}";
     assert(auth.verifyPlayer(valid, player) == Status::AuthRequired);

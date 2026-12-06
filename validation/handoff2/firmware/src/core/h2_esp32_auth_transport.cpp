@@ -75,6 +75,8 @@ int H2Esp32AuthTransport::request(H2AuthRequest method, const std::string& url,
         String authorization("Bearer ");
         if (!authorization.concat(bearer.data(), bearer.size())) return -1;
         http.addHeader("Authorization", authorization);
+        volatile char* header = authorization.begin();
+        for (size_t i = 0; i < authorization.length(); ++i) header[i] = 0;
     }
 
     const int status = method == H2AuthRequest::GetUser ? http.GET() : http.sendRequest("POST");

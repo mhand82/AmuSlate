@@ -48,6 +48,11 @@ bool validProjectRef(std::string_view ref) {
     });
 }
 
+std::string_view textField(ArduinoJson::JsonVariantConst value) {
+    const auto text = value.as<ArduinoJson::JsonString>();
+    return text.isNull() ? std::string_view{} : std::string_view{text.c_str(), text.size()};
+}
+
 }  // namespace
 
 H2SupabaseAuth::H2SupabaseAuth(IH2AuthTransport& transport, std::string_view projectRef,
@@ -89,15 +94,16 @@ Status H2SupabaseAuth::verifyPlayer(std::string_view credential, H2VerifiedPlaye
                         ArduinoJson::DeserializationOption::Filter(claimFilter))) {
         return Status::AuthRequired;
     }
-    const auto* issuer = claims["iss"].as<const char*>();
-    const auto* subject = claims["sub"].as<const char*>();
-    const auto* session = claims["session_id"].as<const char*>();
+    if (!claims["exp"].is<uint64_t>()) return Status::AuthRequired;
+    const auto issuer = textField(claims["iss"]);
+    const auto subject = textField(claims["sub"]);
+    const auto session = textField(claims["session_id"]);
     const auto expires = claims["exp"].as<uint64_t>();
     const uint64_t now = trustedEpochSec();
-    if (!issuer || issuer_ != issuer || claims["aud"] != "authenticated" ||
-        claims["role"] != "authenticated" || !subject || !*subject || !session || !*session ||
+    if (issuer_ != issuer || textField(claims["aud"]) != "authenticated" ||
+        textField(claims["role"]) != "authenticated" || subject.empty() || session.empty() ||
         !claims["is_anonymous"].is<bool>() || claims["is_anonymous"].as<bool>() ||
-        !claims["exp"].is<uint64_t>() || !now || expires <= now) return Status::AuthRequired;
+        !now || expires <= now) return Status::AuthRequired;
 
     ArduinoJson::JsonDocument userFilter;
     userFilter["id"] = true;
@@ -107,7 +113,7 @@ Status H2SupabaseAuth::verifyPlayer(std::string_view credential, H2VerifiedPlaye
                         ArduinoJson::DeserializationOption::Filter(userFilter))) {
         return Status::Corrupted;
     }
-    if (verifiedUser["id"] != subject || !verifiedUser["is_anonymous"].is<bool>() ||
+    if (textField(verifiedUser["id"]) != subject || !verifiedUser["is_anonymous"].is<bool>() ||
         verifiedUser["is_anonymous"].as<bool>()) return Status::AuthRequired;
     player.accountId = subject;
     player.expiresAt = expires;

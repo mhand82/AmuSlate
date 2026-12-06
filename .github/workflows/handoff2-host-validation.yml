@@ -21,7 +21,7 @@ jobs:
       - name: Build and run the Supabase Auth contract suite
         working-directory: validation/handoff2/firmware
         run: |
-          git clone --depth 1 --branch v7.4.2 https://github.com/bblanchon/ArduinoJson.git "$RUNNER_TEMP/ArduinoJson"
+          git clone --depth 1 --branch v7.4.3 https://github.com/bblanchon/ArduinoJson.git "$RUNNER_TEMP/ArduinoJson"
           g++ -std=c++17 -Wall -Wextra -Werror -Iinclude -isystem "$RUNNER_TEMP/ArduinoJson/src" \
             test/test_supabase_auth.cpp src/core/h2_supabase_auth.cpp -o "$RUNNER_TEMP/test_supabase_auth"
           "$RUNNER_TEMP/test_supabase_auth"
