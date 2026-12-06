@@ -6,7 +6,6 @@ Repository for **Amuslate**—a portable, refrigerator-mountable tabletop gaming
 - `supabase/migrations/` — PostgreSQL schema, helper functions, Row-Level Security (RLS) policies, and indexes
 - `supabase/functions/` — Trusted device check-in and location-alert Edge Functions
 - `docs/backend-deployment.md` — Device provisioning, RPC usage, secrets, and deployment steps
-- `supabase/functions/` — Supabase Edge Functions
 - `docs/` — Architecture, hardware, UI/UX, and game design documentation
 - `prototypes/` — Browser-based HTML/UI prototypes targeting the 800×480 display
 - `firmware/` — ESP32 PlatformIO firmware, drivers, and game engines
@@ -16,7 +15,7 @@ Repository for **Amuslate**—a portable, refrigerator-mountable tabletop gaming
 ## Quick Setup (Supabase)
 1. Create a project in the [Supabase Dashboard](https://supabase.com/dashboard).
 2. Copy the **Project URL** and **publishable key** (or legacy **anon** key) from the project API settings.
-3. Open **SQL Editor** and run `supabase/migrations/20261205000001_amuslate_initial_schema.sql`.
+3. Open **SQL Editor** and run both migrations in timestamp order: `20261205000001_amuslate_initial_schema.sql`, then `20261205000002_device_security_location_and_match_rpcs.sql`. For linked CLI deployment, follow `docs/backend-deployment.md`.
 4. Under **Authentication → Users**, create a test account and copy its Auth user UUID.
 5. The initial migration does not automatically create a `profiles` row. As the project owner, create the profile in SQL Editor:
 
