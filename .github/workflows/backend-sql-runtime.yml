@@ -1,0 +1,46 @@
+name: Backend SQL runtime
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev/handoff1-infrastructure]
+    paths: ['supabase/**', '.github/workflows/backend-sql-runtime.yml']
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test-only
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: test-only
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap test-only Supabase role and auth shims
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon nologin;
+          create role authenticated nologin;
+          create role service_role nologin bypassrls;
+          create schema auth;
+          create schema extensions;
+          create extension pgcrypto with schema extensions;
+          create table auth.users(id uuid primary key);
+          create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+          grant usage on schema auth to authenticated, anon;
+          SQL
+      - name: Apply existing schema and review drafts
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205000001_amuslate_initial_schema.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205000002_device_security_location_and_match_rpcs.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/match_authorization_order.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/match_action_receipts.sql
+      - name: Execute runtime assertions
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/match_receipts_runtime.sql
