@@ -1,5 +1,6 @@
 #include "amuslate/h2_move_request.h"
 #include "amuslate/h2_auth_kernel.h"
+#include "amuslate/h2_json_reader.h"
 
 #include <ArduinoJson.h>
 #include <cstddef>
@@ -46,21 +47,6 @@ private:
     size_t used_ = 0;
 };
 
-struct StateReader {
-    std::string_view remaining;
-    int read() {
-        if (remaining.empty()) return -1;
-        const auto byte = static_cast<unsigned char>(remaining.front());
-        remaining.remove_prefix(1);
-        return byte;
-    }
-    size_t readBytes(char* data, size_t length) {
-        const auto count = remaining.copy(data, length);
-        remaining.remove_prefix(count);
-        return count;
-    }
-};
-
 struct BodyWriter {
     std::string& body;
     size_t write(uint8_t byte) {
@@ -84,11 +70,10 @@ Status appendState(std::string_view state, size_t limit, std::string& body) {
     if (state.find('\0') != state.npos) return Status::BadArg;
     BoundedAllocator allocator;
     ArduinoJson::JsonDocument document(&allocator);
-    StateReader reader{state};
+    H2JsonReader reader{state};
     const auto error = deserializeJson(document, reader);
     if (error == ArduinoJson::DeserializationError::NoMemory) return Status::TooLarge;
-    if (error || !document.is<ArduinoJson::JsonObjectConst>() ||
-        reader.remaining.find_first_not_of(" \t\r\n") != state.npos) return Status::BadArg;
+    if (error || !document.is<ArduinoJson::JsonObjectConst>() || !reader.atEnd()) return Status::BadArg;
     const auto bytes = measureJson(document);
     if (bytes > limit || body.size() + bytes >= kMaxOutboxBytes) return Status::TooLarge;
     BodyWriter writer{body};

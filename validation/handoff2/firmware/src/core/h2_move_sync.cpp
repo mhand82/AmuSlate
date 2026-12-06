@@ -1,8 +1,8 @@
 #include "amuslate/h2_move_sync.h"
 #include "amuslate/h2_move_request.h"
+#include "amuslate/h2_json_reader.h"
 
 #include <ArduinoJson.h>
-#include <sstream>
 
 namespace amuslate {
 
@@ -37,9 +37,8 @@ Status H2MoveSync::sendNext(const std::string& actor, const std::string& match) 
     }
 
     ArduinoJson::JsonDocument reply;
-    std::istringstream input(response);
-    if (deserializeJson(reply, input) || !reply.is<ArduinoJson::JsonObjectConst>() ||
-        (input >> std::ws).peek() != std::char_traits<char>::eof()) {
+    H2JsonReader input{response};
+    if (deserializeJson(reply, input) || !reply.is<ArduinoJson::JsonObjectConst>() || !input.atEnd()) {
         return Status::Corrupted;
     }
     if (httpStatus == 200) {

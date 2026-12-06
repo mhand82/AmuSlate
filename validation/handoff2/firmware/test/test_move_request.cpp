@@ -150,6 +150,42 @@ void testMoveTransport() {
     assert(outbox[0].state == OutboxState::StaleConflict && outbox[0].lastError == 40001);
     assert(outbox[0].payloadJson == wire.expectedBody);
     assert(sync.sendNext(account, match) == Status::BadVersion && wire.calls == 5);
+
+    struct ErrorCase {
+        const char* matchId;
+        const char* actionId;
+        int http;
+        int32_t sqlState;
+        Status result;
+    };
+    for (const auto& error : {
+             ErrorCase{"bd387e3d-a470-490b-acd6-83d050f87ca5",
+                       "bd387e3d-a470-490b-acd6-83d050f87ca6", 403, 42501, Status::AuthRequired},
+             ErrorCase{"bd387e3d-a470-490b-acd6-83d050f87ca7",
+                       "bd387e3d-a470-490b-acd6-83d050f87ca8", 400, 22023, Status::BadArg}}) {
+        checkpoint.matchId = error.matchId;
+        checkpoint.stateVersion = 2;
+        checkpoint.ackedCloudVersion = 1;
+        assert(kernel.queueMultiplayerMove(account, checkpoint, error.actionId, 1, 102) == Status::Ok);
+        assert(kernel.nextPendingMove(account, error.matchId, pending) == Status::Ok);
+        wire.expectedBody = pending.payloadJson;
+        wire.http = 401;
+        wire.response.clear();
+        assert(sync.sendNext(account, error.matchId) == Status::AuthRequired);
+        assert(kernel.nextPendingMove(account, error.matchId, pending) == Status::Ok);
+        wire.http = error.http;
+        wire.response = "{\"code\":\"" + std::to_string(error.sqlState) + "\"}";
+        assert(sync.sendNext(account, error.matchId) == error.result);
+        assert(storage.listOutbox(account, outbox) == Status::Ok);
+        bool found = false;
+        for (const auto& item : outbox) {
+            if (item.actionId != error.actionId) continue;
+            assert(item.state == OutboxState::StaleConflict && item.lastError == error.sqlState);
+            assert(item.payloadJson == wire.expectedBody);
+            found = true;
+        }
+        assert(found);
+    }
     std::cout << "H2_MOVE_TRANSPORT_RECOVERY_PASS\n";
 }
 }  // namespace
