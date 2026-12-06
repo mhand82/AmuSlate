@@ -57,8 +57,10 @@ async function resolveWifiLocation(scan: WifiAp[]): Promise<Record<string, unkno
     const confidence = data?.confidence === undefined
       ? (Number.isFinite(accuracy) && accuracy <= 250 ? 0.9 : 0.75)
       : Number(data.confidence);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon) ||
-        !Number.isFinite(accuracy) || !Number.isFinite(confidence)) return null;
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90 ||
+        !Number.isFinite(lon) || lon < -180 || lon > 180 ||
+        !Number.isFinite(accuracy) || accuracy <= 0 || accuracy > 1000 ||
+        !Number.isFinite(confidence) || confidence < 0 || confidence > 1) return null;
     return {
       lat,
       lon,
