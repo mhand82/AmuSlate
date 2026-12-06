@@ -4,6 +4,8 @@ Repository for **Amuslate**—a portable, refrigerator-mountable tabletop gaming
 
 ## Repository Layout
 - `supabase/migrations/` — PostgreSQL schema, helper functions, Row-Level Security (RLS) policies, and indexes
+- `supabase/functions/` — Trusted device check-in and location-alert Edge Functions
+- `docs/backend-deployment.md` — Device provisioning, RPC usage, secrets, and deployment steps
 - `supabase/functions/` — Supabase Edge Functions
 - `docs/` — Architecture, hardware, UI/UX, and game design documentation
 - `prototypes/` — Browser-based HTML/UI prototypes targeting the 800×480 display
@@ -41,5 +43,9 @@ Repository for **Amuslate**—a portable, refrigerator-mountable tabletop gaming
 2. Open the `firmware/` directory as the PlatformIO project and review `firmware/platformio.ini`.
 3. Use `firmware/include/secrets.h.example` as the template for local credentials, if needed. Keep the real local secrets file untracked.
 4. Build and verify the firmware before uploading it to connected hardware.
+
+See `docs/backend-deployment.md` for the second migration, device provisioning, Edge Function secrets/deployment, website RPCs, and match RPCs. See `docs/lost-device-check-in.md` for the lost-device privacy and behavior contract.
+
+Apply the migrations in timestamp order. Do not apply the second migration or deploy the Edge Functions until you have reviewed the deployment guide and configured a development Supabase project. The initial and second migrations are committed to the repository; they have not been applied to a hosted project.
 
 See `docs/architecture.md`, `docs/hardware-specs.md`, `docs/ui-ux-guidelines.md`, and `docs/game-roadmap.md` for project constraints and plans.
