@@ -167,7 +167,7 @@ declare v_uid uuid := auth.uid(); v_owner uuid;
 begin
   if v_uid is null then raise exception 'authentication_required' using errcode = '28000'; end if;
   select owner_id into v_owner from public.devices where id = p_device_id for update;
-  if not found or (v_owner <> v_uid and not (select private.is_admin())) then
+  if not found or (v_owner is distinct from v_uid and not (select private.is_admin())) then
     raise exception 'device_not_owned' using errcode = '42501';
   end if;
 
@@ -196,7 +196,7 @@ declare
 begin
   if v_uid is null then raise exception 'authentication_required' using errcode = '28000'; end if;
   select * into v_device from public.devices where id = p_device_id for update;
-  if not found or (v_device.owner_id <> v_uid and not (select private.is_admin())) then
+  if not found or (v_device.owner_id is distinct from v_uid and not (select private.is_admin())) then
     raise exception 'device_not_owned' using errcode = '42501';
   end if;
 
@@ -317,13 +317,13 @@ begin
   values (
     p_device_id,
     p_battery_pct,
-    case when v_device.location_tracking_enabled then coalesce(p_wifi_aps, '[]'::jsonb) else '[]'::jsonb end,
+    case when v_device.location_tracking_enabled and (v_device.is_lost or v_device.request_location_next_wake) then coalesce(p_wifi_aps, '[]'::jsonb) else '[]'::jsonb end,
     p_nearby_units,
     p_observed_at
   ) returning id into v_checkin_id;
 
   -- An opt-out is absolute: discard location inputs and do not queue/resolve scans.
-  if v_device.location_tracking_enabled and p_resolved_location is not null then
+  if v_device.location_tracking_enabled and (v_device.is_lost or v_device.request_location_next_wake) and p_resolved_location is not null then
     v_lat := (p_resolved_location->>'lat')::double precision;
     v_lon := (p_resolved_location->>'lon')::double precision;
     v_accuracy := nullif(p_resolved_location->>'accuracy_m', '')::double precision;
