@@ -309,13 +309,19 @@ begin
   if p_battery_pct is not null and p_battery_pct not between 0 and 100 then
     raise exception 'invalid_battery_pct' using errcode = '22023';
   end if;
-  if jsonb_typeof(coalesce(p_wifi_aps, '[]'::jsonb)) <> 'array'
-     or jsonb_array_length(coalesce(p_wifi_aps, '[]'::jsonb)) > 16 then
+  if jsonb_typeof(coalesce(p_wifi_aps, '[]'::jsonb)) <> 'array' then
     raise exception 'invalid_wifi_scan' using errcode = '22023';
   end if;
-  if p_nearby_units is not null and
-     (jsonb_typeof(p_nearby_units) <> 'array' or jsonb_array_length(p_nearby_units) > 16) then
-    raise exception 'invalid_nearby_units' using errcode = '22023';
+  if jsonb_array_length(coalesce(p_wifi_aps, '[]'::jsonb)) > 16 then
+    raise exception 'invalid_wifi_scan' using errcode = '22023';
+  end if;
+  if p_nearby_units is not null then
+    if jsonb_typeof(p_nearby_units) <> 'array' then
+      raise exception 'invalid_nearby_units' using errcode = '22023';
+    end if;
+    if jsonb_array_length(p_nearby_units) > 16 then
+      raise exception 'invalid_nearby_units' using errcode = '22023';
+    end if;
   end if;
 
   insert into public.device_checkins(device_id, battery_pct, wifi_aps, nearby_units, checked_in_at)
