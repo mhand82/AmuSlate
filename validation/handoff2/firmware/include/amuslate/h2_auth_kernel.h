@@ -27,6 +27,8 @@ public:
                      Checkpoint& out, bool* usedBackup = nullptr);
     Status saveMoveAndCheckpoint(const std::string& actor, Checkpoint& checkpoint,
                                  const OutboxItem* action, uint64_t nowSec);
+    Status queueMultiplayerMove(const std::string& actor, Checkpoint& checkpoint,
+                                std::string_view actionId, int32_t expectedVersion, uint64_t nowSec);
     Status applyServerAck(const std::string& actor, const AckInfo& ack, Checkpoint& checkpoint);
     Status nextPendingMove(const std::string& actor, const std::string& matchId,
                            OutboxItem& out) const;

@@ -25,6 +25,10 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -Iinclude -isystem "$RUNNER_TEMP/ArduinoJson/src" \
             test/test_supabase_auth.cpp src/core/h2_supabase_auth.cpp -o "$RUNNER_TEMP/test_supabase_auth"
           "$RUNNER_TEMP/test_supabase_auth"
+          g++ -std=c++17 -Wall -Wextra -Werror -Iinclude -isystem "$RUNNER_TEMP/ArduinoJson/src" \
+            test/test_move_request.cpp src/core/h2_move_request.cpp src/core/h2_auth_kernel.cpp \
+            src/core/h2_record.cpp src/core/checkpoint_serialization.cpp -o "$RUNNER_TEMP/test_move_request"
+          "$RUNNER_TEMP/test_move_request"
   esp32-auth-link-probe:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

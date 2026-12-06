@@ -1,0 +1,116 @@
+#include "amuslate/h2_auth_kernel.h"
+#include "amuslate/h2_move_request.h"
+#include "amuslate/h2_persistent_storage.h"
+
+#include <ArduinoJson.h>
+#include <cassert>
+#include <iostream>
+#include <map>
+
+using namespace amuslate;
+
+namespace {
+constexpr const char* account = "bd387e3d-a470-490b-acd6-83d050f87ca1";
+constexpr const char* match = "bd387e3d-a470-490b-acd6-83d050f87ca2";
+constexpr const char* action = "bd387e3d-a470-490b-acd6-83d050f87ca3";
+
+class Files final : public H2DurableFiles {
+public:
+    std::map<std::string, std::string> data;
+    bool mount() override { return true; }
+    bool capacity(uint64_t& total, uint64_t& used) override {
+        total = 1048576;
+        used = 0;
+        for (const auto& file : data) used += file.second.size();
+        return true;
+    }
+    bool checkpointSlots(size_t& count) override { count = 0; return true; }
+    bool exists(const std::string& path) override { return data.count(path) != 0; }
+    bool read(const std::string& path, std::string& out, size_t limit) override {
+        const auto it = data.find(path);
+        if (it == data.end() || it->second.size() > limit) return false;
+        out = it->second;
+        return true;
+    }
+    bool write(const std::string& path, const std::string& bytes) override {
+        data[path] = bytes;
+        return true;
+    }
+    bool replace(const std::string& from, const std::string& to) override {
+        const auto it = data.find(from);
+        if (it == data.end()) return false;
+        data[to] = std::move(it->second);
+        data.erase(it);
+        return true;
+    }
+    bool remove(const std::string& path) override { data.erase(path); return true; }
+};
+
+class Session final : public IH2KernelSession {
+public:
+    bool unlocked = false;
+    bool canAccess(const std::string& actor) const override { return unlocked && actor == account; }
+    bool isGuestSession() const override { return false; }
+    Status onWake(uint64_t) override { return Status::Ok; }
+    Status onSleep() override { return Status::Ok; }
+    Status switchAccount(const std::string&, bool, const std::string&, uint64_t, bool) override {
+        return Status::AuthRequired;
+    }
+    Status logout(bool, bool) override { return Status::Ok; }
+};
+}  // namespace
+
+int main() {
+    Checkpoint checkpoint;
+    checkpoint.ownerAccountId = account;
+    checkpoint.matchId = match;
+    checkpoint.stateVersion = 8;
+    checkpoint.ackedCloudVersion = 7;
+    checkpoint.activeSeat = 1;
+    checkpoint.publicJson = R"({"turn":8})";
+    checkpoint.privateJson = R"({"hand":[2,3]})";
+    OutboxItem expected;
+    assert(makeH2MoveRequest(checkpoint, action, 7, 55, expected) == Status::Ok);
+    ArduinoJson::JsonDocument body;
+    assert(!deserializeJson(body, expected.payloadJson));
+    assert(body.size() == 6 && body["p_match_id"] == match && body["p_action_id"] == action);
+    assert(body["p_expected_version"] == 7 && body["p_next_active_seat"] == 1);
+    assert(body["p_public_state"]["turn"] == 8 && body["p_private_state"]["hand"][1] == 3);
+    assert(makeH2MoveRequest(checkpoint, "bad-id", 7, 55, expected) == Status::BadArg);
+    assert(makeH2MoveRequest(checkpoint, action, 8, 55, expected) == Status::BadVersion);
+    auto invalid = checkpoint;
+    invalid.publicJson = "{}{}";
+    assert(makeH2MoveRequest(invalid, action, 7, 55, expected) == Status::BadArg);
+    invalid.publicJson = "[]";
+    assert(makeH2MoveRequest(invalid, action, 7, 55, expected) == Status::BadArg);
+    invalid.publicJson = std::string(kMaxPublicBytes + 1, 'x');
+    assert(makeH2MoveRequest(invalid, action, 7, 55, expected) == Status::TooLarge);
+    invalid = checkpoint;
+    invalid.privateJson.clear();
+    OutboxItem publicOnly;
+    assert(makeH2MoveRequest(invalid, action, 7, 55, publicOnly) == Status::Ok);
+    assert(!deserializeJson(body, publicOnly.payloadJson) && body["p_private_state"].isNull());
+
+    Files files;
+    H2PersistentStorage repo(files);
+    Session session;
+    H2Kernel kernel(repo, session);
+    assert(kernel.queueMultiplayerMove(account, checkpoint, action, 7, 55) == Status::AuthRequired);
+    assert(files.data.empty());
+    session.unlocked = true;
+    assert(kernel.boot(account, nullptr, 55).canPlay);
+    assert(kernel.queueMultiplayerMove(account, checkpoint, action, 7, 55) == Status::Ok);
+    auto changed = checkpoint;
+    changed.privateJson = R"({"hand":[99]})";
+    assert(kernel.queueMultiplayerMove(account, changed, action, 7, 55) == Status::BadArg);
+    changed.stateVersion = 9;
+    changed.publicJson = R"({"turn":9})";
+    assert(kernel.saveMoveAndCheckpoint(account, changed, nullptr, 56) == Status::Ok);
+    H2PersistentStorage restarted(files);
+    H2Kernel recovered(restarted, session);
+    assert(recovered.boot(account, nullptr, 57).canPlay);
+    OutboxItem found;
+    assert(recovered.nextPendingMove(account, match, found) == Status::Ok);
+    assert(found.payloadJson == expected.payloadJson && found.actionId == action);
+    std::cout << "H2_MULTIPLAYER_REQUEST_DURABILITY_PASS\n";
+}
