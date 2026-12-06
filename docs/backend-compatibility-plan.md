@@ -196,7 +196,9 @@ Backend compatibility is not complete until:
 Until then, repository status remains **committed source / not deployed / not runtime-verified**.
 
 
-### Platform source links
+## 11. References
+
+### Supabase platform source links
 
 - [Supabase breaking changes and Data API exposure timeline](https://supabase.com/changelog?types=breaking-change)
 - [Supabase Data API changelog](https://supabase.com/changelog?tags=data+apis)
