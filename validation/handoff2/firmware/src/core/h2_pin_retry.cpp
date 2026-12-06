@@ -2,6 +2,8 @@
 
 #include "amuslate/amuslate_types.h"
 
+#include <algorithm>
+
 namespace amuslate {
 namespace {
 
@@ -47,7 +49,8 @@ Status H2PinRetryGuard::load(const std::string& account, uint8_t& remaining) {
 
 Status H2PinRetryGuard::save(const std::string& account, uint8_t remaining) {
     const auto admission = storage_.checkAdmission(account, 0, 0, false, false);
-    if (!admission.ok) return admission.code;
+    if (admission.code != Status::Ok) return admission.code;
+    if (!admission.ok) return Status::IoFail;
     std::string record = "H2P1" + account;
     record.push_back(static_cast<char>(remaining));
     const uint32_t crc = recordCrc(record);

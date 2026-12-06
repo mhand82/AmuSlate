@@ -282,6 +282,7 @@ static void testPinRetryDurability() {
     assert(rebootGuard.verifyPin(account, "123456", rebootMatcher) == Status::BadCrc);
     assert(rebootGuard.resetAfterVerifiedSignIn(account, session) == Status::Ok);
     disk[otherPath] = "unrelated";
+    disk[path + ".stage"] = disk.at(path);
 
     rebootFiles.failRemovePin = true;
     assert(rebootRepo.runLifecycleOp(account, account, CleanupOp::RemoveAccountFromConsole) == Status::IoFail);
