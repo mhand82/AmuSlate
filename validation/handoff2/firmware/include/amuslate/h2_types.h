@@ -2,11 +2,22 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 namespace amuslate {
 inline constexpr uint32_t kAmc2Magic=0x414D4332U,kAmcpLegacyMagic=0x414D4350U;
 inline constexpr uint16_t kAmc2ContainerVer=2U,kAmc2CheckpointVer=2U,kAmc2GameStateVer=1U;
 inline constexpr size_t kAmc2HeaderSize=192U,kAmc2ExtSize=32U,kMaxAcctLen=63U,kMaxMatchLen=39U,kMaxActionLen=64U,kMaxSlugLen=31U,kMaxSessLen=23U,kMaxJwtLen=1024U,kMaxRefreshLen=512U,kMaxDeviceTokLen=256U,kMaxConcurrentMatches=8U,kMaxOutboxEntries=12U;
 inline constexpr uint32_t kMaxOutboxBytes=26624U,kMaxPublicBytes=16384U,kMaxPrivateBytes=8192U,kLittleFsReserveBytes=131072U,kScratchArenaBytes=28672U,kGrayPageSize=16000U,kGrayPages=6U,kGrayRowsPerPage=80U;
+inline bool isH2CanonicalUuid(std::string_view value) {
+    if (value.size() != 36) return false;
+    for (size_t i = 0; i < value.size(); ++i) {
+        const char c = value[i];
+        const bool separator = i == 8 || i == 13 || i == 18 || i == 23;
+        const bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+        if (separator ? c != '-' : !hex) return false;
+    }
+    return value != "00000000-0000-0000-0000-000000000000";
+}
 enum class Status:uint8_t {Ok,NotMounted,NotFound,Corrupted,BadCrc,BadVersion,TooLarge,NoSpace,BadArg,AccountMismatch,PathTraversal,OtaFreeze,NoMedia,IoFail,AuthRequired};
 enum class JournalState:uint8_t {None,Prepared,Committed};
 enum class OutboxState:uint8_t {Pending,StaleConflict,Acknowledged,Corrupted};

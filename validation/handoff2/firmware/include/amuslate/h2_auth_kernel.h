@@ -28,6 +28,8 @@ public:
     Status saveMoveAndCheckpoint(const std::string& actor, Checkpoint& checkpoint,
                                  const OutboxItem* action, uint64_t nowSec);
     Status applyServerAck(const std::string& actor, const AckInfo& ack, Checkpoint& checkpoint);
+    Status nextPendingMove(const std::string& actor, const std::string& matchId,
+                           OutboxItem& out) const;
     Status prepareSleep(const std::string& actor, const Checkpoint* foreground,
                         uint64_t nowSec, RtcResume& outRtc);
     Status switchUser(const std::string& account, bool guest, const std::string& pin,

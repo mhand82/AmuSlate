@@ -58,6 +58,38 @@ public:
  Status commitAtomic(const std::string& a,const Checkpoint& c,const OutboxItem* x) override {auto s=gate(true);if(s!=Status::Ok)return s;if(a!=c.ownerAccountId)return Status::AccountMismatch;s=saves.admitSlot(a,c.matchId);if(s!=Status::Ok)return s;return x?tx.commit(a,c,*x):saveCheckpoint(a,c);}
  Status recoverJournal(const std::string&) override {if(frozen)return Status::OtaFreeze;return mount();}
  Status listOutbox(const std::string& a,std::vector<OutboxItem>& out) const override {out.clear();auto s=gate();if(s!=Status::Ok)return s;for(size_t i=0;i<kMaxOutboxEntries;i++){OutboxItem x;s=tx.read(a,i,x);if(s==Status::Ok)out.push_back(std::move(x));else if(s!=Status::NotFound&&s!=Status::AccountMismatch){out.clear();return s;}}return Status::Ok;}
+ Status nextPendingMove(const std::string& account, const std::string& match, OutboxItem& out) const override {
+  const auto access = gate();
+  if (access != Status::Ok) return access;
+  if (!cloudId(account,kMaxAcctLen)||!isH2CanonicalUuid(match)) return Status::BadArg;
+  size_t first = kMaxOutboxEntries;
+  int32_t version = 0;
+  bool duplicateVersion = false;
+  for (size_t i = 0; i < kMaxOutboxEntries; ++i) {
+   OutboxItem action;
+   const auto status = tx.read(account, i, action);
+   if (status == Status::NotFound || status == Status::AccountMismatch) continue;
+   if (status != Status::Ok) return status;
+   if (action.matchId != match) continue;
+   if (action.state != OutboxState::Pending) return Status::BadVersion;
+   if (first == kMaxOutboxEntries || action.expectedVersion < version) {
+    first = i;
+    version = action.expectedVersion;
+    duplicateVersion = false;
+   } else if (action.expectedVersion == version) {
+    duplicateVersion = true;
+   }
+  }
+  if (first == kMaxOutboxEntries) return Status::NotFound;
+  if (duplicateVersion) return Status::BadVersion;
+  OutboxItem action;
+  const auto status = tx.read(account, first, action);
+  if (status != Status::Ok) return status;
+  // Only the move RPC has the reviewed canonical replay contract.
+  if (action.actionType != 1 || !isH2CanonicalUuid(action.actionId)) return Status::BadArg;
+  out = std::move(action);
+  return Status::Ok;
+ }
  Status applyAck(const std::string& a,const AckInfo& ack,Checkpoint* c) override {auto s=gate(true);if(s!=Status::Ok)return s;s=tx.acknowledge(a,ack);if(s==Status::Ok&&c)return saves.load(a,ack.matchId,*c);return s;}
  Status markOutboxState(const std::string& a,const std::string& action,OutboxState state,int32_t error) override {auto s=gate(true);if(s!=Status::Ok)return s;if(state!=OutboxState::StaleConflict)return Status::BadArg;for(size_t i=0;i<kMaxOutboxEntries;i++){OutboxItem x;s=tx.read(a,i,x);if(s==Status::Ok&&x.actionId==action)return tx.markConflict(a,x.matchId,action,error);if(s!=Status::Ok&&s!=Status::NotFound&&s!=Status::AccountMismatch)return s;}return Status::NotFound;}
  Status enqueueOutbox(const std::string& a,const OutboxItem& x) override {auto s=gate(true);return s==Status::Ok?tx.enqueue(a,x):s;}

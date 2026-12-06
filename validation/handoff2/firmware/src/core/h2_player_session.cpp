@@ -6,11 +6,6 @@
 namespace amuslate {
 namespace {
 
-bool lowercaseHex(char character) {
-    return (character >= '0' && character <= '9') ||
-           (character >= 'a' && character <= 'f');
-}
-
 bool guestId(std::string_view account) {
     if (account == "guest") return true;
     if (account.size() <= 6 || account.size() > kMaxAcctLen || account.substr(0, 6) != "guest_") {
@@ -25,12 +20,7 @@ bool guestId(std::string_view account) {
 }  // namespace
 
 bool isH2PlayerAccountId(std::string_view account) {
-    if (account.size() != 36) return false;
-    for (size_t i = 0; i < account.size(); ++i) {
-        const bool separator = i == 8 || i == 13 || i == 18 || i == 23;
-        if (separator ? account[i] != '-' : !lowercaseHex(account[i])) return false;
-    }
-    return account != "00000000-0000-0000-0000-000000000000";
+    return isH2CanonicalUuid(account);
 }
 
 H2PlayerSession::H2PlayerSession(IH2Storage& storage, IH2PlayerAuth& auth)

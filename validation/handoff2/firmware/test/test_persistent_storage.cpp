@@ -428,4 +428,83 @@ static void testProtectedPinLifecycle() {
     std::cout << "H2_PROTECTED_PIN_LIFECYCLE_PASS\n";
 }
 
-int main(){testKernelGates();testVerifiedPlayerSession();testPinRetryDurability();testProtectedPinLifecycle();std::map<std::string,std::string> disk;Fake f(disk);H2PersistentStorage r(f);Checkpoint c;c.ownerAccountId="alice";c.matchId="match";c.publicJson="state";assert(r.saveCheckpoint("alice",c)==Status::NotMounted);assert(r.mount()==Status::Ok);assert(r.saveCheckpoint("alice",c)==Status::Ok);OutboxItem x;x.ownerAccountId="alice";x.matchId="match";x.actionId="a";x.payloadJson="move";f.failCommitRemove=true;assert(r.commitAtomic("alice",c,&x)==Status::IoFail);assert(!r.isMounted());Checkpoint got;assert(r.loadCheckpoint("alice","match",got)==Status::IoFail);Fake reboot(disk);H2PersistentStorage next(reboot);assert(next.mount()==Status::Ok);assert(next.loadCheckpoint("alice","match",got)==Status::Ok);std::vector<OutboxItem> v;assert(next.listOutbox("alice",v)==Status::Ok&&v.size()==1);assert(next.listOutbox("bob",v)==Status::Ok&&v.empty());next.setOtaFreeze(true);assert(next.saveCheckpoint("alice",c)==Status::OtaFreeze);next.setOtaFreeze(false);AckInfo ack;ack.ownerAccountId="alice";ack.matchId="match";ack.actionId="a";ack.accepted=true;ack.serverVersion=1;assert(next.applyAck("alice",ack,&got)==Status::Ok);assert(next.saveCheckpoint("alice",c)==Status::BadVersion);c.ackedCloudVersion=1;assert(next.saveCheckpoint("alice",c)==Status::Ok);assert(next.listOutbox("alice",v)==Status::Ok&&v.empty());CloudSyncRecord cloud;cloud.ownerAccountId="alice";cloud.gameId="game";cloud.saveId="save";cloud.localRev=UINT64_MAX;cloud.cloudRev=42;cloud.conflict=true;cloud.hasPrivate=true;assert(next.saveCloudRecord("alice",cloud)==Status::Ok);assert(next.saveCloudRecord("bob",cloud)==Status::AccountMismatch);CloudSyncRecord gotCloud;H2PersistentStorage again(reboot);assert(again.mount()==Status::Ok);assert(again.loadCloudRecord("alice","game","save",gotCloud)==Status::Ok&&gotCloud.localRev==UINT64_MAX&&gotCloud.cloudRev==42&&gotCloud.conflict&&gotCloud.hasPrivate);assert(again.loadCloudRecord("bob","game","save",gotCloud)==Status::NotFound);assert(again.loadCloudRecord("alice","../game","save",gotCloud)==Status::BadArg);reboot.fail=3;cloud.cloudRev=43;assert(again.saveCloudRecord("alice",cloud)==Status::IoFail);reboot.fail=0;assert(again.loadCloudRecord("alice","game","save",gotCloud)==Status::Ok&&gotCloud.cloudRev==42);again.setOtaFreeze(true);assert(again.saveCloudRecord("alice",cloud)==Status::OtaFreeze);again.setOtaFreeze(false);reboot.cap=131072;assert(again.saveCloudRecord("alice",cloud)==Status::NoSpace);reboot.cap=1048576;disk["/h2s_5_alice_4_game_save"].back()^=1;assert(again.loadCloudRecord("alice","game","save",gotCloud)==Status::BadCrc);std::cout<<"H2_DURABLE_CLOUD_METADATA_PASS\n";for(int i=0;i<7;++i){c.matchId="extra"+std::to_string(i);assert(again.saveCheckpoint("alice",c)==Status::Ok);}c.matchId="ninth";assert(again.saveCheckpoint("alice",c)==Status::NoSpace);x.matchId=c.matchId;assert(again.commitAtomic("alice",c,&x)==Status::NoSpace);c.matchId="match";assert(again.saveCheckpoint("alice",c)==Status::Ok);H2PersistentStorage full(reboot);assert(full.mount()==Status::Ok);c.matchId="ninth";assert(full.saveCheckpoint("alice",c)==Status::NoSpace);std::cout<<"H2_PERSISTENT_SLOT_CAP_PASS\n";c.matchId="match.bak";assert(full.saveCheckpoint("alice",c)==Status::BadArg);assert(full.runLifecycleOp("bob","alice",CleanupOp::RemoveAccountFromConsole)==Status::AccountMismatch);c.matchId="match";x.matchId=c.matchId;assert(full.enqueueOutbox("alice",x)==Status::Ok);assert(full.runLifecycleOp("alice","alice",CleanupOp::RemoveAccountFromConsole)==Status::AuthRequired);assert(full.applyAck("alice",ack,nullptr)==Status::Ok);reboot.failCleanup=true;assert(full.runLifecycleOp("alice","alice",CleanupOp::RemoveAccountFromConsole)==Status::IoFail);assert(!full.isMounted());reboot.failCleanup=false;H2PersistentStorage cleaned(reboot);assert(cleaned.mount()==Status::Ok);assert(cleaned.loadCheckpoint("alice","match",got)==Status::NotFound);assert(cleaned.loadCloudRecord("alice","game","save",gotCloud)==Status::NotFound);c.ownerAccountId="bob";assert(cleaned.saveCheckpoint("bob",c)==Status::Ok);assert(cleaned.runLifecycleOp("alice","alice",CleanupOp::RemoveAccountFromConsole)==Status::Ok);assert(cleaned.loadCheckpoint("bob","match",got)==Status::Ok);std::cout<<"H2_DURABLE_CLEANUP_PASS\n";disk["/h2txn"]="bad";H2PersistentStorage broken(reboot);assert(broken.mount()==Status::Corrupted&&!broken.isMounted());std::cout<<"H2_PERSISTENT_INTERFACE_RECOVERY_PASS\n";}
+static void testImmutableMoveReplay() {
+    std::map<std::string, std::string> disk;
+    Fake files(disk);
+    H2PersistentStorage repo(files);
+    TestSession session;
+    H2Kernel kernel(repo, session);
+    assert(kernel.boot("alice", nullptr, 1).canPlay);
+
+    const std::string match = "bd387e3d-a470-490b-acd6-83d050f87ca3";
+    const std::string different = "bd387e3d-a470-490b-acd6-83d050f87ca4";
+    OutboxItem original;
+    original.ownerAccountId = "alice";
+    original.matchId = match;
+    original.actionId = "bd387e3d-a470-490b-acd6-83d050f87ca1";
+    original.expectedVersion = 3;
+    original.payloadJson = R"({"p_expected_version":3,"p_public_state":{"turn":4},"p_private_state":{"draw":1},"p_next_active_seat":1})";
+    auto later = original;
+    later.actionId = "bd387e3d-a470-490b-acd6-83d050f87ca2";
+    later.expectedVersion = 4;
+    later.payloadJson = R"({"p_expected_version":4,"p_public_state":{"turn":5},"p_private_state":{"draw":2},"p_next_active_seat":0})";
+    assert(repo.enqueueOutbox("alice", later) == Status::Ok);
+
+    Checkpoint checkpoint;
+    checkpoint.ownerAccountId = "alice";
+    checkpoint.matchId = match;
+    checkpoint.stateVersion = 4;
+    checkpoint.activeSeat = 1;
+    checkpoint.publicJson = R"({"turn":4})";
+    checkpoint.privateJson = R"({"draw":1})";
+    assert(kernel.saveMoveAndCheckpoint("alice", checkpoint, &original, 2) == Status::Ok);
+    checkpoint.stateVersion = 5;
+    checkpoint.activeSeat = 0;
+    checkpoint.publicJson = R"({"turn":5})";
+    checkpoint.privateJson = R"({"draw":2})";
+    assert(kernel.saveMoveAndCheckpoint("alice", checkpoint, nullptr, 3) == Status::Ok);
+
+    Fake reboot(files.disk);
+    H2PersistentStorage restarted(reboot);
+    H2Kernel recovered(restarted, session);
+    assert(recovered.boot("alice", nullptr, 4).canPlay);
+    OutboxItem replay;
+    assert(recovered.nextPendingMove("bob", match, replay) == Status::AccountMismatch);
+    session.unlocked = false;
+    assert(recovered.nextPendingMove("alice", match, replay) == Status::AuthRequired);
+    session.unlocked = true;
+    assert(recovered.nextPendingMove("alice", match, replay) == Status::Ok);
+    assert(replay.actionId == original.actionId && replay.expectedVersion == 3);
+    assert(replay.payloadJson == original.payloadJson);
+
+    AckInfo ack;
+    ack.ownerAccountId = original.ownerAccountId;
+    ack.matchId = original.matchId;
+    ack.actionId = original.actionId;
+    ack.serverVersion = 4;
+    ack.activeSeat = 1;
+    ack.accepted = true;
+    Checkpoint acknowledged;
+    assert(recovered.applyServerAck("alice", ack, acknowledged) == Status::Ok);
+    assert(acknowledged.stateVersion == 5 && acknowledged.activeSeat == 0);
+    assert(recovered.nextPendingMove("alice", match, replay) == Status::Ok);
+    assert(replay.actionId == later.actionId && replay.payloadJson == later.payloadJson);
+    assert(restarted.markOutboxState("alice", later.actionId, OutboxState::StaleConflict, 40001) ==
+           Status::Ok);
+    assert(recovered.nextPendingMove("alice", match, replay) == Status::BadVersion);
+
+    auto nonMove = later;
+    nonMove.matchId = different;
+    nonMove.actionId = "bd387e3d-a470-490b-acd6-83d050f87ca5";
+    nonMove.actionType = 2;
+    assert(restarted.enqueueOutbox("alice", nonMove) == Status::Ok);
+    assert(recovered.nextPendingMove("alice", different, replay) == Status::BadArg);
+    auto duplicate = nonMove;
+    duplicate.actionId = "bd387e3d-a470-490b-acd6-83d050f87ca6";
+    duplicate.actionType = 1;
+    assert(restarted.enqueueOutbox("alice", duplicate) == Status::Ok);
+    assert(recovered.nextPendingMove("alice", different, replay) == Status::BadVersion);
+    std::cout << "H2_IMMUTABLE_MOVE_REPLAY_PASS\n";
+}
+
+int main(){testKernelGates();testVerifiedPlayerSession();testPinRetryDurability();testProtectedPinLifecycle();testImmutableMoveReplay();std::map<std::string,std::string> disk;Fake f(disk);H2PersistentStorage r(f);Checkpoint c;c.ownerAccountId="alice";c.matchId="match";c.publicJson="state";assert(r.saveCheckpoint("alice",c)==Status::NotMounted);assert(r.mount()==Status::Ok);assert(r.saveCheckpoint("alice",c)==Status::Ok);OutboxItem x;x.ownerAccountId="alice";x.matchId="match";x.actionId="a";x.payloadJson="move";f.failCommitRemove=true;assert(r.commitAtomic("alice",c,&x)==Status::IoFail);assert(!r.isMounted());Checkpoint got;assert(r.loadCheckpoint("alice","match",got)==Status::IoFail);Fake reboot(disk);H2PersistentStorage next(reboot);assert(next.mount()==Status::Ok);assert(next.loadCheckpoint("alice","match",got)==Status::Ok);std::vector<OutboxItem> v;assert(next.listOutbox("alice",v)==Status::Ok&&v.size()==1);assert(next.listOutbox("bob",v)==Status::Ok&&v.empty());next.setOtaFreeze(true);assert(next.saveCheckpoint("alice",c)==Status::OtaFreeze);next.setOtaFreeze(false);AckInfo ack;ack.ownerAccountId="alice";ack.matchId="match";ack.actionId="a";ack.accepted=true;ack.serverVersion=1;assert(next.applyAck("alice",ack,&got)==Status::Ok);assert(next.saveCheckpoint("alice",c)==Status::BadVersion);c.ackedCloudVersion=1;assert(next.saveCheckpoint("alice",c)==Status::Ok);assert(next.listOutbox("alice",v)==Status::Ok&&v.empty());CloudSyncRecord cloud;cloud.ownerAccountId="alice";cloud.gameId="game";cloud.saveId="save";cloud.localRev=UINT64_MAX;cloud.cloudRev=42;cloud.conflict=true;cloud.hasPrivate=true;assert(next.saveCloudRecord("alice",cloud)==Status::Ok);assert(next.saveCloudRecord("bob",cloud)==Status::AccountMismatch);CloudSyncRecord gotCloud;H2PersistentStorage again(reboot);assert(again.mount()==Status::Ok);assert(again.loadCloudRecord("alice","game","save",gotCloud)==Status::Ok&&gotCloud.localRev==UINT64_MAX&&gotCloud.cloudRev==42&&gotCloud.conflict&&gotCloud.hasPrivate);assert(again.loadCloudRecord("bob","game","save",gotCloud)==Status::NotFound);assert(again.loadCloudRecord("alice","../game","save",gotCloud)==Status::BadArg);reboot.fail=3;cloud.cloudRev=43;assert(again.saveCloudRecord("alice",cloud)==Status::IoFail);reboot.fail=0;assert(again.loadCloudRecord("alice","game","save",gotCloud)==Status::Ok&&gotCloud.cloudRev==42);again.setOtaFreeze(true);assert(again.saveCloudRecord("alice",cloud)==Status::OtaFreeze);again.setOtaFreeze(false);reboot.cap=131072;assert(again.saveCloudRecord("alice",cloud)==Status::NoSpace);reboot.cap=1048576;disk["/h2s_5_alice_4_game_save"].back()^=1;assert(again.loadCloudRecord("alice","game","save",gotCloud)==Status::BadCrc);std::cout<<"H2_DURABLE_CLOUD_METADATA_PASS\n";for(int i=0;i<7;++i){c.matchId="extra"+std::to_string(i);assert(again.saveCheckpoint("alice",c)==Status::Ok);}c.matchId="ninth";assert(again.saveCheckpoint("alice",c)==Status::NoSpace);x.matchId=c.matchId;assert(again.commitAtomic("alice",c,&x)==Status::NoSpace);c.matchId="match";assert(again.saveCheckpoint("alice",c)==Status::Ok);H2PersistentStorage full(reboot);assert(full.mount()==Status::Ok);c.matchId="ninth";assert(full.saveCheckpoint("alice",c)==Status::NoSpace);std::cout<<"H2_PERSISTENT_SLOT_CAP_PASS\n";c.matchId="match.bak";assert(full.saveCheckpoint("alice",c)==Status::BadArg);assert(full.runLifecycleOp("bob","alice",CleanupOp::RemoveAccountFromConsole)==Status::AccountMismatch);c.matchId="match";x.matchId=c.matchId;assert(full.enqueueOutbox("alice",x)==Status::Ok);assert(full.runLifecycleOp("alice","alice",CleanupOp::RemoveAccountFromConsole)==Status::AuthRequired);assert(full.applyAck("alice",ack,nullptr)==Status::Ok);reboot.failCleanup=true;assert(full.runLifecycleOp("alice","alice",CleanupOp::RemoveAccountFromConsole)==Status::IoFail);assert(!full.isMounted());reboot.failCleanup=false;H2PersistentStorage cleaned(reboot);assert(cleaned.mount()==Status::Ok);assert(cleaned.loadCheckpoint("alice","match",got)==Status::NotFound);assert(cleaned.loadCloudRecord("alice","game","save",gotCloud)==Status::NotFound);c.ownerAccountId="bob";assert(cleaned.saveCheckpoint("bob",c)==Status::Ok);assert(cleaned.runLifecycleOp("alice","alice",CleanupOp::RemoveAccountFromConsole)==Status::Ok);assert(cleaned.loadCheckpoint("bob","match",got)==Status::Ok);std::cout<<"H2_DURABLE_CLEANUP_PASS\n";disk["/h2txn"]="bad";H2PersistentStorage broken(reboot);assert(broken.mount()==Status::Corrupted&&!broken.isMounted());std::cout<<"H2_PERSISTENT_INTERFACE_RECOVERY_PASS\n";}

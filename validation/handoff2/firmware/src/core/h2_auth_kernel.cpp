@@ -120,6 +120,14 @@ Status H2Kernel::applyServerAck(const std::string& actor, const AckInfo& ack,
     return repo_.applyAck(actor, ack, &checkpoint);
 }
 
+Status H2Kernel::nextPendingMove(const std::string& actor, const std::string& matchId,
+                                OutboxItem& out) const {
+    const auto status = accessStatus(actor);
+    if (status != Status::Ok) return status;
+    if (session_.isGuestSession()) return Status::AuthRequired;
+    return repo_.nextPendingMove(actor, matchId, out);
+}
+
 Status H2Kernel::prepareSleep(const std::string& actor, const Checkpoint* foreground,
                               uint64_t nowSec, RtcResume& outRtc) {
     outRtc = RtcResume{};

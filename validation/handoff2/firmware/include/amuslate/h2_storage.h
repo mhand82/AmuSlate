@@ -21,6 +21,9 @@ virtual Status enqueueOutbox(const std::string&,const OutboxItem&)=0;
 virtual Status commitAtomic(const std::string&,const Checkpoint&,const OutboxItem*)=0;
 virtual Status recoverJournal(const std::string&)=0;
 virtual Status listOutbox(const std::string&,std::vector<OutboxItem>&) const=0;
+virtual Status nextPendingMove(const std::string&, const std::string&, OutboxItem&) const {
+ return Status::AuthRequired;
+}
 virtual Status applyAck(const std::string&,const AckInfo&,Checkpoint*)=0;
 virtual Status markOutboxState(const std::string&,const std::string&,OutboxState,int32_t)=0;
 virtual Status rebuildOutbox(const std::string&)=0;
