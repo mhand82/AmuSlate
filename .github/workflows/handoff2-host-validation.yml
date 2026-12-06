@@ -56,3 +56,5 @@ jobs:
           subprocess.run(args + ["-DCONFIG_NVS_ENCRYPTION=1"], cwd=entry["directory"], check=True)
           print("Encrypted NVS PIN store code path compiled")
           PY
+  backend-receipts:
+    uses: ./.github/workflows/backend-sql-runtime.yml

@@ -1,6 +1,7 @@
 name: Backend SQL runtime
 on:
   workflow_dispatch:
+  workflow_call:
   push:
     branches: [dev/handoff1-infrastructure]
     paths: ['supabase/**', '.github/workflows/backend-sql-runtime.yml']
@@ -22,7 +23,7 @@ jobs:
       PGPASSWORD: test-only
       PGDATABASE: postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Bootstrap test-only Supabase role and auth shims
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'
