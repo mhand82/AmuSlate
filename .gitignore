@@ -20,6 +20,7 @@ firmware/include/secrets.h
 *.map
 
 # --- Supabase CLI Local State ---
+supabase/.env
 supabase/.branches/
 supabase/.temp/
 
