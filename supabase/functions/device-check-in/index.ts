@@ -101,7 +101,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "invalid_nearby_units" }, 400);
     }
 
-    const supabase = createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"), {
+    const supabase = createClient(requireEnv("SUPABASE_URL"), (Deno.env.get("SUPABASE_SECRET_KEY") ?? requireEnv("SUPABASE_SERVICE_ROLE_KEY")), {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
