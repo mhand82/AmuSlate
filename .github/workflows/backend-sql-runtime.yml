@@ -73,6 +73,7 @@ jobs:
         run: |
           createdb handoff2_gotrue
           psql -d handoff2_gotrue -v ON_ERROR_STOP=1 -c 'create schema auth'
+          psql -d handoff2_gotrue -v ON_ERROR_STOP=1 -c 'alter database handoff2_gotrue set search_path to auth, public'
           export GOTRUE_JWT_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))')"
           trap 'docker rm -f handoff2-gotrue >/dev/null 2>&1 || true' EXIT
           docker run --detach --name handoff2-gotrue --network host \

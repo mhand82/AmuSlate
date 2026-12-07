@@ -32,6 +32,7 @@ def main():
     first = request("/token?grant_type=password", {200}, data=login)
     second = request("/token?grant_type=password", {200}, data=login)
     access = first["access_token"]
+    print(f"Disposable Auth access token length: {len(access)} bytes", flush=True)
     user = request("/user", {200}, bearer=access)
     assert first["user"]["id"] == second["user"]["id"] == user["id"]
     assert user["is_anonymous"] is False
