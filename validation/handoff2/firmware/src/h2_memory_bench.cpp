@@ -1,5 +1,6 @@
 #if defined(ARDUINO_ARCH_ESP32) && defined(AMUSLATE_H2_MEMORY_BENCH)
 #include <Arduino.h>
+#include <WiFi.h>
 
 #include "amuslate/h2_console_startup.h"
 #include "amuslate/h2_esp32_pin_store.h"
@@ -254,6 +255,17 @@ void runPinBench() {
     H2ConsoleStartup startup(kernel, session);
     const auto boot = startup.signIn("bench-fixture");
     if (!passed("pin_start", boot.code) || !boot.canPlay) return;
+
+    // The production salt source requires an associated station. Reuse the
+    // disposable board's provisioned network without taking credentials as input.
+    WiFi.mode(WIFI_STA);
+    WiFi.begin();
+    const auto waitStarted = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - waitStarted < 15000) delay(100);
+    if (WiFi.status() != WL_CONNECTED) {
+        Serial.println("H2BENCH PIN requires a provisioned Wi-Fi association for entropy");
+        return;
+    }
 
     constexpr std::string_view valid = "123456";
     H2ProtectedPin pin(storage, platform);
