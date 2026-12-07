@@ -36,12 +36,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Compile and link the ESP32 Auth and LittleFS components
+      - name: Build the ESP32 startup image and Auth link probe
         working-directory: validation/handoff2/firmware
         run: |
           python -m venv "$RUNNER_TEMP/amuslate-platformio"
           "$RUNNER_TEMP/amuslate-platformio/bin/pip" install platformio==6.1.18
-          cp test/esp32_auth_link_probe.cpp src/esp32_auth_link_probe.cpp
+          "$RUNNER_TEMP/amuslate-platformio/bin/pio" run -e esp32dev
+          cp test/esp32_auth_link_probe.cpp src/main.cpp
           "$RUNNER_TEMP/amuslate-platformio/bin/pio" run -e esp32dev
       - name: Compile the provisioned encrypted-NVS code path
         working-directory: validation/handoff2/firmware

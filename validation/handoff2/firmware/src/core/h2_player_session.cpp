@@ -63,6 +63,10 @@ Status H2PlayerSession::signIn(std::string_view credential) {
     return Status::Ok;
 }
 
+std::string H2PlayerSession::verifiedAccount() const {
+    return !guest_ && canAccess(account_) ? account_ : std::string{};
+}
+
 bool H2PlayerSession::canAccess(const std::string& account) const {
     if (account_.empty() || account != account_) return false;
     if (guest_) return true;

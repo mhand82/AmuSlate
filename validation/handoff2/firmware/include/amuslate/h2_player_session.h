@@ -35,6 +35,7 @@ public:
     H2PlayerSession& operator=(const H2PlayerSession&) = delete;
 
     Status signIn(std::string_view credential);
+    std::string verifiedAccount() const;
     void invalidatePlayer();
 
     bool canAccess(const std::string& account) const override;
