@@ -40,6 +40,21 @@ bool H2Kernel::playable() const {
     return accessStatus(bootAccount_) == Status::Ok;
 }
 
+Status H2Kernel::recoverActiveJournal(const std::string& actor) {
+    [[maybe_unused]] const H2MemoryDiagnostics memory("boot_recovery");
+    if (bootAccount_.empty() || !session_.canAccess(actor)) return Status::AuthRequired;
+    if (actor != bootAccount_) return Status::AccountMismatch;
+    if (repo_.isOtaFrozen()) return Status::OtaFreeze;
+    const auto recovered = repo_.recoverJournal(actor);
+    if (recovered != Status::Ok) return recovered;
+    const auto rebuilt = repo_.rebuildOutbox(actor);
+    if (rebuilt != Status::Ok) {
+        bootAccount_.clear();
+        return rebuilt;
+    }
+    return accessStatus(actor);
+}
+
 BootReport H2Kernel::boot(const std::string& account, const RtcResume* rtc, uint64_t nowSec) {
     [[maybe_unused]] const H2MemoryDiagnostics memory("boot_recovery");
     bootAccount_.clear();

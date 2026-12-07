@@ -213,6 +213,8 @@ void testMoveTransport() {
     H2MoveSync sync(kernel, session, wire);
     assert(sync.sendNext(account, match) == Status::AuthRequired && wire.calls == 0);
     assert(session.signIn("fixture-player") == Status::Ok);
+    assert(sync.sendNext(account, match) == Status::AuthRequired && wire.calls == 0);
+    assert(!storage.isMounted());
     assert(kernel.boot(account, nullptr, 100).canPlay);
     Checkpoint checkpoint;
     checkpoint.ownerAccountId = account;
@@ -241,8 +243,15 @@ void testMoveTransport() {
     assert(sync.sendNext(account, match) == Status::IoFail);
     assert(files.exists("/h2ack") && files.exists("/h2o_0"));
     assert(sync.sendNext(account, match) == Status::IoFail && wire.calls == 4);
+    assert(sync.sendNext("different", match) == Status::AuthRequired && wire.calls == 4);
     files.failAckRemoval = false;
-    assert(kernel.boot(account, nullptr, 101).canPlay);
+    storage.setOtaFreeze(true);
+    assert(sync.sendNext(account, match) == Status::OtaFreeze && wire.calls == 4);
+    assert(files.exists("/h2ack") && files.exists("/h2o_0"));
+    storage.setOtaFreeze(false);
+    assert(sync.sendNext(account, match) == Status::NotFound && wire.calls == 4);
+    assert(!files.exists("/h2ack") && !files.exists("/h2o_0"));
+    assert(kernel.playable());
     assert(kernel.nextPendingMove(account, match, pending) == Status::NotFound);
     assert(kernel.loadMatch(account, match, checkpoint) == Status::Ok);
     assert(checkpoint.ackedCloudVersion == 8);

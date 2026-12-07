@@ -10,6 +10,11 @@ Status H2MoveSync::sendNext(const std::string& actor, const std::string& match) 
     if (&kernel_.session_ != &session_ || !session_.canAccess(actor) ||
         session_.isGuestSession() || session_.credentialSize_ == 0) return Status::AuthRequired;
     if (kernel_.repo_.isOtaFrozen()) return Status::OtaFreeze;
+    if (!isH2CanonicalUuid(match)) return Status::BadArg;
+    if (kernel_.repo_.journalState() != JournalState::None || !kernel_.repo_.isMounted()) {
+        const auto recovered = kernel_.recoverActiveJournal(actor);
+        if (recovered != Status::Ok) return recovered;
+    }
     AckInfo ack;
     uint16_t nextSeat = 0;
     int32_t expected = 0;

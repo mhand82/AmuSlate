@@ -50,6 +50,7 @@ public:
 private:
     friend class H2MoveSync;
     Status accessStatus(const std::string& actor) const;
+    Status recoverActiveJournal(const std::string& actor);
     IH2Storage& repo_;
     IH2KernelSession& session_;
     std::string bootAccount_;
