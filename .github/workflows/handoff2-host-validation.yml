@@ -82,6 +82,8 @@ jobs:
           assert b"H2BENCH_ACK_INTERRUPTION_PASS" in bench
           assert b"H2BENCH_POWER_CYCLE_READY" in bench
           assert b"H2BENCH_POWER_CYCLE_RECOVERY_PASS" in bench
+          assert b"H2BENCH_CHECKPOINT_TEAR_READY" in bench
+          assert b"H2BENCH_CHECKPOINT_TEAR_RECOVERY_PASS" in bench
           assert b"H2BENCH_LITTLEFS_WORKLOAD_PASS" not in diagnostic
           print("H2_LITTLEFS_BENCH_LINK_PASS")
           PY
