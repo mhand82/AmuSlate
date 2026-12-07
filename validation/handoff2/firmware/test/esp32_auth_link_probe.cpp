@@ -26,7 +26,9 @@ amuslate::H2ProtectedPin protectedPin(storage, pinStore);
 
 void setup() {
     amuslate::H2Esp32Console console(storage, nullptr, {}, {});
-    console.signIn({});
+    std::string credential;
+    console.sessionControls().submitPlayerCredential(credential);
+    console.sessionControls().signOut();
     const auto pinStatus = pinStore.begin();
     kernel.switchUser("guest", true, "", 0);
     kernel.boot("guest", nullptr, 0);

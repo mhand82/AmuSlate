@@ -217,6 +217,23 @@ static void testVerifiedPlayerSession() {
     assert(kernel.playable());
     auth.now = auth.expiry;
     assert(!kernel.playable());
+    assert(startup.state() == H2ConsoleSessionState::Locked);
+    auth.revokeStatus = Status::IoFail;
+    assert(startup.signOut() == Status::IoFail);
+    assert(startup.state() == H2ConsoleSessionState::Locked);
+    assert(auth.revocations == 1);
+    assert(startup.startGuest().canPlay);
+    assert(startup.state() == H2ConsoleSessionState::Guest);
+    std::string credential = "invalid";
+    assert(startup.submitPlayerCredential(credential).code == Status::AuthRequired);
+    assert(credential.empty() && startup.state() == H2ConsoleSessionState::Guest);
+    auth.expiry = auth.now + 30;
+    credential = "player-credential";
+    assert(startup.submitPlayerCredential(credential).canPlay);
+    assert(credential.empty() && startup.state() == H2ConsoleSessionState::Player);
+    auth.revokeStatus = Status::Ok;
+    assert(startup.signOut() == Status::Ok);
+    assert(auth.revocations == 2 && startup.state() == H2ConsoleSessionState::Locked);
     // Use a fresh session for the independent lower-level clock and logout cases.
     std::cout << "H2_CONSOLE_STARTUP_GATE_PASS\n";
 }

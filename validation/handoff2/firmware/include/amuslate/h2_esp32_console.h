@@ -25,6 +25,7 @@ public:
         return startup_.signIn(bearer, rtc);
     }
     H2Kernel& kernel() { return kernel_; }
+    H2ConsoleStartup& sessionControls() { return startup_; }
 
 private:
     H2Esp32AuthTransport transport_;

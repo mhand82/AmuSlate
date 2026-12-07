@@ -4,6 +4,8 @@
 
 namespace amuslate {
 
+enum class H2ConsoleSessionState { Locked, Guest, Player };
+
 // Run on the storage owner task. The caller owns and clears the input bearer.
 class H2ConsoleStartup {
 public:
@@ -12,6 +14,10 @@ public:
 
     BootReport startGuest(const RtcResume* rtc = nullptr);
     BootReport signIn(std::string_view credential, const RtcResume* rtc = nullptr);
+    // Consumes the UI's mutable credential buffer on success or failure.
+    BootReport submitPlayerCredential(std::string& credential, const RtcResume* rtc = nullptr);
+    Status signOut();
+    H2ConsoleSessionState state() const;
 
 private:
     H2Kernel& kernel_;
