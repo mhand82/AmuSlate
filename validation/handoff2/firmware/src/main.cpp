@@ -13,7 +13,7 @@ H2LittleFsFiles files;
 H2Esp32PinStore protectedStore;
 H2PersistentStorage storage(files, &protectedStore);
 // This development image starts offline with empty provisioning.
-H2Esp32Console console(storage, nullptr, {}, {});
+H2Esp32Console console(storage, nullptr, {}, {}, H2ReviewedRpcOptions{}, &protectedStore);
 }
 
 void setup() {

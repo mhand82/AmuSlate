@@ -31,6 +31,22 @@ std::string_view H2DeviceOwnership::playerBearer() const {
     return {player_.credential_.data(), player_.credentialSize_};
 }
 
+Status H2DeviceOwnership::claim(std::string_view hardwareUid, std::string_view claimCode) {
+    return claim(player_.verifiedAccount(), hardwareUid, claimCode);
+}
+
+Status H2DeviceOwnership::setTracking(bool enabled) {
+    return setTracking(player_.verifiedAccount(), enabled);
+}
+
+Status H2DeviceOwnership::revoke() {
+    return revoke(player_.verifiedAccount());
+}
+
+Status H2DeviceOwnership::prepareTransfer(std::string_view recipient, std::string_view claimCode) {
+    return prepareTransfer(player_.verifiedAccount(), recipient, claimCode);
+}
+
 Status H2DeviceOwnership::claim(const std::string& actor, std::string_view hardwareUid,
                                std::string_view claimCode) {
     if (!player_.canAccess(actor) || player_.isGuestSession()) return Status::AuthRequired;

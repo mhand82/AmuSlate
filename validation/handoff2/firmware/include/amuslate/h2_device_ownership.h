@@ -36,6 +36,10 @@ class H2DeviceOwnership final {
 public:
     H2DeviceOwnership(H2PlayerSession& player, IH2DeviceVault& vault, IH2DeviceOwnershipApi& api)
         : player_(player), vault_(vault), api_(api) {}
+    Status claim(std::string_view hardwareUid, std::string_view claimCode);
+    Status setTracking(bool enabled);
+    Status revoke();
+    Status prepareTransfer(std::string_view recipient, std::string_view claimCode);
     Status claim(const std::string& actor, std::string_view hardwareUid, std::string_view claimCode);
     Status setTracking(const std::string& actor, bool enabled);
     Status revoke(const std::string& actor);

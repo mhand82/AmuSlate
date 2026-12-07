@@ -6,16 +6,32 @@
 
 namespace amuslate {
 
+struct H2ReviewedRpcOptions {
+    bool moves = false;
+    bool deviceRevocation = false;
+    bool deviceTransfer = false;
+};
+
 // Construct once on the storage owner task. The provisioned CA must outlive
 // the console. The UI owns the bearer buffer and clears it after signIn.
 class H2Esp32Console {
 public:
     H2Esp32Console(IH2Storage& storage, const char* trustedCaPem,
                    std::string_view projectRef, std::string_view publishableKey,
-                   bool enableReviewedMoveRpc = false)
-        : transport_(trustedCaPem), auth_(transport_, projectRef, publishableKey, enableReviewedMoveRpc),
+                   H2ReviewedRpcOptions reviewed = {}, IH2DeviceVault* deviceVault = nullptr)
+        : transport_(trustedCaPem),
+          auth_(transport_, projectRef, publishableKey, reviewed.moves,
+                reviewed.deviceRevocation, reviewed.deviceTransfer),
           session_(storage, auth_), kernel_(storage, session_), startup_(kernel_, session_),
-          moveSync_(kernel_, session_, auth_), reviewedMovesEnabled_(enableReviewedMoveRpc) {}
+          moveSync_(kernel_, session_, auth_), reviewedMovesEnabled_(reviewed.moves) {
+        if (deviceVault) deviceOwnership_.emplace(session_, *deviceVault, auth_);
+    }
+
+    H2Esp32Console(IH2Storage& storage, const char* trustedCaPem,
+                   std::string_view projectRef, std::string_view publishableKey,
+                   bool enableReviewedMoveRpc)
+        : H2Esp32Console(storage, trustedCaPem, projectRef, publishableKey,
+                         H2ReviewedRpcOptions{enableReviewedMoveRpc, false, false}) {}
 
     bool installTrustedTime(uint64_t epochSec) {
         return transport_.installTrustedTime(epochSec);
@@ -43,6 +59,9 @@ public:
     }
     H2Kernel& kernel() { return kernel_; }
     H2ConsoleStartup& sessionControls() { return startup_; }
+    H2DeviceOwnership* deviceControls() {
+        return deviceOwnership_ ? &*deviceOwnership_ : nullptr;
+    }
     // Call once per scheduled attempt on the storage owner task.
     Status sendNextMove(const std::string& match) { return moveSync_.sendNext(match); }
     std::optional<Status> pollMoveSync(const std::string& match, uint32_t nowMs) {
@@ -58,6 +77,7 @@ private:
     H2ConsoleStartup startup_;
     H2MoveSync moveSync_;
     const bool reviewedMovesEnabled_;
+    std::optional<H2DeviceOwnership> deviceOwnership_;
 };
 
 }  // namespace amuslate

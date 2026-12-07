@@ -25,7 +25,7 @@ amuslate::H2ProtectedPin protectedPin(storage, pinStore);
 }
 
 void setup() {
-    amuslate::H2Esp32Console console(storage, nullptr, {}, {}, true);
+    amuslate::H2Esp32Console console(storage, nullptr, {}, {}, {true, true, true}, &pinStore);
     std::string credential;
     console.requestEmailCode("fixture@example.com");
     console.submitEmailCode("fixture@example.com", credential);
@@ -33,6 +33,12 @@ void setup() {
     console.sessionControls().signOut();
     console.sendNextMove("00000000-0000-0000-0000-000000000001");
     console.pollMoveSync("00000000-0000-0000-0000-000000000001", 0);
+    if (auto* device = console.deviceControls()) {
+        device->claim("fixture-hardware", "fixture-claim-code");
+        device->setTracking(false);
+        device->revoke();
+        device->prepareTransfer("00000000-0000-0000-0000-000000000001", {});
+    }
     const auto pinStatus = pinStore.begin();
     kernel.switchUser("guest", true, "", 0);
     kernel.boot("guest", nullptr, 0);

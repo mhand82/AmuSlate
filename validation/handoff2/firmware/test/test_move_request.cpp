@@ -155,19 +155,23 @@ void testDeviceOwnership() {
     H2DeviceOwnership owner(player, fixture, fixture);
     constexpr std::string_view code = "fixture-code-one";
     assert(owner.claim(account, "fixture-hardware", code) == Status::AuthRequired);
+    assert(owner.claim("fixture-hardware", code) == Status::AuthRequired);
+    assert(owner.setTracking(true) == Status::AuthRequired);
+    assert(owner.revoke() == Status::AuthRequired);
+    assert(owner.prepareTransfer(action, code) == Status::AuthRequired && fixture.calls == 0);
     assert(player.signIn("fixture-player") == Status::Ok);
     assert(owner.claim(account, "fixture-hardware", "short") == Status::BadArg);
     fixture.writeStatus = Status::IoFail;
     assert(owner.claim(account, "fixture-hardware", code) == Status::IoFail);
     assert(!fixture.exists && !owner.mayCollectLocation(true, true));
     fixture.writeStatus = Status::Ok;
-    assert(owner.claim(account, "fixture-hardware", code) == Status::Ok);
+    assert(owner.claim("fixture-hardware", code) == Status::Ok);
     assert(fixture.record.owner == account && !fixture.record.tracking);
     assert(owner.claim(account, "fixture-hardware", code) == Status::BadArg);
     fixture.record.owner = match;
     assert(owner.setTracking(account, true) == Status::AccountMismatch);
     fixture.record.owner = account;
-    assert(owner.setTracking(account, true) == Status::Ok);
+    assert(owner.setTracking(true) == Status::Ok);
     assert(owner.mayCollectLocation(true, true) && !owner.mayCollectLocation(false, true));
     assert(!owner.mayCollectLocation(true, false));
     H2DeviceOwnership rebooted(player, fixture, fixture);
@@ -188,7 +192,7 @@ void testDeviceOwnership() {
     fixture.writeStatus = Status::IoFail;
     assert(owner.revoke(account) == Status::IoFail && fixture.exists);
     fixture.writeStatus = Status::Ok;
-    assert(owner.revoke(account) == Status::Ok && !fixture.exists);
+    assert(owner.revoke() == Status::Ok && !fixture.exists);
     assert(owner.claim(account, "fixture-hardware", code) == Status::Ok);
     const std::string transferCode(64, 'a');
     assert(owner.prepareTransfer(account, account, transferCode) == Status::BadArg);
@@ -199,7 +203,7 @@ void testDeviceOwnership() {
     fixture.writeStatus = Status::IoFail;
     assert(owner.prepareTransfer(account, action, transferCode) == Status::IoFail && fixture.exists);
     fixture.writeStatus = Status::Ok;
-    assert(owner.prepareTransfer(account, action, transferCode) == Status::Ok && !fixture.exists);
+    assert(owner.prepareTransfer(action, transferCode) == Status::Ok && !fixture.exists);
     std::cout << "H2_DEVICE_OWNERSHIP_CONSENT_PASS\n";
 }
 
