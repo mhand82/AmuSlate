@@ -28,6 +28,8 @@ public:
     virtual Status setDeviceTracking(std::string_view playerBearer, std::string_view device,
                                     bool enabled) = 0;
     virtual Status revokeDeviceCredential(std::string_view playerBearer, std::string_view device) = 0;
+    virtual Status prepareDeviceTransfer(std::string_view playerBearer, std::string_view device,
+                                         std::string_view recipient, std::string_view claimCode) = 0;
 };
 
 class H2DeviceOwnership final {
@@ -37,6 +39,8 @@ public:
     Status claim(const std::string& actor, std::string_view hardwareUid, std::string_view claimCode);
     Status setTracking(const std::string& actor, bool enabled);
     Status revoke(const std::string& actor);
+    Status prepareTransfer(const std::string& actor, std::string_view recipient,
+                           std::string_view claimCode);
     bool mayCollectLocation(bool serverConsent, bool lostOrRequested) const;
 
 private:

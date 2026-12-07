@@ -66,9 +66,10 @@ struct SensitiveString {
 
 H2SupabaseAuth::H2SupabaseAuth(IH2AuthTransport& transport, std::string_view projectRef,
                                std::string_view publishableKey, bool enableReviewedMoveRpc,
-                               bool enableReviewedDeviceRevocation)
+                               bool enableReviewedDeviceRevocation, bool enableReviewedDeviceTransfer)
     : transport_(transport), moveRpcEnabled_(enableReviewedMoveRpc),
-      deviceRevocationEnabled_(enableReviewedDeviceRevocation) {
+      deviceRevocationEnabled_(enableReviewedDeviceRevocation),
+      deviceTransferEnabled_(enableReviewedDeviceTransfer) {
     constexpr std::string_view prefix = "sb_publishable_";
     if (!validProjectRef(projectRef) || publishableKey.size() <= prefix.size() ||
         publishableKey.size() > 128 || publishableKey.substr(0, prefix.size()) != prefix ||
@@ -203,6 +204,32 @@ Status H2SupabaseAuth::revokeDeviceCredential(std::string_view bearer, std::stri
         deserializeJson(receipt, reader) || !reader.atEnd() ||
         textField(receipt["device_id"]) != device || !receipt["revoked"].is<bool>() ||
         !receipt["revoked"].as<bool>()) return Status::Corrupted;
+    return Status::Ok;
+}
+
+Status H2SupabaseAuth::prepareDeviceTransfer(std::string_view bearer, std::string_view device,
+                                            std::string_view recipient, std::string_view claimCode) {
+    if (!deviceTransferEnabled_) return Status::AuthRequired;
+    if (!isH2CanonicalUuid(device) || !isH2CanonicalUuid(recipient) || claimCode.size() != 64) {
+        return Status::BadArg;
+    }
+    SensitiveString body;
+    {
+        ArduinoJson::JsonDocument request;
+        request["p_device_id"] = device;
+        request["p_recipient_id"] = recipient;
+        request["p_claim_code"] = claimCode;
+        if (request.overflowed() || !serializeJson(request, body.value)) return Status::IoFail;
+    }
+    std::string response;
+    const auto status = authResponse(postRpc("prepare_device_transfer", bearer, body.value, 512, response), 200);
+    if (status != Status::Ok) return status;
+    ArduinoJson::JsonDocument receipt;
+    H2JsonReader reader{response};
+    if (response.size() > 512 || response.find('\0') != response.npos ||
+        deserializeJson(receipt, reader) || !reader.atEnd() ||
+        textField(receipt["device_id"]) != device ||
+        textField(receipt["transfer_expires_at"]).empty()) return Status::Corrupted;
     return Status::Ok;
 }
 

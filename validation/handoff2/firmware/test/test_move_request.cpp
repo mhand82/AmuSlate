@@ -137,6 +137,13 @@ public:
         ++calls;
         return remoteStatus;
     }
+    Status prepareDeviceTransfer(std::string_view bearer, std::string_view device,
+                                 std::string_view recipient, std::string_view code) override {
+        assert(bearer == "fixture-player" && device == match && recipient == action);
+        assert(code == std::string(64, 'a'));
+        ++calls;
+        return remoteStatus;
+    }
 };
 
 void testDeviceOwnership() {
@@ -182,6 +189,17 @@ void testDeviceOwnership() {
     assert(owner.revoke(account) == Status::IoFail && fixture.exists);
     fixture.writeStatus = Status::Ok;
     assert(owner.revoke(account) == Status::Ok && !fixture.exists);
+    assert(owner.claim(account, "fixture-hardware", code) == Status::Ok);
+    const std::string transferCode(64, 'a');
+    assert(owner.prepareTransfer(account, account, transferCode) == Status::BadArg);
+    assert(owner.prepareTransfer(account, action, "short") == Status::BadArg);
+    fixture.remoteStatus = Status::IoFail;
+    assert(owner.prepareTransfer(account, action, transferCode) == Status::IoFail && fixture.exists);
+    fixture.remoteStatus = Status::Ok;
+    fixture.writeStatus = Status::IoFail;
+    assert(owner.prepareTransfer(account, action, transferCode) == Status::IoFail && fixture.exists);
+    fixture.writeStatus = Status::Ok;
+    assert(owner.prepareTransfer(account, action, transferCode) == Status::Ok && !fixture.exists);
     std::cout << "H2_DEVICE_OWNERSHIP_CONSENT_PASS\n";
 }
 

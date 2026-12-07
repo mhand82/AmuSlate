@@ -14,6 +14,12 @@ bool validInput(std::string_view value, size_t minimum, size_t maximum) {
     return value.size() >= minimum && value.size() <= maximum &&
            value.find('\0') == value.npos;
 }
+
+bool validTransferCode(std::string_view code) {
+    return code.size() == 64 && std::all_of(code.begin(), code.end(), [](char c) {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+    });
+}
 }  // namespace
 
 H2DeviceBinding::~H2DeviceBinding() {
@@ -80,6 +86,22 @@ Status H2DeviceOwnership::revoke(const std::string& actor) {
     if (!isH2CanonicalUuid(binding.device)) return Status::Corrupted;
     confirmedTracking_ = false;
     const auto status = api_.revokeDeviceCredential(playerBearer(), binding.device);
+    return status == Status::Ok ? vault_.eraseDevice() : status;
+}
+
+Status H2DeviceOwnership::prepareTransfer(const std::string& actor, std::string_view recipient,
+                                          std::string_view claimCode) {
+    if (!player_.canAccess(actor) || player_.isGuestSession()) return Status::AuthRequired;
+    if (!isH2CanonicalUuid(recipient) || recipient == actor || !validTransferCode(claimCode)) {
+        return Status::BadArg;
+    }
+    H2DeviceBinding binding;
+    const auto loaded = vault_.loadDevice(binding);
+    if (loaded != Status::Ok) return loaded;
+    if (binding.owner != actor) return Status::AccountMismatch;
+    if (!isH2CanonicalUuid(binding.device)) return Status::Corrupted;
+    confirmedTracking_ = false;
+    const auto status = api_.prepareDeviceTransfer(playerBearer(), binding.device, recipient, claimCode);
     return status == Status::Ok ? vault_.eraseDevice() : status;
 }
 

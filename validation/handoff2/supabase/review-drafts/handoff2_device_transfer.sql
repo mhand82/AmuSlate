@@ -94,6 +94,9 @@ begin
          credential_hash = encode(extensions.digest(v_token, 'sha256'), 'hex'),
          credential_issued_at = now(),
          claim_code_hash = null,
+         location_tracking_enabled = false,
+         is_lost = false,
+         request_location_next_wake = false,
          transfer_recipient_id = null,
          transfer_expires_at = null
    where d.hardware_uid = p_hardware_uid

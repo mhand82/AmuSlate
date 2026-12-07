@@ -76,6 +76,10 @@ public:
         } else if (url == "https://abcdefghijklmnopqrst.supabase.co/rest/v1/rpc/revoke_device_credential") {
             assert(limit == 512 && body == "{\"p_device_id\":\"" + std::string(subject) + "\"}");
             response = "{\"device_id\":\"" + std::string(subject) + "\",\"revoked\":true}";
+        } else if (url == "https://abcdefghijklmnopqrst.supabase.co/rest/v1/rpc/prepare_device_transfer") {
+            assert(limit == 512 && body.find("\"p_claim_code\":") != std::string::npos);
+            response = "{\"device_id\":\"" + std::string(subject) +
+                       "\",\"transfer_expires_at\":\"2026-12-06T12:30:00Z\"}";
         } else {
             assert(url == "https://abcdefghijklmnopqrst.supabase.co/rest/v1/rpc/submit_move");
             assert(body == "{}" && limit == H2MoveSync::kResponseLimit);
@@ -157,5 +161,10 @@ int main() {
     H2SupabaseAuth revocation(transport, ref, key, false, true);
     transport.status = 200;
     assert(revocation.revokeDeviceCredential(valid, subject) == Status::Ok);
+    const std::string code(64, 'a');
+    assert(auth.prepareDeviceTransfer(valid, subject, subject, code) == Status::AuthRequired);
+    H2SupabaseAuth transfer(transport, ref, key, false, false, true);
+    assert(transfer.prepareDeviceTransfer(valid, subject,
+           "bd387e3d-a470-490b-acd6-83d050f87ca2", code) == Status::Ok);
     std::cout << "H2_SUPABASE_AUTH_CONTRACT_PASS\n";
 }

@@ -77,6 +77,8 @@ end $$;
 set local request.jwt.claim.sub = '61000000-0000-0000-0000-000000000001';
 select public.prepare_device_transfer('62000000-0000-0000-0000-000000000001',
     '61000000-0000-0000-0000-000000000002', repeat('c',64));
+select public.set_device_location_tracking('62000000-0000-0000-0000-000000000001', true);
+select public.set_device_lost('62000000-0000-0000-0000-000000000001', true);
 set local request.jwt.claim.sub = '61000000-0000-0000-0000-000000000002';
 do $$
 declare result jsonb;
