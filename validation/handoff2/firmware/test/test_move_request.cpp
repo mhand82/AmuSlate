@@ -101,6 +101,10 @@ public:
     Status writeStatus = Status::Ok;
     Status eraseStatus = Status::Ok;
     Status remoteStatus = Status::Ok;
+    Status disableStatus = Status::Ok;
+    bool failWriteAfterEnable = false;
+    bool loseEnableResponse = false;
+    bool remoteTracking = false;
     bool exists = false;
     unsigned calls = 0;
     Status recoverDeviceClaim(std::string_view bearer, std::string_view uid, std::string_view code,
@@ -138,6 +142,10 @@ public:
         assert(bearer == "fixture-player" && device == match);
         if (enabled || writeStatus == Status::Ok) assert(!record.tracking);
         ++calls;
+        if (!enabled && disableStatus != Status::Ok) return disableStatus;
+        if (remoteStatus == Status::Ok) remoteTracking = enabled;
+        if (enabled && failWriteAfterEnable) writeStatus = Status::IoFail;
+        if (enabled && loseEnableResponse) return Status::IoFail;
         return remoteStatus;
     }
     Status revokeDeviceCredential(std::string_view bearer, std::string_view device) override {
@@ -187,6 +195,23 @@ void testDeviceOwnership() {
     assert(!owner.mayCollectLocation(true, false));
     H2DeviceOwnership rebooted(player, fixture, fixture);
     assert(!rebooted.mayCollectLocation(true, true));
+    fixture.failWriteAfterEnable = true;
+    const auto beforeRollback = fixture.calls;
+    assert(owner.setTracking(true) == Status::IoFail);
+    assert(fixture.calls == beforeRollback + 2 && !fixture.remoteTracking);
+    assert(!fixture.record.tracking && !owner.mayCollectLocation(true, true));
+    fixture.writeStatus = Status::Ok;
+    fixture.disableStatus = Status::AuthRequired;
+    assert(owner.setTracking(true) == Status::AuthRequired);
+    assert(fixture.remoteTracking && !fixture.record.tracking && !owner.mayCollectLocation(true, true));
+    fixture.disableStatus = Status::Ok;
+    fixture.failWriteAfterEnable = false;
+    fixture.writeStatus = Status::Ok;
+    assert(owner.setTracking(false) == Status::Ok && !fixture.remoteTracking);
+    fixture.loseEnableResponse = true;
+    assert(owner.setTracking(true) == Status::IoFail && !fixture.remoteTracking);
+    assert(!fixture.record.tracking && !owner.mayCollectLocation(true, true));
+    fixture.loseEnableResponse = false;
     const auto calls = fixture.calls;
     fixture.writeStatus = Status::IoFail;
     assert(owner.setTracking(account, false) == Status::IoFail);

@@ -98,12 +98,23 @@ Status H2DeviceOwnership::setTracking(const std::string& actor, bool enabled) {
     }
     if (result != Status::Ok) return result;
     result = api_.setDeviceTracking(playerBearer(), binding.device, true);
-    if (result != Status::Ok) return result;
+    if (result != Status::Ok) {
+        if ((result == Status::IoFail || result == Status::Corrupted) && player_.canAccess(actor)) {
+            // An ambiguous response may still have enabled the server setting.
+            api_.setDeviceTracking(playerBearer(), binding.device, false);
+        }
+        return result;
+    }
     if (!player_.canAccess(actor)) return Status::AuthRequired;
     binding.tracking = true;
     result = vault_.saveDevice(binding);
-    confirmedTracking_ = result == Status::Ok;
-    return result;
+    if (result == Status::Ok) {
+        confirmedTracking_ = true;
+        return Status::Ok;
+    }
+    if (!player_.canAccess(actor)) return result;
+    const auto rollback = api_.setDeviceTracking(playerBearer(), binding.device, false);
+    return rollback == Status::Ok ? result : rollback;
 }
 
 Status H2DeviceOwnership::revoke(const std::string& actor) {
