@@ -69,3 +69,32 @@ jobs:
               exit 1
             }
           python validation/handoff2/supabase/tests/handoff2_postgrest_runtime.py
+      - name: Verify issued player credentials and local logout with disposable Auth
+        run: |
+          createdb handoff2_gotrue
+          psql -d handoff2_gotrue -v ON_ERROR_STOP=1 -c 'create schema auth'
+          export GOTRUE_JWT_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          trap 'docker rm -f handoff2-gotrue >/dev/null 2>&1 || true' EXIT
+          docker run --detach --name handoff2-gotrue --network host \
+            -e GOTRUE_API_HOST=127.0.0.1 -e GOTRUE_API_PORT=3200 \
+            -e API_EXTERNAL_URL=http://127.0.0.1:3200 -e GOTRUE_SITE_URL=http://127.0.0.1:3200 \
+            -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_NAMESPACE=auth \
+            -e 'GOTRUE_DB_DATABASE_URL=postgres://postgres:test-only@127.0.0.1:5432/handoff2_gotrue?sslmode=disable' \
+            -e GOTRUE_JWT_SECRET -e GOTRUE_JWT_AUD=authenticated \
+            -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated -e GOTRUE_JWT_EXP=300 \
+            -e GOTRUE_JWT_ISSUER=https://abcdefghijklmnopqrst.supabase.co/auth/v1 \
+            -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_MAILER_AUTOCONFIRM=true \
+            supabase/gotrue:v2.199.0
+          curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-connrefused \
+            --max-time 4 http://127.0.0.1:3200/health -o /dev/null || {
+              docker logs handoff2-gotrue
+              exit 1
+            }
+          git clone --depth 1 --branch v7.4.3 https://github.com/bblanchon/ArduinoJson.git "$RUNNER_TEMP/ArduinoJson"
+          (
+            cd validation/handoff2/firmware
+            g++ -std=c++17 -Wall -Wextra -Werror -Iinclude -isystem "$RUNNER_TEMP/ArduinoJson/src" \
+              test/test_supabase_auth.cpp src/core/h2_supabase_auth.cpp src/core/h2_device_ownership.cpp \
+              src/core/h2_player_session.cpp -o "$RUNNER_TEMP/test_issued_player"
+          )
+          python validation/handoff2/supabase/tests/handoff2_auth_runtime.py "$RUNNER_TEMP/test_issued_player"

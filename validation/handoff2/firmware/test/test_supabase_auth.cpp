@@ -1,6 +1,7 @@
 #include "amuslate/h2_supabase_auth.h"
 
 #include <cassert>
+#include <ctime>
 #include <iostream>
 
 using namespace amuslate;
@@ -90,7 +91,23 @@ public:
 };
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--issued-player") {
+        TestTransport transport;
+        std::string account;
+        assert(std::getline(std::cin, transport.expectedBearer));
+        assert(std::getline(std::cin, transport.user));
+        assert(std::getline(std::cin, account));
+        transport.now = static_cast<uint64_t>(std::time(nullptr));
+        H2SupabaseAuth auth(transport, ref, key);
+        H2VerifiedPlayer player;
+        assert(auth.verifyPlayer(transport.expectedBearer, player) == Status::Ok);
+        assert(player.accountId == account && player.expiresAt > transport.now);
+        transport.now = player.expiresAt;
+        assert(auth.verifyPlayer(transport.expectedBearer, player) == Status::AuthRequired);
+        std::cout << "H2_ISSUED_PLAYER_ADAPTER_PASS\n";
+        return 0;
+    }
     TestTransport transport;
     H2SupabaseAuth auth(transport, ref, key);
     H2VerifiedPlayer player;
