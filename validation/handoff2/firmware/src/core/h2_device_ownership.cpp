@@ -56,9 +56,14 @@ Status H2DeviceOwnership::setTracking(const std::string& actor, bool enabled) {
     // Persist a conservative local state before either remote transition.
     binding.tracking = false;
     auto result = vault_.saveDevice(binding);
+    if (!enabled) {
+        // A local write failure must not suppress a known owner's server opt-out.
+        const auto remote = api_.setDeviceTracking(playerBearer(), binding.device, false);
+        return remote == Status::Ok ? result : remote;
+    }
     if (result != Status::Ok) return result;
-    result = api_.setDeviceTracking(playerBearer(), binding.device, enabled);
-    if (result != Status::Ok || !enabled) return result;
+    result = api_.setDeviceTracking(playerBearer(), binding.device, true);
+    if (result != Status::Ok) return result;
     if (!player_.canAccess(actor)) return Status::AuthRequired;
     binding.tracking = true;
     result = vault_.saveDevice(binding);

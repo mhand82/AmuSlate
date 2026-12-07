@@ -120,9 +120,9 @@ public:
         binding.deviceToken.fill('a');
         return remoteStatus;
     }
-    Status setDeviceTracking(std::string_view bearer, std::string_view device, bool) override {
+    Status setDeviceTracking(std::string_view bearer, std::string_view device, bool enabled) override {
         assert(bearer == "fixture-player" && device == match);
-        assert(!record.tracking);
+        if (enabled || writeStatus == Status::Ok) assert(!record.tracking);
         ++calls;
         return remoteStatus;
     }
@@ -154,6 +154,12 @@ void testDeviceOwnership() {
     assert(!owner.mayCollectLocation(true, false));
     H2DeviceOwnership rebooted(player, fixture, fixture);
     assert(!rebooted.mayCollectLocation(true, true));
+    const auto calls = fixture.calls;
+    fixture.writeStatus = Status::IoFail;
+    assert(owner.setTracking(account, false) == Status::IoFail);
+    assert(fixture.calls == calls + 1 && !owner.mayCollectLocation(true, true));
+    fixture.writeStatus = Status::Ok;
+    assert(owner.setTracking(account, true) == Status::Ok);
     fixture.remoteStatus = Status::IoFail;
     assert(owner.setTracking(account, false) == Status::IoFail);
     assert(!owner.mayCollectLocation(true, true) && !fixture.record.tracking);
