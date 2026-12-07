@@ -132,5 +132,35 @@ jobs:
           assert b"H2TLS_BENCH_PASS" in image and b"auth_http" in image
           print("H2_TLS_BENCH_LINK_PASS")
           PY
+  secure-sdk-bootloader:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build signed ESP-IDF fixture without provisioning
+        working-directory: validation/handoff2/firmware
+        run: |
+          docker run --rm --network none --mount "type=bind,source=$PWD,target=/source,readonly" \
+            espressif/idf:v4.4.8 bash -ec '
+              work=$(mktemp -d)
+              cp -R /source/test/secure_sdk_fixture/. "$work/"
+              cp /source/partitions_amuslate_secure_review_4mb.csv "$work/"
+              cd "$work"
+              espsecure.py generate_signing_key --version 2 secure_boot_signing_key.pem
+              openssl pkey -in secure_boot_signing_key.pem -pubout -out public.pem
+              idf.py -DIDF_TARGET=esp32 reconfigure
+              for config in CONFIG_SECURE_BOOT_V2_ENABLED CONFIG_SECURE_FLASH_ENCRYPTION_MODE_RELEASE \
+                CONFIG_NVS_ENCRYPTION CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE; do
+                grep -Fx "$config=y" sdkconfig
+              done
+              idf.py build
+              espsecure.py verify_signature --version 2 --keyfile public.pem build/bootloader/bootloader.bin
+              espsecure.py verify_signature --version 2 --keyfile public.pem build/h2_secure_sdk_fixture.bin
+              python /source/scripts/h2_secure_image_fit.py --bootloader build/bootloader/bootloader.bin \
+                --application build/h2_secure_sdk_fixture.bin
+              printf "%s\n" H2_SECURE_SDK_BOOTLOADER_FIXTURE_PASS
+            '
   backend-receipts:
     uses: ./.github/workflows/backend-sql-runtime.yml
