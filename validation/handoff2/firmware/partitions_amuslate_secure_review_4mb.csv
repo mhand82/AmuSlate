@@ -1,0 +1,11 @@
+# Review only. Preserves the stock layout through LittleFS and uses the old
+# coredump region for independent encrypted-NVS key partitions and the vault.
+# Name,       Type, SubType,  Offset,   Size,     Flags
+nvs,          data, nvs,      0x9000,   0x5000,
+otadata,      data, ota,      0xe000,   0x2000,
+app0,         app,  ota_0,    0x10000,  0x170000,
+app1,         app,  ota_1,    0x180000, 0x170000,
+littlefs,     data, spiffs,   0x2F0000, 0x100000,
+nvs_keys,     data, nvs_keys, 0x3F0000, 0x1000,   encrypted
+amuslate_keys,data, nvs_keys, 0x3F1000, 0x1000,   encrypted
+amuslate_sec, data, nvs,      0x3F2000, 0xE000,

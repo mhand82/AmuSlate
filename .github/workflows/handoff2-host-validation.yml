@@ -18,6 +18,9 @@ jobs:
       - name: Test the bench memory report
         working-directory: validation/handoff2/firmware
         run: python test/test_h2_memory_report.py
+      - name: Check protected storage review layout
+        working-directory: validation/handoff2/firmware
+        run: python test/test_h2_secure_partition_layout.py
       - name: Build and run strict C++17 suites
         shell: pwsh
         run: ./validation/handoff2/firmware/scripts/test_handoff2.ps1
@@ -47,6 +50,11 @@ jobs:
           "$RUNNER_TEMP/amuslate-platformio/bin/pio" run -e esp32dev
           cp test/esp32_auth_link_probe.cpp src/main.cpp
           "$RUNNER_TEMP/amuslate-platformio/bin/pio" run -e esp32dev
+      - name: Check the review table with Espressif's partition generator
+        working-directory: validation/handoff2/firmware
+        run: |
+          python "$HOME/.platformio/packages/framework-arduinoespressif32/tools/gen_esp32part.py" \
+            --flash-size 4MB partitions_amuslate_secure_review_4mb.csv "$RUNNER_TEMP/secure-layout-review.bin"
       - name: Compile the provisioned encrypted-NVS code path
         working-directory: validation/handoff2/firmware
         run: |
