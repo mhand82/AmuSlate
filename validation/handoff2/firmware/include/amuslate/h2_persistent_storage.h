@@ -18,7 +18,7 @@ class H2PersistentStorage final : public IH2Storage {
  static bool cloudIds(const std::string& a,const std::string& g,const std::string& i){return cloudId(a,kMaxAcctLen)&&cloudId(g,kMaxSlugLen)&&cloudId(i,kMaxMatchLen);}
 
  Status recoverCleanup(){
-  if(!fs.exists("/h2cleanup"))return Status::Ok;
+  if(!fs.exists("/h2cleanup"))return tx.discardInactiveStaging();
   std::string raw;if(!fs.read("/h2cleanup",raw,80))return Status::IoFail;
   if(raw.size()<9)return Status::Corrupted;
   const bool requiresCredentials=raw.compare(0,4,"H2L2")==0;
@@ -27,6 +27,8 @@ class H2PersistentStorage final : public IH2Storage {
   auto a=raw.substr(4,raw.size()-8);if(!cloudId(a,kMaxAcctLen))return Status::Corrupted;
   // Never discard an unsent or conflicted action.
   for(size_t i=0;i<kMaxOutboxEntries;i++){OutboxItem x;auto st=tx.read(a,i,x);if(st==Status::Ok)return Status::AuthRequired;if(st!=Status::NotFound&&st!=Status::AccountMismatch)return st;}
+  const auto stagingStatus=tx.discardInactiveStaging();
+  if(stagingStatus!=Status::Ok)return stagingStatus;
   if(requiresCredentials){
    if(!credentialCleanup)return Status::IoFail;
    const auto status=credentialCleanup->eraseAccountCredentials(a);

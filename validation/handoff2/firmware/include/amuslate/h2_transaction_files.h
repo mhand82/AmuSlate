@@ -17,6 +17,16 @@ class H2TransactionFiles {
  Status admission(uint64_t bytes){uint64_t total=0,used=0;if(!fs.capacity(total,used)||used>total)return Status::IoFail;const uint64_t reserve=kLittleFsReserveBytes+65536ULL;return total-used<reserve||bytes>total-used-reserve?Status::NoSpace:Status::Ok;}
  Status recoverAck(){if(!fs.exists("/h2ack"))return Status::Ok;std::string j;if(!fs.read("/h2ack",j,20)||j.size()!=20||j.compare(0,4,"H2A2"))return Status::Corrupted;size_t p=16;if(get(j,p,4)!=crc(j,16))return Status::Corrupted;p=4;auto i=get(j,p,4),cc=get(j,p,4),oc=get(j,p,4);if(i>=kMaxOutboxEntries)return Status::Corrupted;std::string c,o;if(!fs.read("/h2ack_c",c,24800)||crc(c,c.size())!=cc||!fs.read("/h2ack_o",o,limit)||crc(o,o.size())!=oc)return Status::Corrupted;Checkpoint cp;OutboxItem x;if(decodeH2Record(c,cp)!=Status::Ok||!decode(o,x)||cp.ownerAccountId!=x.ownerAccountId||cp.matchId!=x.matchId)return Status::Corrupted;if(fs.exists(slot(i))){std::string current;if(!fs.read(slot(i),current,limit)||current!=o)return Status::Corrupted;}H2CheckpointFiles saves(fs);Checkpoint old;auto st=saves.load(cp.ownerAccountId,cp.matchId,old);if(st!=Status::Ok)return st;std::string prev;if(!encodeH2Record(old,prev))return Status::Corrupted;if(prev!=c){if(old.stateVersion!=cp.stateVersion||old.ackedCloudVersion>cp.ackedCloudVersion)return Status::BadVersion;st=saves.save(cp.ownerAccountId,cp);if(st!=Status::Ok)return st;}if(!fs.remove(slot(i))||!fs.remove("/h2ack"))return Status::IoFail;return Status::Ok;}
 public:
+ Status discardInactiveStaging() {
+  if (fs.exists("/h2txn") || fs.exists("/h2ack")) return Status::IoFail;
+  for (const auto* path : {"/h2txn_c", "/h2txn_o", "/h2txn_c.stage",
+                           "/h2txn_o.stage", "/h2txn.stage",
+                           "/h2ack_c", "/h2ack_o", "/h2ack_c.stage",
+                           "/h2ack_o.stage", "/h2ack.stage"}) {
+   if (fs.exists(path) && (!fs.remove(path) || fs.exists(path))) return Status::IoFail;
+  }
+  return Status::Ok;
+ }
  Status checkNewSlot(uint64_t bytes){size_t count=0;uint64_t total=0;for(size_t i=0;i<kMaxOutboxEntries;i++){if(!fs.exists(slot(i)))continue;std::string raw;OutboxItem x;if(!fs.read(slot(i),raw,limit)||!decode(raw,x))return Status::Corrupted;++count;total+=x.payloadJson.size();}return count>=kMaxOutboxEntries||bytes>kMaxOutboxBytes||total>kMaxOutboxBytes-bytes?Status::NoSpace:Status::Ok;}
  Status enqueue(const std::string& actor,const OutboxItem& x){if(fs.exists("/h2txn")||fs.exists("/h2ack"))return Status::IoFail;if(actor!=x.ownerAccountId)return Status::AccountMismatch;if(x.state!=OutboxState::Pending||x.lastError)return Status::BadArg;std::string raw;if(!encode(x,raw))return Status::BadArg;size_t i;auto s=locate(x,raw,i);if(s!=Status::Ok)return s;s=admission(raw.size()+4096);if(s!=Status::Ok)return s;return durableReplace(fs,slot(i),raw,limit)?Status::Ok:Status::IoFail;}
  Status checkCapacity(uint64_t bytes){return admission(bytes);}
