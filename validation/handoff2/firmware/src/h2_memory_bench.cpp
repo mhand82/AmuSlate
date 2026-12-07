@@ -2,6 +2,7 @@
 #include <Arduino.h>
 
 #include "amuslate/h2_console_startup.h"
+#include "amuslate/h2_esp32_pin_store.h"
 #include "amuslate/h2_littlefs_files.h"
 #include "amuslate/h2_persistent_storage.h"
 
@@ -225,12 +226,61 @@ void resumePowerCycle(bool checkpointTear) {
     if (!passed("power_cycle_cleanup", files.remove(powerCycleMarker) ? Status::Ok : Status::IoFail)) return;
     Serial.println(checkpointTear ? "H2BENCH_CHECKPOINT_TEAR_RECOVERY_PASS" : "H2BENCH_POWER_CYCLE_RECOVERY_PASS");
 }
+
+void runPinBench() {
+    H2Esp32PinStore platform;
+    if (!passed("pin_secure_store", platform.begin())) return;
+    std::array<uint8_t, kH2ProtectedPinBytes> existing{};
+    const auto existingStatus = platform.read(account, existing);
+    volatile uint8_t* bytes = existing.data();
+    for (size_t i = 0; i < existing.size(); ++i) bytes[i] = 0;
+    if (existingStatus != Status::NotFound) {
+        Serial.println("H2BENCH refused: PIN fixture slot must be empty");
+        return;
+    }
+    H2LittleFsFiles files;
+    if (!passed("pin_mount", files.mount() ? Status::Ok : Status::IoFail)) return;
+    {
+        auto root = LittleFS.open("/");
+        if (!root || !root.isDirectory() || root.openNextFile()) {
+            Serial.println("H2BENCH refused: LittleFS root must be readable and empty");
+            return;
+        }
+    }
+    H2PersistentStorage storage(files, &platform);
+    BenchAuth auth;
+    H2PlayerSession session(storage, auth);
+    H2Kernel kernel(storage, session);
+    H2ConsoleStartup startup(kernel, session);
+    const auto boot = startup.signIn("bench-fixture");
+    if (!passed("pin_start", boot.code) || !boot.canPlay) return;
+
+    constexpr std::string_view valid = "123456";
+    H2ProtectedPin pin(storage, platform);
+    std::string input(valid);
+    if (!passed("pin_enrollment", startup.enrollPin(&pin, input))) return;
+    bool observed = input.empty() && passed("pin_correct", pin.verify(account, valid));
+    for (unsigned i = 0; observed && i < H2PinRetryGuard::kAttempts; ++i) {
+        observed = pin.verify(account, "000000") == Status::AuthRequired;
+    }
+
+    H2Esp32PinStore reopened;
+    H2ProtectedPin afterFailure(storage, reopened);
+    if (observed) {
+        observed = passed("pin_store_reopen", reopened.begin()) &&
+                   afterFailure.verify(account, valid) == Status::AuthRequired;
+    }
+    const auto removed = startup.removePin(&pin);
+    if (!observed) Serial.println("H2BENCH PIN retry or verification mismatch");
+    if (passed("pin_fixture_remove", removed) && observed) Serial.println("H2BENCH_PIN_WORKLOAD_PASS");
+}
 }
 
 void setup() {
     Serial.begin(115200);
     Serial.println("H2BENCH B normal, A simulated interruption, P prepare power cycle, R recover after power cycle");
     Serial.println("H2BENCH W prepare interrupted checkpoint, V verify after power cycle");
+    Serial.println("H2BENCH K protected PIN workload on a securely provisioned bench board");
 }
 
 void loop() {
@@ -238,9 +288,10 @@ void loop() {
     if (!attempted && Serial.available()) {
         const auto command = Serial.read();
         if (command == 'B' || command == 'A' || command == 'P' || command == 'R' ||
-            command == 'W' || command == 'V') {
+            command == 'W' || command == 'V' || command == 'K') {
             attempted = true;
             if (command == 'R' || command == 'V') resumePowerCycle(command == 'V');
+            else if (command == 'K') runPinBench();
             else runBench(command);
         }
     }

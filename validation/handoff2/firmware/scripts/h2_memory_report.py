@@ -17,6 +17,7 @@ PASS_MARKERS = {
     "power-cycle": "H2BENCH_POWER_CYCLE_RECOVERY_PASS",
     "checkpoint-tear": "H2BENCH_CHECKPOINT_TEAR_RECOVERY_PASS",
     "tls": "H2TLS_BENCH_PASS",
+    "pin": "H2BENCH_PIN_WORKLOAD_PASS",
 }
 
 
