@@ -47,19 +47,11 @@ public:
         return startup_.signIn(bearer, rtc);
     }
     Status requestEmailCode(std::string_view email) {
-        if (startup_.state() == H2ConsoleSessionState::Player) return Status::AuthRequired;
-        return auth_.requestEmailCode(email);
+        return startup_.requestEmailCode(auth_, email);
     }
     BootReport submitEmailCode(std::string_view email, std::string& code,
                                const RtcResume* rtc = nullptr) {
-        BootReport report;
-        std::string bearer;
-        report.code = startup_.state() == H2ConsoleSessionState::Player ? Status::AuthRequired
-            : auth_.exchangeEmailCode(email, code, bearer);
-        volatile char* bytes = code.data();
-        for (size_t i = 0; i < code.size(); ++i) bytes[i] = 0;
-        code.clear();
-        return report.code == Status::Ok ? startup_.submitPlayerCredential(bearer, rtc) : report;
+        return startup_.submitEmailCode(auth_, email, code, rtc);
     }
     H2Kernel& kernel() { return kernel_; }
     H2ConsoleStartup& sessionControls() { return startup_; }

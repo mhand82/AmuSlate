@@ -172,12 +172,28 @@ static void testKernelGates() {
     std::cout << "H2_KERNEL_GATES_PASS\n";
 }
 
-struct TestPlayerAuth final : IH2PlayerAuth {
+struct TestPlayerAuth final : IH2PlayerAuth, IH2EmailCodeAuth {
     std::string subject = "bd387e3d-a470-490b-acd6-83d050f87ca1";
     uint64_t now = 100;
     uint64_t expiry = 130;
     Status revokeStatus = Status::Ok;
     unsigned revocations = 0;
+    unsigned requests = 0;
+    unsigned exchanges = 0;
+    std::string issuedBearer = "player-credential";
+
+    Status requestEmailCode(std::string_view email) override {
+        assert(email == "player@example.com");
+        ++requests;
+        return Status::Ok;
+    }
+    Status exchangeEmailCode(std::string_view email, std::string_view code,
+                             std::string& bearer) override {
+        assert(email == "player@example.com");
+        ++exchanges;
+        bearer = issuedBearer;
+        return code == "012345" ? Status::Ok : Status::AuthRequired;
+    }
 
     Status verifyPlayer(std::string_view bearer, H2VerifiedPlayer& verified) override {
         if (bearer != "player-credential") return Status::AuthRequired;
@@ -234,6 +250,31 @@ static void testVerifiedPlayerSession() {
     auth.revokeStatus = Status::Ok;
     assert(startup.signOut() == Status::Ok);
     assert(auth.revocations == 2 && startup.state() == H2ConsoleSessionState::Locked);
+
+    constexpr std::string_view email = "player@example.com";
+    assert(startup.startGuest().canPlay);
+    assert(startup.requestEmailCode(auth, email) == Status::Ok && auth.requests == 1);
+    std::string code = "000000";
+    assert(startup.submitEmailCode(auth, email, code).code == Status::AuthRequired);
+    assert(code.empty() && startup.state() == H2ConsoleSessionState::Guest);
+    auth.issuedBearer = "unverified-credential";
+    code = "012345";
+    assert(startup.submitEmailCode(auth, email, code).code == Status::AuthRequired);
+    assert(code.empty() && !session.canAccess(account));
+    auth.issuedBearer = "player-credential";
+    disk["/h2txn"] = "corrupt";
+    code = "012345";
+    assert(startup.submitEmailCode(auth, email, code).code == Status::Corrupted);
+    assert(code.empty() && !session.canAccess(account));
+    assert(startup.state() == H2ConsoleSessionState::Locked);
+    disk.erase("/h2txn");
+    code = "012345";
+    assert(startup.submitEmailCode(auth, email, code).canPlay);
+    assert(code.empty() && session.canAccess(account));
+    assert(startup.requestEmailCode(auth, email) == Status::AuthRequired && auth.requests == 1);
+    code = "012345";
+    assert(startup.submitEmailCode(auth, email, code).code == Status::AuthRequired);
+    assert(code.empty() && auth.exchanges == 4 && session.canAccess(account));
     // Use a fresh session for the independent lower-level clock and logout cases.
     std::cout << "H2_CONSOLE_STARTUP_GATE_PASS\n";
 }

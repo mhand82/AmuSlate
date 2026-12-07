@@ -43,6 +43,25 @@ BootReport H2ConsoleStartup::submitPlayerCredential(std::string& credential, con
     return signIn(credential, rtc);
 }
 
+Status H2ConsoleStartup::requestEmailCode(IH2EmailCodeAuth& auth, std::string_view email) {
+    if (state() == H2ConsoleSessionState::Player) return Status::AuthRequired;
+    return auth.requestEmailCode(email);
+}
+
+BootReport H2ConsoleStartup::submitEmailCode(IH2EmailCodeAuth& auth, std::string_view email,
+                                             std::string& code, const RtcResume* rtc) {
+    BootReport report;
+    std::string bearer;
+    const ClearInput clearBearer{bearer};
+    {
+        const ClearInput clearCode{code};
+        report.code = state() == H2ConsoleSessionState::Player
+            ? Status::AuthRequired : auth.exchangeEmailCode(email, code, bearer);
+    }
+    if (report.code != Status::Ok) return report;
+    return signIn(bearer, rtc);
+}
+
 Status H2ConsoleStartup::enrollPin(H2ProtectedPin* protectedPin, std::string& pin) {
     const ClearInput clear{pin};
     if (state() != H2ConsoleSessionState::Player) return Status::AuthRequired;

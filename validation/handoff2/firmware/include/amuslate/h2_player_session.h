@@ -25,6 +25,14 @@ public:
     virtual uint64_t trustedEpochSec() const = 0;
 };
 
+class IH2EmailCodeAuth {
+public:
+    virtual ~IH2EmailCodeAuth() = default;
+    virtual Status requestEmailCode(std::string_view email) = 0;
+    virtual Status exchangeEmailCode(std::string_view email, std::string_view code,
+                                     std::string& bearer) = 0;
+};
+
 // Single owner task. Player credentials are held in RAM until sleep, sign-out
 // or destruction. A fresh verified sign-in is required after sleep.
 class H2PlayerSession final : public IH2KernelSession {

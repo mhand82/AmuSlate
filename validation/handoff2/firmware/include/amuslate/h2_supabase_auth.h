@@ -20,7 +20,7 @@ public:
     virtual uint64_t trustedEpochSec() const = 0;
 };
 
-class H2SupabaseAuth final : public IH2PlayerAuth, public IH2MoveTransport,
+class H2SupabaseAuth final : public IH2PlayerAuth, public IH2EmailCodeAuth, public IH2MoveTransport,
                             public IH2DeviceOwnershipApi {
 public:
     H2SupabaseAuth(IH2AuthTransport& transport, std::string_view projectRef,
@@ -30,9 +30,10 @@ public:
                    bool enableReviewedClaimRecovery = false);
     Status verifyPlayer(std::string_view credential, H2VerifiedPlayer& player) override;
     Status revokePlayer(std::string_view credential) override;
-    Status requestEmailCode(std::string_view email);
+    Status requestEmailCode(std::string_view email) override;
     // Returns a bearer for the normal player verification path. The caller wipes it.
-    Status exchangeEmailCode(std::string_view email, std::string_view code, std::string& bearer);
+    Status exchangeEmailCode(std::string_view email, std::string_view code,
+                             std::string& bearer) override;
     uint64_t trustedEpochSec() const override;
     int submitMove(std::string_view bearer, const std::string& body,
                    std::string& response) override;

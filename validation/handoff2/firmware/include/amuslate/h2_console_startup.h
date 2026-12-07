@@ -18,6 +18,10 @@ public:
     BootReport signIn(std::string_view credential, const RtcResume* rtc = nullptr);
     // Consumes the UI's mutable credential buffer on success or failure.
     BootReport submitPlayerCredential(std::string& credential, const RtcResume* rtc = nullptr);
+    Status requestEmailCode(IH2EmailCodeAuth& auth, std::string_view email);
+    // Consumes the mutable code buffer on success or failure.
+    BootReport submitEmailCode(IH2EmailCodeAuth& auth, std::string_view email,
+                               std::string& code, const RtcResume* rtc = nullptr);
     Status enrollPin(H2ProtectedPin* protectedPin, std::string& pin);
     Status removePin(H2ProtectedPin* protectedPin);
     Status signOut();
