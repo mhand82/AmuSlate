@@ -213,6 +213,7 @@ void testMoveTransport() {
     H2MoveSync sync(kernel, session, wire);
     assert(sync.sendNext(account, match) == Status::AuthRequired && wire.calls == 0);
     assert(sync.sendNext(match) == Status::AuthRequired && wire.calls == 0);
+    assert(sync.poll(match, 0) == Status::AuthRequired && wire.calls == 0);
     assert(kernel.switchUser("guest", true, "", 99) == Status::Ok);
     assert(kernel.boot("guest", nullptr, 99).canPlay);
     assert(sync.sendNext(match) == Status::AuthRequired && wire.calls == 0);
@@ -233,15 +234,17 @@ void testMoveTransport() {
     storage.setOtaFreeze(true);
     assert(sync.sendNext(account, match) == Status::OtaFreeze && wire.calls == 0);
     storage.setOtaFreeze(false);
-    assert(sync.sendNext(match) == Status::IoFail);
+    assert(sync.poll(match, UINT32_MAX - 250) == Status::IoFail);
     assert(kernel.nextPendingMove(account, match, pending) == Status::Ok);
     wire.http = 200;
     const auto ackStart = "{\"match_id\":\"" + std::string(match) + "\",\"action_id\":\"";
     wire.response = ackStart + "wrong\",\"version\":8,\"active_seat\":1}";
-    assert(sync.sendNext(account, match) == Status::Corrupted);
+    assert(!sync.poll(match, 748) && wire.calls == 1);
+    assert(sync.poll(match, 749) == Status::Corrupted);
     assert(kernel.nextPendingMove(account, match, pending) == Status::Ok);
     wire.response = ackStart + action + "\",\"version\":8,\"active_seat\":0}";
-    assert(sync.sendNext(account, match) == Status::BadVersion);
+    assert(!sync.poll(match, 2748) && wire.calls == 2);
+    assert(sync.poll(match, 2749) == Status::BadVersion);
     wire.response = ackStart + action + "\",\"version\":8,\"active_seat\":1}";
     files.failAckRemoval = true;
     assert(sync.sendNext(account, match) == Status::IoFail);

@@ -3,12 +3,39 @@
 #include "amuslate/h2_json_reader.h"
 
 #include <ArduinoJson.h>
+#include <algorithm>
 
 namespace amuslate {
 
 Status H2MoveSync::sendNext(const std::string& match) {
     const auto account = session_.verifiedAccount();
     return account.empty() ? Status::AuthRequired : sendNext(account, match);
+}
+
+std::optional<Status> H2MoveSync::poll(const std::string& match, uint32_t nowMs) {
+    const auto account = session_.verifiedAccount();
+    if (account.empty()) {
+        scheduledAccount_.clear();
+        return Status::AuthRequired;
+    }
+    if (!isH2CanonicalUuid(match)) return Status::BadArg;
+    if (account != scheduledAccount_ || match != scheduledMatch_) {
+        scheduledAccount_ = account;
+        scheduledMatch_ = match;
+        delayMs_ = 0;
+        retryMs_ = 1000;
+    }
+    if (nowMs - lastAttemptMs_ < delayMs_) return std::nullopt;
+    lastAttemptMs_ = nowMs;
+    const auto status = sendNext(account, match);
+    if (status == Status::IoFail || status == Status::Corrupted || status == Status::NotMounted) {
+        delayMs_ = retryMs_;
+        retryMs_ = std::min(retryMs_ * 2, uint32_t{30000});
+    } else {
+        retryMs_ = 1000;
+        delayMs_ = status == Status::Ok ? 250 : 2000;
+    }
+    return status;
 }
 
 Status H2MoveSync::sendNext(const std::string& actor, const std::string& match) {

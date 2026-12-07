@@ -15,7 +15,7 @@ public:
                    bool enableReviewedMoveRpc = false)
         : transport_(trustedCaPem), auth_(transport_, projectRef, publishableKey, enableReviewedMoveRpc),
           session_(storage, auth_), kernel_(storage, session_), startup_(kernel_, session_),
-          moveSync_(kernel_, session_, auth_) {}
+          moveSync_(kernel_, session_, auth_), reviewedMovesEnabled_(enableReviewedMoveRpc) {}
 
     bool installTrustedTime(uint64_t epochSec) {
         return transport_.installTrustedTime(epochSec);
@@ -45,6 +45,10 @@ public:
     H2ConsoleStartup& sessionControls() { return startup_; }
     // Call once per scheduled attempt on the storage owner task.
     Status sendNextMove(const std::string& match) { return moveSync_.sendNext(match); }
+    std::optional<Status> pollMoveSync(const std::string& match, uint32_t nowMs) {
+        if (!reviewedMovesEnabled_) return std::nullopt;
+        return moveSync_.poll(match, nowMs);
+    }
 
 private:
     H2Esp32AuthTransport transport_;
@@ -53,6 +57,7 @@ private:
     H2Kernel kernel_;
     H2ConsoleStartup startup_;
     H2MoveSync moveSync_;
+    const bool reviewedMovesEnabled_;
 };
 
 }  // namespace amuslate
