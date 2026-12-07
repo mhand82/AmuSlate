@@ -57,6 +57,7 @@ static void testAccountCleanupStaging() {
     }
     disk["/h2txn.stage"] = "partial marker";
     disk["/h2ack.stage"] = "partial marker";
+    disk["/h2o_0.stage"] = "partial queued request";
 
     files.blockedRemoval = "/h2ack_c";
     assert(storage.runLifecycleOp("alice", "alice", CleanupOp::RemoveAccountFromConsole) ==
@@ -68,6 +69,7 @@ static void testAccountCleanupStaging() {
     H2PersistentStorage recovered(reboot);
     assert(recovered.mount() == Status::Ok);
     assert(disk.count("/h2cleanup") == 0);
+    assert(disk.count("/h2o_0.stage") == 0);
     for (const auto& entry : disk) {
         assert(entry.first.compare(0, 6, "/h2txn") != 0);
         assert(entry.first.compare(0, 6, "/h2ack") != 0);

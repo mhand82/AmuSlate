@@ -25,6 +25,10 @@ public:
                            "/h2ack_o.stage", "/h2ack.stage"}) {
    if (fs.exists(path) && (!fs.remove(path) || fs.exists(path))) return Status::IoFail;
   }
+  for (size_t i = 0; i < kMaxOutboxEntries; ++i) {
+   const auto path = slot(i) + ".stage";
+   if (fs.exists(path) && (!fs.remove(path) || fs.exists(path))) return Status::IoFail;
+  }
   return Status::Ok;
  }
  Status checkNewSlot(uint64_t bytes){size_t count=0;uint64_t total=0;for(size_t i=0;i<kMaxOutboxEntries;i++){if(!fs.exists(slot(i)))continue;std::string raw;OutboxItem x;if(!fs.read(slot(i),raw,limit)||!decode(raw,x))return Status::Corrupted;++count;total+=x.payloadJson.size();}return count>=kMaxOutboxEntries||bytes>kMaxOutboxBytes||total>kMaxOutboxBytes-bytes?Status::NoSpace:Status::Ok;}
