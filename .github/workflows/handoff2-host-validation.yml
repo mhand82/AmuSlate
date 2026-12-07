@@ -142,7 +142,11 @@ jobs:
       - name: Build signed ESP-IDF fixture without provisioning
         working-directory: validation/handoff2/firmware
         run: |
-          docker run --rm --network none --mount "type=bind,source=$PWD,target=/source,readonly" \
+          deps="$(mktemp -d)"
+          git clone --depth 1 --branch 2.0.17 https://github.com/espressif/arduino-esp32.git "$deps/arduino"
+          git clone --depth 1 --branch v1.14.8 --recurse-submodules --shallow-submodules https://github.com/joltwallet/esp_littlefs.git "$deps/esp_littlefs"
+          git clone --depth 1 --branch v7.4.3 https://github.com/bblanchon/ArduinoJson.git "$deps/ArduinoJson"
+          docker run --rm --network none -e IDF_COMPONENT_MANAGER=0 --mount "type=bind,source=$PWD,target=/source,readonly" --mount "type=bind,source=$deps,target=/deps,readonly" \
             espressif/idf:v4.4.8 bash -ec '
               work=$(mktemp -d)
               cp -R /source/test/secure_sdk_fixture/. "$work/"
@@ -162,6 +166,20 @@ jobs:
                 --application build/h2_secure_sdk_fixture.bin \
                 --layout partitions_amuslate_secure_rev3_review_4mb.csv --table-offset 0xc000
               printf "%s\n" H2_SECURE_SDK_BOOTLOADER_FIXTURE_PASS
+              cp console.cmake main/CMakeLists.txt
+              idf.py -B build-console -DIDF_TARGET=esp32 -DSDKCONFIG=sdkconfig.console \
+                "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.console.defaults" \
+                "-DEXTRA_COMPONENT_DIRS=/deps/arduino;/deps/esp_littlefs" build
+              for config in CONFIG_SECURE_BOOT_V2_ENABLED CONFIG_SECURE_FLASH_ENCRYPTION_MODE_RELEASE \
+                CONFIG_NVS_ENCRYPTION CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE CONFIG_AUTOSTART_ARDUINO; do
+                grep -Fx "$config=y" sdkconfig.console
+              done
+              espsecure.py verify_signature --version 2 --keyfile public.pem build-console/bootloader/bootloader.bin
+              espsecure.py verify_signature --version 2 --keyfile public.pem build-console/h2_secure_sdk_fixture.bin
+              python /source/scripts/h2_secure_image_fit.py --bootloader build-console/bootloader/bootloader.bin \
+                --application build-console/h2_secure_sdk_fixture.bin \
+                --layout partitions_amuslate_secure_rev3_review_4mb.csv --table-offset 0xc000
+              printf "%s\n" H2_SECURE_SDK_CONSOLE_BUILD_PASS
             '
   backend-receipts:
     uses: ./.github/workflows/backend-sql-runtime.yml
