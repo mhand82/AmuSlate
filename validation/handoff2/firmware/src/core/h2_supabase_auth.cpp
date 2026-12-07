@@ -1,4 +1,5 @@
 #include "amuslate/h2_supabase_auth.h"
+#include "amuslate/h2_json_reader.h"
 
 #include <ArduinoJson.h>
 #include <algorithm>
@@ -64,8 +65,10 @@ struct SensitiveString {
 }  // namespace
 
 H2SupabaseAuth::H2SupabaseAuth(IH2AuthTransport& transport, std::string_view projectRef,
-                               std::string_view publishableKey, bool enableReviewedMoveRpc)
-    : transport_(transport), moveRpcEnabled_(enableReviewedMoveRpc) {
+                               std::string_view publishableKey, bool enableReviewedMoveRpc,
+                               bool enableReviewedDeviceRevocation)
+    : transport_(transport), moveRpcEnabled_(enableReviewedMoveRpc),
+      deviceRevocationEnabled_(enableReviewedDeviceRevocation) {
     constexpr std::string_view prefix = "sb_publishable_";
     if (!validProjectRef(projectRef) || publishableKey.size() <= prefix.size() ||
         publishableKey.size() > 128 || publishableKey.substr(0, prefix.size()) != prefix ||
@@ -185,6 +188,22 @@ Status H2SupabaseAuth::setDeviceTracking(std::string_view bearer, std::string_vi
     std::string body, response;
     if (request.overflowed() || !serializeJson(request, body)) return Status::IoFail;
     return authResponse(postRpc("set_device_location_tracking", bearer, body, 0, response), 204);
+}
+
+Status H2SupabaseAuth::revokeDeviceCredential(std::string_view bearer, std::string_view device) {
+    if (!deviceRevocationEnabled_) return Status::AuthRequired;
+    if (!isH2CanonicalUuid(device)) return Status::BadArg;
+    const std::string body = "{\"p_device_id\":\"" + std::string(device) + "\"}";
+    std::string response;
+    const auto status = authResponse(postRpc("revoke_device_credential", bearer, body, 512, response), 200);
+    if (status != Status::Ok) return status;
+    ArduinoJson::JsonDocument receipt;
+    H2JsonReader reader{response};
+    if (response.size() > 512 || response.find('\0') != response.npos ||
+        deserializeJson(receipt, reader) || !reader.atEnd() ||
+        textField(receipt["device_id"]) != device || !receipt["revoked"].is<bool>() ||
+        !receipt["revoked"].as<bool>()) return Status::Corrupted;
+    return Status::Ok;
 }
 
 }  // namespace amuslate

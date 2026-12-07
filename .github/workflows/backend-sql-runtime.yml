@@ -45,4 +45,6 @@ jobs:
       - name: Execute runtime assertions
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/match_receipts_runtime.sql
       - name: Verify device ownership and location consent
-        run: psql -v ON_ERROR_STOP=1 -f validation/handoff2/supabase/tests/handoff2_device_ownership_runtime.sql
+        run: |
+          psql -v ON_ERROR_STOP=1 -f validation/handoff2/supabase/review-drafts/handoff2_device_credential_revocation.sql
+          psql -v ON_ERROR_STOP=1 -f validation/handoff2/supabase/tests/handoff2_device_ownership_runtime.sql

@@ -73,6 +73,9 @@ public:
         } else if (url == "https://abcdefghijklmnopqrst.supabase.co/rest/v1/rpc/set_device_location_tracking") {
             assert(limit == 0 && body == "{\"p_device_id\":\"" + std::string(subject) + "\",\"p_enabled\":true}");
             response.clear();
+        } else if (url == "https://abcdefghijklmnopqrst.supabase.co/rest/v1/rpc/revoke_device_credential") {
+            assert(limit == 512 && body == "{\"p_device_id\":\"" + std::string(subject) + "\"}");
+            response = "{\"device_id\":\"" + std::string(subject) + "\",\"revoked\":true}";
         } else {
             assert(url == "https://abcdefghijklmnopqrst.supabase.co/rest/v1/rpc/submit_move");
             assert(body == "{}" && limit == H2MoveSync::kResponseLimit);
@@ -150,5 +153,9 @@ int main() {
     assert(device.device == subject && device.deviceToken.front() == 'a');
     transport.status = 204;
     assert(auth.setDeviceTracking(valid, subject, true) == Status::Ok);
+    assert(auth.revokeDeviceCredential(valid, subject) == Status::AuthRequired);
+    H2SupabaseAuth revocation(transport, ref, key, false, true);
+    transport.status = 200;
+    assert(revocation.revokeDeviceCredential(valid, subject) == Status::Ok);
     std::cout << "H2_SUPABASE_AUTH_CONTRACT_PASS\n";
 }

@@ -24,7 +24,8 @@ class H2SupabaseAuth final : public IH2PlayerAuth, public IH2MoveTransport,
                             public IH2DeviceOwnershipApi {
 public:
     H2SupabaseAuth(IH2AuthTransport& transport, std::string_view projectRef,
-                   std::string_view publishableKey, bool enableReviewedMoveRpc = false);
+                   std::string_view publishableKey, bool enableReviewedMoveRpc = false,
+                   bool enableReviewedDeviceRevocation = false);
     Status verifyPlayer(std::string_view credential, H2VerifiedPlayer& player) override;
     Status revokePlayer(std::string_view credential) override;
     uint64_t trustedEpochSec() const override;
@@ -34,6 +35,7 @@ public:
                        std::string_view claimCode, H2DeviceBinding& binding) override;
     Status setDeviceTracking(std::string_view playerBearer, std::string_view device,
                              bool enabled) override;
+    Status revokeDeviceCredential(std::string_view playerBearer, std::string_view device) override;
 
 private:
     int postRpc(const char* name, std::string_view bearer, const std::string& body,
@@ -42,6 +44,7 @@ private:
     std::string issuer_;
     std::string publishableKey_;
     bool moveRpcEnabled_;
+    bool deviceRevocationEnabled_;
 };
 
 }  // namespace amuslate

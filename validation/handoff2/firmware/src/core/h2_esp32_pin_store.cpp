@@ -198,5 +198,16 @@ Status H2Esp32PinStore::saveDevice(const H2DeviceBinding& binding) {
     return nvsStatus(result);
 }
 
+Status H2Esp32PinStore::eraseDevice() {
+    if (!ready_) return Status::NotMounted;
+    nvs_handle_t handle;
+    auto result = nvs_open_from_partition(kDataPartition, "device", NVS_READWRITE, &handle);
+    if (result != ESP_OK) return nvsStatus(result);
+    result = nvs_erase_key(handle, "binding");
+    if (result == ESP_OK) result = nvs_commit(handle);
+    nvs_close(handle);
+    return result == ESP_ERR_NVS_NOT_FOUND ? Status::Ok : nvsStatus(result);
+}
+
 }  // namespace amuslate
 #endif

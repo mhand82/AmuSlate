@@ -18,6 +18,7 @@ public:
     Status derivePin(std::string_view pin, const uint8_t* salt, uint8_t* digest) override;
     Status loadDevice(H2DeviceBinding& binding) override;
     Status saveDevice(const H2DeviceBinding& binding) override;
+    Status eraseDevice() override;
 
 private:
     bool ready_ = false;

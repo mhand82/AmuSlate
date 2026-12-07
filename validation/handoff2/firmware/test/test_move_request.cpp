@@ -112,6 +112,12 @@ public:
         exists = true;
         return Status::Ok;
     }
+    Status eraseDevice() override {
+        if (writeStatus != Status::Ok) return writeStatus;
+        record = H2DeviceBinding{};
+        exists = false;
+        return Status::Ok;
+    }
     Status claimDevice(std::string_view bearer, std::string_view uid, std::string_view code,
                        H2DeviceBinding& binding) override {
         assert(bearer == "fixture-player" && uid == "fixture-hardware" && code.size() == 16);
@@ -123,6 +129,11 @@ public:
     Status setDeviceTracking(std::string_view bearer, std::string_view device, bool enabled) override {
         assert(bearer == "fixture-player" && device == match);
         if (enabled || writeStatus == Status::Ok) assert(!record.tracking);
+        ++calls;
+        return remoteStatus;
+    }
+    Status revokeDeviceCredential(std::string_view bearer, std::string_view device) override {
+        assert(bearer == "fixture-player" && device == match);
         ++calls;
         return remoteStatus;
     }
@@ -165,6 +176,12 @@ void testDeviceOwnership() {
     assert(!owner.mayCollectLocation(true, true) && !fixture.record.tracking);
     assert(owner.setTracking(account, true) == Status::IoFail);
     assert(!owner.mayCollectLocation(true, true));
+    assert(owner.revoke(account) == Status::IoFail && fixture.exists);
+    fixture.remoteStatus = Status::Ok;
+    fixture.writeStatus = Status::IoFail;
+    assert(owner.revoke(account) == Status::IoFail && fixture.exists);
+    fixture.writeStatus = Status::Ok;
+    assert(owner.revoke(account) == Status::Ok && !fixture.exists);
     std::cout << "H2_DEVICE_OWNERSHIP_CONSENT_PASS\n";
 }
 

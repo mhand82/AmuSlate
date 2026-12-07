@@ -17,6 +17,7 @@ public:
     virtual ~IH2DeviceVault() = default;
     virtual Status loadDevice(H2DeviceBinding& binding) = 0;
     virtual Status saveDevice(const H2DeviceBinding& binding) = 0;
+    virtual Status eraseDevice() = 0;
 };
 
 class IH2DeviceOwnershipApi {
@@ -26,6 +27,7 @@ public:
                               std::string_view claimCode, H2DeviceBinding& binding) = 0;
     virtual Status setDeviceTracking(std::string_view playerBearer, std::string_view device,
                                     bool enabled) = 0;
+    virtual Status revokeDeviceCredential(std::string_view playerBearer, std::string_view device) = 0;
 };
 
 class H2DeviceOwnership final {
@@ -34,6 +36,7 @@ public:
         : player_(player), vault_(vault), api_(api) {}
     Status claim(const std::string& actor, std::string_view hardwareUid, std::string_view claimCode);
     Status setTracking(const std::string& actor, bool enabled);
+    Status revoke(const std::string& actor);
     bool mayCollectLocation(bool serverConsent, bool lostOrRequested) const;
 
 private:

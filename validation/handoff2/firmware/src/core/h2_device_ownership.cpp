@@ -71,6 +71,18 @@ Status H2DeviceOwnership::setTracking(const std::string& actor, bool enabled) {
     return result;
 }
 
+Status H2DeviceOwnership::revoke(const std::string& actor) {
+    if (!player_.canAccess(actor) || player_.isGuestSession()) return Status::AuthRequired;
+    H2DeviceBinding binding;
+    const auto loaded = vault_.loadDevice(binding);
+    if (loaded != Status::Ok) return loaded;
+    if (binding.owner != actor) return Status::AccountMismatch;
+    if (!isH2CanonicalUuid(binding.device)) return Status::Corrupted;
+    confirmedTracking_ = false;
+    const auto status = api_.revokeDeviceCredential(playerBearer(), binding.device);
+    return status == Status::Ok ? vault_.eraseDevice() : status;
+}
+
 bool H2DeviceOwnership::mayCollectLocation(bool serverConsent, bool lostOrRequested) const {
     return confirmedTracking_ && serverConsent && lostOrRequested;
 }
