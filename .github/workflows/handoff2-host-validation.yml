@@ -15,6 +15,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Test the bench memory report
+        working-directory: validation/handoff2/firmware
+        run: python test/test_h2_memory_report.py
       - name: Build and run strict C++17 suites
         shell: pwsh
         run: ./validation/handoff2/firmware/scripts/test_handoff2.ps1
