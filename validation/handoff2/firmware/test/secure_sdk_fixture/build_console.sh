@@ -4,9 +4,10 @@ set -euo pipefail
 
 cd "$1"
 cp console.cmake main/CMakeLists.txt
+cat sdkconfig.defaults sdkconfig.console.defaults > sdkconfig.console.combined
 idf.py -B build-console -DIDF_TARGET=esp32 -DSDKCONFIG=sdkconfig.console \
-    "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.console.defaults" \
-    "-DEXTRA_COMPONENT_DIRS=/deps/arduino;/deps/esp_littlefs" build
+    -DSDKCONFIG_DEFAULTS=sdkconfig.console.combined \
+    -DH2_BUILD_CONSOLE=ON build
 for config in CONFIG_SECURE_BOOT_V2_ENABLED CONFIG_SECURE_FLASH_ENCRYPTION_MODE_RELEASE \
     CONFIG_NVS_ENCRYPTION CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE CONFIG_AUTOSTART_ARDUINO; do
     grep -Fx "$config=y" sdkconfig.console

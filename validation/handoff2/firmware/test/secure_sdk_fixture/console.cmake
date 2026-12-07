@@ -1,7 +1,6 @@
 # Compile the current headless console as an ESP-IDF Arduino component.
-file(GLOB console_sources CONFIGURE_DEPENDS "/source/src/core/*.cpp" "/source/src/hal/*.cpp")
 idf_component_register(
-    SRCS "/source/src/main.cpp" ${console_sources}
+    SRC_DIRS "/source/src" "/source/src/core" "/source/src/hal"
     INCLUDE_DIRS "/source/include" "/deps/ArduinoJson/src"
     REQUIRES arduino esp_littlefs nvs_flash
 )

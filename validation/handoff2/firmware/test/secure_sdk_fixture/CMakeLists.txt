@@ -1,3 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
+if(H2_BUILD_CONSOLE)
+    list(APPEND EXTRA_COMPONENT_DIRS "/deps/arduino" "/deps/esp_littlefs")
+endif()
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(h2_secure_sdk_fixture)
