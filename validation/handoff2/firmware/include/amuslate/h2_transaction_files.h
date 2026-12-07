@@ -1,6 +1,7 @@
 #pragma once
 #include "h2_checkpoint_files.h"
 #include <array>
+#include <string_view>
 namespace amuslate {
 // Development component: single writer; callers must recover before exposing saves/outbox.
 class H2TransactionFiles {
@@ -11,9 +12,103 @@ class H2TransactionFiles {
  static uint64_t get(const std::string& s,size_t& p,unsigned n){uint64_t v=0;while(n--)v=(v<<8)|static_cast<unsigned char>(s[p++]);return v;}
  static uint32_t crc(const std::string& s,size_t n){uint32_t c=~0u;for(size_t i=0;i<n;i++){c^=static_cast<unsigned char>(s[i]);for(int j=0;j<8;j++)c=(c>>1)^(0xedb88320u & (0u-(c&1)));}return ~c;}
  static std::string slot(size_t i){return "/h2o_"+std::to_string(i);}
- static bool encode(const OutboxItem& x,std::string& s){if(!id(x.ownerAccountId,kMaxAcctLen)||!id(x.matchId,kMaxMatchLen)||!id(x.actionId,kMaxActionLen)||x.payloadJson.size()>kMaxOutboxBytes||x.expectedVersion<0||(x.state!=OutboxState::Pending&&x.state!=OutboxState::StaleConflict))return false;s="H2O2";put(s,x.ownerAccountId.size(),1);put(s,x.matchId.size(),1);put(s,x.actionId.size(),1);put(s,x.actionType,1);put(s,x.expectedVersion,4);put(s,x.createdEpochSec,8);put(s,x.payloadJson.size(),4);put(s,static_cast<uint8_t>(x.state),1);put(s,static_cast<uint32_t>(x.lastError),4);s+=x.ownerAccountId+x.matchId+x.actionId+x.payloadJson;put(s,crc(s,s.size()),4);return true;}
- static bool decode(const std::string& s,OutboxItem& x,bool copyPayload=true){if(s.size()<28||s.size()>limit||(s.compare(0,4,"H2O1")&&s.compare(0,4,"H2O2")))return false;size_t p=s.size()-4;if(get(s,p,4)!=crc(s,s.size()-4))return false;p=4;auto a=get(s,p,1),m=get(s,p,1),i=get(s,p,1);x.actionType=get(s,p,1);auto v=get(s,p,4);if(v>0x7fffffff)return false;x.expectedVersion=v;x.createdEpochSec=get(s,p,8);auto z=get(s,p,4);x.state=OutboxState::Pending;x.lastError=0;if(s.compare(0,4,"H2O2")==0){if(s.size()<33)return false;auto state=get(s,p,1);if(state>1)return false;x.state=static_cast<OutboxState>(state);x.lastError=static_cast<int32_t>(get(s,p,4));}if(p+a+m+i+z+4!=s.size()||z>kMaxOutboxBytes)return false;x.ownerAccountId=s.substr(p,a);p+=a;x.matchId=s.substr(p,m);p+=m;x.actionId=s.substr(p,i);p+=i;if(copyPayload)x.payloadJson=s.substr(p,z);return id(x.ownerAccountId,kMaxAcctLen)&&id(x.matchId,kMaxMatchLen)&&id(x.actionId,kMaxActionLen);}
- Status locate(const OutboxItem& x,const std::string& raw,size_t& target){target=kMaxOutboxEntries;size_t total=0;for(size_t i=0;i<kMaxOutboxEntries;i++){if(!fs.exists(slot(i))){if(target==kMaxOutboxEntries)target=i;continue;}std::string r;OutboxItem old;if(!fs.read(slot(i),r,limit)||!decode(r,old))return Status::Corrupted;if(old.ownerAccountId==x.ownerAccountId&&old.actionId==x.actionId){if(r!=raw)return Status::BadArg;target=i;return Status::Ok;}total+=old.payloadJson.size();}return target==kMaxOutboxEntries||total+x.payloadJson.size()>kMaxOutboxBytes?Status::NoSpace:Status::Ok;}
+ static bool encode(const OutboxItem& action, std::string& record) {
+  if (!id(action.ownerAccountId, kMaxAcctLen) || !id(action.matchId, kMaxMatchLen) ||
+      !id(action.actionId, kMaxActionLen) || action.payloadJson.size() > kMaxOutboxBytes ||
+      action.expectedVersion < 0 ||
+      (action.state != OutboxState::Pending && action.state != OutboxState::StaleConflict)) {
+   return false;
+  }
+  record = "H2O2";
+  record.reserve(33 + action.ownerAccountId.size() + action.matchId.size() +
+                 action.actionId.size() + action.payloadJson.size());
+  put(record, action.ownerAccountId.size(), 1);
+  put(record, action.matchId.size(), 1);
+  put(record, action.actionId.size(), 1);
+  put(record, action.actionType, 1);
+  put(record, action.expectedVersion, 4);
+  put(record, action.createdEpochSec, 8);
+  put(record, action.payloadJson.size(), 4);
+  put(record, static_cast<uint8_t>(action.state), 1);
+  put(record, static_cast<uint32_t>(action.lastError), 4);
+  record.append(action.ownerAccountId).append(action.matchId).append(action.actionId)
+        .append(action.payloadJson);
+  put(record, crc(record, record.size()), 4);
+  return true;
+ }
+
+ // The view borrows the validated record so metadata scans can skip a payload copy.
+ static bool decodeMetadata(const std::string& record, OutboxItem& action,
+                            std::string_view& payload) {
+  const bool currentFormat = record.compare(0, 4, "H2O2") == 0;
+  if (record.size() < (currentFormat ? 33U : 28U) || record.size() > limit ||
+      (!currentFormat && record.compare(0, 4, "H2O1"))) return false;
+  size_t position = record.size() - 4;
+  if (get(record, position, 4) != crc(record, record.size() - 4)) return false;
+  position = 4;
+  const auto ownerSize = get(record, position, 1);
+  const auto matchSize = get(record, position, 1);
+  const auto actionSize = get(record, position, 1);
+  action.actionType = get(record, position, 1);
+  const auto version = get(record, position, 4);
+  if (version > 0x7fffffff) return false;
+  action.expectedVersion = version;
+  action.createdEpochSec = get(record, position, 8);
+  const auto payloadSize = get(record, position, 4);
+  action.state = OutboxState::Pending;
+  action.lastError = 0;
+  if (currentFormat) {
+   const auto state = get(record, position, 1);
+   if (state > 1) return false;
+   action.state = static_cast<OutboxState>(state);
+   action.lastError = static_cast<int32_t>(get(record, position, 4));
+  }
+  if (payloadSize > kMaxOutboxBytes ||
+      position + ownerSize + matchSize + actionSize + payloadSize + 4 != record.size()) return false;
+  action.ownerAccountId.assign(record, position, ownerSize);
+  position += ownerSize;
+  action.matchId.assign(record, position, matchSize);
+  position += matchSize;
+  action.actionId.assign(record, position, actionSize);
+  position += actionSize;
+  if (!id(action.ownerAccountId, kMaxAcctLen) || !id(action.matchId, kMaxMatchLen) ||
+      !id(action.actionId, kMaxActionLen)) return false;
+  payload = std::string_view(record).substr(position, payloadSize);
+  return true;
+ }
+
+ static bool decode(const std::string& record, OutboxItem& action) {
+  std::string_view payload;
+  if (!decodeMetadata(record, action, payload)) return false;
+  action.payloadJson.assign(payload);
+  return true;
+ }
+
+ Status locate(const OutboxItem& action, const std::string& record, size_t& target) {
+  target = kMaxOutboxEntries;
+  size_t total = 0;
+  for (size_t index = 0; index < kMaxOutboxEntries; ++index) {
+   const auto path = slot(index);
+   if (!fs.exists(path)) {
+    if (target == kMaxOutboxEntries) target = index;
+    continue;
+   }
+   std::string stored;
+   OutboxItem previous;
+   std::string_view payload;
+   if (!fs.read(path, stored, limit) || !decodeMetadata(stored, previous, payload)) {
+    return Status::Corrupted;
+   }
+   if (previous.ownerAccountId == action.ownerAccountId && previous.actionId == action.actionId) {
+    if (stored != record) return Status::BadArg;
+    target = index;
+    return Status::Ok;
+   }
+   total += payload.size();
+  }
+  return target == kMaxOutboxEntries || total + action.payloadJson.size() > kMaxOutboxBytes
+      ? Status::NoSpace : Status::Ok;
+ }
  Status admission(uint64_t bytes){uint64_t total=0,used=0;if(!fs.capacity(total,used)||used>total)return Status::IoFail;const uint64_t reserve=kLittleFsReserveBytes+65536ULL;return total-used<reserve||bytes>total-used-reserve?Status::NoSpace:Status::Ok;}
  Status recoverAck() {
   if (!fs.exists("/h2ack")) return Status::Ok;
@@ -32,8 +127,9 @@ class H2TransactionFiles {
   OutboxItem action;
   {
    std::string record;
+   std::string_view payload;
    if (!fs.read("/h2ack_o", record, limit) || crc(record, record.size()) != outboxCrc ||
-       !decode(record, action, false)) return Status::Corrupted;
+       !decodeMetadata(record, action, payload)) return Status::Corrupted;
    if (fs.exists(outboxPath) && !fs.verify(outboxPath, record, limit)) return Status::Corrupted;
   }
 
@@ -69,7 +165,8 @@ class H2TransactionFiles {
    if (!fs.exists(path)) continue;
    std::string outboxRecord;
    OutboxItem action;
-   if (!fs.read(path, outboxRecord, limit) || !decode(outboxRecord, action, false)) {
+   std::string_view payload;
+   if (!fs.read(path, outboxRecord, limit) || !decodeMetadata(outboxRecord, action, payload)) {
     return Status::Corrupted;
    }
    if (action.ownerAccountId != actor || action.actionId != ack.actionId) continue;
@@ -120,7 +217,24 @@ public:
   }
   return Status::Ok;
  }
- Status checkNewSlot(uint64_t bytes){size_t count=0;uint64_t total=0;for(size_t i=0;i<kMaxOutboxEntries;i++){if(!fs.exists(slot(i)))continue;std::string raw;OutboxItem x;if(!fs.read(slot(i),raw,limit)||!decode(raw,x))return Status::Corrupted;++count;total+=x.payloadJson.size();}return count>=kMaxOutboxEntries||bytes>kMaxOutboxBytes||total>kMaxOutboxBytes-bytes?Status::NoSpace:Status::Ok;}
+ Status checkNewSlot(uint64_t bytes) {
+  size_t count = 0;
+  uint64_t total = 0;
+  for (size_t index = 0; index < kMaxOutboxEntries; ++index) {
+   const auto path = slot(index);
+   if (!fs.exists(path)) continue;
+   std::string record;
+   OutboxItem action;
+   std::string_view payload;
+   if (!fs.read(path, record, limit) || !decodeMetadata(record, action, payload)) {
+    return Status::Corrupted;
+   }
+   ++count;
+   total += payload.size();
+  }
+  return count >= kMaxOutboxEntries || bytes > kMaxOutboxBytes || total > kMaxOutboxBytes - bytes
+      ? Status::NoSpace : Status::Ok;
+ }
  Status enqueue(const std::string& actor,const OutboxItem& x){if(fs.exists("/h2txn")||fs.exists("/h2ack"))return Status::IoFail;if(actor!=x.ownerAccountId)return Status::AccountMismatch;if(x.state!=OutboxState::Pending||x.lastError)return Status::BadArg;std::string raw;if(!encode(x,raw))return Status::BadArg;size_t i;auto s=locate(x,raw,i);if(s!=Status::Ok)return s;s=admission(raw.size()+4096);if(s!=Status::Ok)return s;return durableReplace(fs,slot(i),raw,limit)?Status::Ok:Status::IoFail;}
  Status checkCapacity(uint64_t bytes){return admission(bytes);}
  Status acknowledge(const std::string& actor, const AckInfo& ack) {

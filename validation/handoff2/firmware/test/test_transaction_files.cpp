@@ -85,6 +85,35 @@ static void testLargeAckRecovery() {
     action.actionId = "large";
     action.payloadJson.assign(kMaxOutboxBytes, 'm');
     assert(transaction.enqueue("alice", action) == Status::Ok);
+    assert(transaction.checkNewSlot(0) == Status::Ok);
+    assert(transaction.checkNewSlot(1) == Status::NoSpace);
+    assert(transaction.enqueue("alice", action) == Status::Ok);
+    auto changed = action;
+    changed.payloadJson.back() = 'x';
+    assert(transaction.enqueue("alice", changed) == Status::BadArg);
+    changed.ownerAccountId = "bob";
+    changed.payloadJson = "x";
+    assert(transaction.enqueue("bob", changed) == Status::NoSpace);
+    disk.at("/h2o_0").back() ^= 1;
+    assert(transaction.checkNewSlot(0) == Status::Corrupted);
+    assert(transaction.enqueue("bob", changed) == Status::Corrupted);
+    disk.at("/h2o_0").back() ^= 1;
+
+    // H2O1 has no state or last-error fields. Keep its original size accounting.
+    const auto current = disk.at("/h2o_0");
+    auto& legacy = disk.at("/h2o_0");
+    legacy[3] = '1';
+    legacy.erase(24, 5);
+    legacy.resize(legacy.size() - 4);
+    const auto crc = computeCrc32(reinterpret_cast<const uint8_t*>(legacy.data()), legacy.size());
+    for (int shift = 24; shift >= 0; shift -= 8) {
+        legacy.push_back(static_cast<char>((crc >> shift) & 0xffU));
+    }
+    OutboxItem decoded;
+    assert(transaction.read("alice", 0, decoded) == Status::Ok);
+    assert(decoded.payloadJson == action.payloadJson && decoded.state == OutboxState::Pending);
+    assert(transaction.checkNewSlot(1) == Status::NoSpace);
+    legacy = current;
     AckInfo ack;
     ack.ownerAccountId = action.ownerAccountId;
     ack.matchId = action.matchId;
