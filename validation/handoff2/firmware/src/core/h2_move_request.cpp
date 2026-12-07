@@ -65,7 +65,7 @@ std::string movePrefix(const OutboxItem& item) {
            ",\"p_next_active_seat\":";
 }
 
-Status appendState(std::string_view state, size_t limit, std::string& body) {
+Status appendState(std::string_view state, size_t limit, size_t trailingBytes, std::string& body) {
     if (state.size() > limit) return Status::TooLarge;
     if (state.find('\0') != state.npos) return Status::BadArg;
     BoundedAllocator allocator;
@@ -75,7 +75,9 @@ Status appendState(std::string_view state, size_t limit, std::string& body) {
     if (error == ArduinoJson::DeserializationError::NoMemory) return Status::TooLarge;
     if (error || !document.is<ArduinoJson::JsonObjectConst>() || !reader.atEnd()) return Status::BadArg;
     const auto bytes = measureJson(document);
-    if (bytes > limit || body.size() + bytes >= kMaxOutboxBytes) return Status::TooLarge;
+    const auto required = body.size() + bytes + trailingBytes;
+    if (bytes > limit || required > kMaxOutboxBytes) return Status::TooLarge;
+    body.reserve(required);
     BodyWriter writer{body};
     return serializeJson(document, writer) == bytes ? Status::Ok : Status::IoFail;
 }
@@ -98,13 +100,17 @@ Status makeH2MoveRequest(const Checkpoint& checkpoint, std::string_view actionId
     item.createdEpochSec = nowSec;
     auto& body = item.payloadJson;
     body = movePrefix(item) + std::to_string(checkpoint.activeSeat) + ",\"p_public_state\":";
-    auto status = appendState(checkpoint.publicJson, kMaxPublicBytes, body);
+    constexpr std::string_view privateField = ",\"p_private_state\":";
+    constexpr std::string_view nullState = "null";
+    const size_t publicTail = privateField.size() + 1 +
+                              (checkpoint.privateJson.empty() ? nullState.size() : 0);
+    auto status = appendState(checkpoint.publicJson, kMaxPublicBytes, publicTail, body);
     if (status != Status::Ok) return status;
-    body += ",\"p_private_state\":";
+    body += privateField;
     if (checkpoint.privateJson.empty()) {
-        body += "null";
+        body += nullState;
     } else {
-        status = appendState(checkpoint.privateJson, kMaxPrivateBytes, body);
+        status = appendState(checkpoint.privateJson, kMaxPrivateBytes, 1, body);
         if (status != Status::Ok) return status;
     }
     body += '}';

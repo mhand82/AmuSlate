@@ -84,7 +84,7 @@ class H2TransactionFiles {
   return true;
  }
 
- Status locate(const OutboxItem& action, const std::string& record, size_t& target) {
+ Status locate(const OutboxItem& action, const std::string& record, size_t payloadBytes, size_t& target) {
   target = kMaxOutboxEntries;
   size_t total = 0;
   for (size_t index = 0; index < kMaxOutboxEntries; ++index) {
@@ -106,7 +106,7 @@ class H2TransactionFiles {
    }
    total += payload.size();
   }
-  return target == kMaxOutboxEntries || total + action.payloadJson.size() > kMaxOutboxBytes
+  return target == kMaxOutboxEntries || total + payloadBytes > kMaxOutboxBytes
       ? Status::NoSpace : Status::Ok;
  }
  Status admission(uint64_t bytes){uint64_t total=0,used=0;if(!fs.capacity(total,used)||used>total)return Status::IoFail;const uint64_t reserve=kLittleFsReserveBytes+65536ULL;return total-used<reserve||bytes>total-used-reserve?Status::NoSpace:Status::Ok;}
@@ -235,7 +235,7 @@ public:
   return count >= kMaxOutboxEntries || bytes > kMaxOutboxBytes || total > kMaxOutboxBytes - bytes
       ? Status::NoSpace : Status::Ok;
  }
- Status enqueue(const std::string& actor,const OutboxItem& x){if(fs.exists("/h2txn")||fs.exists("/h2ack"))return Status::IoFail;if(actor!=x.ownerAccountId)return Status::AccountMismatch;if(x.state!=OutboxState::Pending||x.lastError)return Status::BadArg;std::string raw;if(!encode(x,raw))return Status::BadArg;size_t i;auto s=locate(x,raw,i);if(s!=Status::Ok)return s;s=admission(raw.size()+4096);if(s!=Status::Ok)return s;return durableReplace(fs,slot(i),raw,limit)?Status::Ok:Status::IoFail;}
+ Status enqueue(const std::string& actor,const OutboxItem& x){if(fs.exists("/h2txn")||fs.exists("/h2ack"))return Status::IoFail;if(actor!=x.ownerAccountId)return Status::AccountMismatch;if(x.state!=OutboxState::Pending||x.lastError)return Status::BadArg;std::string raw;if(!encode(x,raw))return Status::BadArg;size_t i;auto s=locate(x,raw,x.payloadJson.size(),i);if(s!=Status::Ok)return s;s=admission(raw.size()+4096);if(s!=Status::Ok)return s;return durableReplace(fs,slot(i),raw,limit)?Status::Ok:Status::IoFail;}
  Status checkCapacity(uint64_t bytes){return admission(bytes);}
  Status acknowledge(const std::string& actor, const AckInfo& ack) {
   if (fs.exists("/h2txn") || fs.exists("/h2ack")) return Status::IoFail;
@@ -289,12 +289,13 @@ public:
   {
    std::string outboxRecord;
    OutboxItem action;
+   std::string_view payload;
    if (!fs.read("/h2txn_o", outboxRecord, limit) ||
-       crc(outboxRecord, outboxRecord.size()) != outboxCrc || !decode(outboxRecord, action) ||
+       crc(outboxRecord, outboxRecord.size()) != outboxCrc || !decodeMetadata(outboxRecord, action, payload) ||
        checkpoint.ownerAccountId != action.ownerAccountId ||
        checkpoint.matchId != action.matchId) return Status::Corrupted;
    size_t target;
-   const auto status = locate(action, outboxRecord, target);
+   const auto status = locate(action, outboxRecord, payload.size(), target);
    if (status != Status::Ok) return status;
    if (!durableReplace(fs, slot(target), outboxRecord, limit)) return Status::IoFail;
   }
@@ -320,7 +321,7 @@ public:
     return Status::BadArg;
    }
    size_t target;
-   status = locate(action, outboxRecord, target);
+   status = locate(action, outboxRecord, action.payloadJson.size(), target);
    if (status != Status::Ok) return status;
    status = admission(4ULL * checkpointRecord.size() + 2ULL * outboxRecord.size() + 16384);
    if (status != Status::Ok) return status;
@@ -335,6 +336,19 @@ public:
   }
   return recover();
  }
- Status read(const std::string& actor,size_t i,OutboxItem& x){if(fs.exists("/h2txn")||fs.exists("/h2ack"))return Status::IoFail;if(i>=kMaxOutboxEntries)return Status::BadArg;if(!fs.exists(slot(i)))return Status::NotFound;std::string r;OutboxItem tmp;if(!fs.read(slot(i),r,limit)||!decode(r,tmp))return Status::Corrupted;if(tmp.ownerAccountId!=actor)return Status::AccountMismatch;x=std::move(tmp);return Status::Ok;}
+ Status read(const std::string& actor, size_t index, OutboxItem& out) {
+  if (fs.exists("/h2txn") || fs.exists("/h2ack")) return Status::IoFail;
+  if (index >= kMaxOutboxEntries) return Status::BadArg;
+  const auto path = slot(index);
+  if (!fs.exists(path)) return Status::NotFound;
+  std::string record;
+  OutboxItem action;
+  std::string_view payload;
+  if (!fs.read(path, record, limit) || !decodeMetadata(record, action, payload)) return Status::Corrupted;
+  if (action.ownerAccountId != actor) return Status::AccountMismatch;
+  action.payloadJson.assign(payload);
+  out = std::move(action);
+  return Status::Ok;
+ }
 };
 }

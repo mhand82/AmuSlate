@@ -332,6 +332,19 @@ int main() {
     OutboxItem publicOnly;
     assert(makeH2MoveRequest(invalid, action, 7, 55, publicOnly) == Status::Ok);
     assert(!deserializeJson(body, publicOnly.payloadJson) && body["p_private_state"].isNull());
+    auto large = checkpoint;
+    const std::string publicText(11000, 'p');
+    const std::string privateText(7000, 's');
+    large.publicJson = "{ \"large\" : \"" + publicText + "\" }";
+    large.privateJson = "{ \"secret\" : \"" + privateText + "\" }";
+    OutboxItem largeMove;
+    assert(makeH2MoveRequest(large, action, 7, 55, largeMove) == Status::Ok);
+    assert(!deserializeJson(body, largeMove.payloadJson));
+    assert(body["p_public_state"]["large"].as<std::string>() == publicText);
+    assert(body["p_private_state"]["secret"].as<std::string>() == privateText);
+    assert(largeMove.payloadJson.find("{\"large\":\"") != std::string::npos);
+    assert(largeMove.payloadJson.size() < kMaxOutboxBytes);
+    std::cout << "H2_LARGE_MOVE_REQUEST_PASS\n";
 
     Files files;
     H2PersistentStorage repo(files);
