@@ -116,17 +116,22 @@ def test_devices(owner, recipient, outsider):
     expect(rpc("set_device_location_tracking", owner, {**consent, "p_enabled": False}), 204)
 
     next_code = "c" * 64
-    prepared = expect(rpc("prepare_device_transfer", owner, {
+    transfer = {
         "p_device_id": DEVICE, "p_recipient_id": RECIPIENT, "p_claim_code": next_code,
-    }), 200)
+    }
+    prepared = expect(rpc("prepare_device_transfer", owner, transfer), 200)
     assert prepared["device_id"] == DEVICE and prepared["transfer_expires_at"]
     expect(rpc("claim_device", outsider, {**args, "p_claim_code": next_code}), 403, "42501")
     renewed = expect(rpc("claim_device", recipient, {**args, "p_claim_code": next_code}), 200)
     assert renewed["device_id"] == DEVICE and renewed["device_token"] != claimed["device_token"]
+    expect(rpc("set_device_location_tracking", recipient, consent), 204)
+    assert expect(rpc("prepare_device_transfer", owner, transfer), 200) == prepared
+    expect(rpc("prepare_device_transfer", owner, {**transfer, "p_claim_code": "d" * 64}), 403, "42501")
+    expect(rpc("prepare_device_transfer", outsider, transfer), 403, "42501")
     device_path = "/devices?select=id,location_tracking_enabled&id=eq." + DEVICE
     assert expect(request(device_path, owner), 200) == []
     assert expect(request(device_path, recipient), 200) == [{
-        "id": DEVICE, "location_tracking_enabled": False,
+        "id": DEVICE, "location_tracking_enabled": True,
     }]
     expect(rpc("revoke_device_credential", owner, {"p_device_id": DEVICE}), 403, "42501")
     assert expect(rpc("revoke_device_credential", recipient, {"p_device_id": DEVICE}), 200) == {
@@ -139,4 +144,3 @@ if __name__ == "__main__":
     tokens = bearer(OWNER), bearer(RECIPIENT), bearer(OUTSIDER)
     test_moves(*tokens)
     test_devices(*tokens)
-
