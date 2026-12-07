@@ -28,18 +28,21 @@ Status H2MoveSync::sendNext(const std::string& actor, const std::string& match) 
         httpStatus = transport_.submitMove({session_.credential_.data(), session_.credentialSize_},
                                            item.payloadJson, response);
     }
-    if (httpStatus != 200 && (httpStatus < 400 || httpStatus > 500)) return Status::IoFail;
     const auto access = kernel_.accessStatus(actor);
     if (access != Status::Ok) return access;
+    if (httpStatus == 401) return Status::AuthRequired;
+    if (httpStatus != 200 && httpStatus != 400 && httpStatus != 403 && httpStatus != 500) {
+        return Status::IoFail;
+    }
     if (response.empty() || response.size() > kResponseLimit ||
         response.find('\0') != response.npos) {
-        return httpStatus == 401 || httpStatus == 403 ? Status::AuthRequired : Status::IoFail;
+        return httpStatus == 403 ? Status::AuthRequired : Status::IoFail;
     }
 
     ArduinoJson::JsonDocument reply;
     H2JsonReader input{response};
     if (deserializeJson(reply, input) || !reply.is<ArduinoJson::JsonObjectConst>() || !input.atEnd()) {
-        return Status::Corrupted;
+        return httpStatus == 403 ? Status::AuthRequired : Status::Corrupted;
     }
     if (httpStatus == 200) {
         if (reply["match_id"] != ack.matchId || reply["action_id"] != ack.actionId ||
@@ -56,17 +59,19 @@ Status H2MoveSync::sendNext(const std::string& actor, const std::string& match) 
     }
     int32_t error = 0;
     Status result = Status::IoFail;
-    if (reply["code"] == "40001") {
+    // Persist only the reviewed PostgREST status and SQLSTATE pairs. A gateway
+    // response such as HTTP 429 or an expired bearer must leave the move queued.
+    if (httpStatus == 500 && reply["code"] == "40001") {
         error = 40001;
         result = Status::BadVersion;
-    } else if (httpStatus < 500 && reply["code"] == "42501") {
+    } else if (httpStatus == 403 && reply["code"] == "42501") {
         error = 42501;
         result = Status::AuthRequired;
-    } else if (httpStatus < 500 && reply["code"] == "22023") {
+    } else if (httpStatus == 400 && reply["code"] == "22023") {
         error = 22023;
         result = Status::BadArg;
     } else {
-        return httpStatus == 401 || httpStatus == 403 ? Status::AuthRequired : Status::IoFail;
+        return httpStatus == 403 ? Status::AuthRequired : Status::IoFail;
     }
     const auto saved = kernel_.repo_.markOutboxState(actor, ack.actionId, OutboxState::StaleConflict, error);
     return saved == Status::Ok ? result : saved;

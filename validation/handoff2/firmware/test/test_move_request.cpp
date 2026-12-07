@@ -252,14 +252,19 @@ void testMoveTransport() {
     assert(kernel.queueMultiplayerMove(account, checkpoint, next, 8, 101) == Status::Ok);
     assert(kernel.nextPendingMove(account, match, pending) == Status::Ok);
     wire.expectedBody = pending.payloadJson;
-    wire.http = 500;
     wire.response = R"({"code":"40001"})";
+    wire.http = 400;
+    assert(sync.sendNext(account, match) == Status::IoFail);
+    assert(kernel.nextPendingMove(account, match, pending) == Status::Ok);
+    assert(pending.payloadJson == wire.expectedBody);
+    wire.http = 500;
     assert(sync.sendNext(account, match) == Status::BadVersion);
     std::vector<OutboxItem> outbox;
     assert(storage.listOutbox(account, outbox) == Status::Ok && outbox.size() == 1);
     assert(outbox[0].state == OutboxState::StaleConflict && outbox[0].lastError == 40001);
     assert(outbox[0].payloadJson == wire.expectedBody);
-    assert(sync.sendNext(account, match) == Status::BadVersion && wire.calls == 5);
+    const auto conflictCalls = wire.calls;
+    assert(sync.sendNext(account, match) == Status::BadVersion && wire.calls == conflictCalls);
 
     struct ErrorCase {
         const char* matchId;
@@ -283,8 +288,17 @@ void testMoveTransport() {
         wire.response.clear();
         assert(sync.sendNext(account, error.matchId) == Status::AuthRequired);
         assert(kernel.nextPendingMove(account, error.matchId, pending) == Status::Ok);
-        wire.http = error.http;
         wire.response = "{\"code\":\"" + std::to_string(error.sqlState) + "\"}";
+        wire.http = 401;
+        assert(sync.sendNext(account, error.matchId) == Status::AuthRequired);
+        wire.http = 429;
+        assert(sync.sendNext(account, error.matchId) == Status::IoFail);
+        wire.http = error.http == 403 ? 400 : 403;
+        assert(sync.sendNext(account, error.matchId) ==
+               (wire.http == 403 ? Status::AuthRequired : Status::IoFail));
+        assert(kernel.nextPendingMove(account, error.matchId, pending) == Status::Ok);
+        assert(pending.payloadJson == wire.expectedBody);
+        wire.http = error.http;
         assert(sync.sendNext(account, error.matchId) == error.result);
         assert(storage.listOutbox(account, outbox) == Status::Ok);
         bool found = false;
