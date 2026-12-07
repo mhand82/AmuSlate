@@ -79,6 +79,7 @@ jobs:
           bench = Path(".pio/build/esp32dev-memory-bench/firmware.bin").read_bytes()
           diagnostic = Path(".pio/build/esp32dev-memory/firmware.bin").read_bytes()
           assert b"H2BENCH_LITTLEFS_WORKLOAD_PASS" in bench
+          assert b"H2BENCH_ACK_INTERRUPTION_PASS" in bench
           assert b"H2BENCH_LITTLEFS_WORKLOAD_PASS" not in diagnostic
           print("H2_LITTLEFS_BENCH_LINK_PASS")
           PY
