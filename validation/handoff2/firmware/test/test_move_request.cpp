@@ -333,10 +333,10 @@ int main() {
     assert(makeH2MoveRequest(invalid, action, 7, 55, publicOnly) == Status::Ok);
     assert(!deserializeJson(body, publicOnly.payloadJson) && body["p_private_state"].isNull());
     auto large = checkpoint;
-    const std::string publicText(6000, 'p');
-    const std::string privateText(6000, 's');
-    large.publicJson = "{ \"large\" : \"" + publicText + "\" }";
-    large.privateJson = "{ \"secret\" : \"" + privateText + "\" }";
+    const std::string publicText(kMaxPublicBytes - std::string_view(R"({"large":""})").size(), 'p');
+    const std::string privateText(kMaxPrivateBytes - std::string_view(R"({"secret":""})").size(), 's');
+    large.publicJson = "{\"large\":\"" + publicText + "\"}";
+    large.privateJson = "{\"secret\":\"" + privateText + "\"}";
     OutboxItem largeMove;
     assert(makeH2MoveRequest(large, action, 7, 55, largeMove) == Status::Ok);
     assert(!deserializeJson(body, largeMove.payloadJson));
@@ -345,9 +345,14 @@ int main() {
     assert(largeMove.payloadJson.find("{\"large\":\"") != std::string::npos);
     assert(largeMove.payloadJson.size() < kMaxOutboxBytes);
     auto parserLimited = large;
-    parserLimited.publicJson = "{\"large\":\"" + std::string(11000, 'p') + "\"}";
+    parserLimited.publicJson = "{\"dense\":[0";
+    for (size_t i = 0; i < 3500; ++i) parserLimited.publicJson += ",0";
+    parserLimited.publicJson += "]}";
     const auto previousBody = largeMove.payloadJson;
     assert(makeH2MoveRequest(parserLimited, action, 7, 55, largeMove) == Status::TooLarge);
+    assert(largeMove.payloadJson == previousBody);
+    large.publicJson.back() = ']';
+    assert(makeH2MoveRequest(large, action, 7, 55, largeMove) == Status::BadArg);
     assert(largeMove.payloadJson == previousBody);
     std::cout << "H2_LARGE_MOVE_REQUEST_PASS\n";
 

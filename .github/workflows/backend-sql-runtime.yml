@@ -106,7 +106,7 @@ jobs:
           git clone --depth 1 --branch v7.4.3 https://github.com/bblanchon/ArduinoJson.git "$RUNNER_TEMP/ArduinoJson"
           (
             cd validation/handoff2/firmware
-            g++ -std=c++17 -Wall -Wextra -Werror -Iinclude -isystem "$RUNNER_TEMP/ArduinoJson/src" \
+            g++ -std=c++17 -Wall -Wextra -Werror -DARDUINOJSON_POOL_CAPACITY=64 -Iinclude -isystem "$RUNNER_TEMP/ArduinoJson/src" \
               test/test_supabase_auth.cpp src/core/h2_supabase_auth.cpp src/core/h2_device_ownership.cpp \
               src/core/h2_player_session.cpp -o "$RUNNER_TEMP/test_issued_player"
           )
