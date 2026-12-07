@@ -42,6 +42,21 @@ class SecureLayoutTest(unittest.TestCase):
         ini = (FIRMWARE / "platformio.ini").read_text(encoding="utf-8")
         self.assertIn("board_build.partitions = partitions_amuslate_4mb.csv", ini)
         self.assertNotIn("partitions_amuslate_secure_review_4mb.csv", ini)
+        self.assertNotIn("partitions_amuslate_secure_rev3_review_4mb.csv", ini)
+
+    def test_rev3_review_fits_larger_bootloader_without_moving_ota_or_littlefs(self):
+        stock = partitions("partitions_amuslate_4mb.csv")
+        layout = partitions("partitions_amuslate_secure_rev3_review_4mb.csv")
+        self.assertEqual(layout[:4], stock[1:5])
+        self.assertEqual(layout[4], ("nvs", "data", "nvs", "0x3F0000", "0x5000", ""))
+        end = 0xD000
+        for _, kind, _, offset, length, _ in layout:
+            start, size = int(offset, 16), int(length, 16)
+            self.assertEqual(start % (0x10000 if kind == "app" else 0x1000), 0)
+            self.assertEqual(size % 0x1000, 0)
+            self.assertGreaterEqual(start, end)
+            end = start + size
+        self.assertEqual(end, 4 * 1024 * 1024)
 
     def test_image_boundaries_and_bad_header(self):
         with tempfile.TemporaryDirectory() as directory:

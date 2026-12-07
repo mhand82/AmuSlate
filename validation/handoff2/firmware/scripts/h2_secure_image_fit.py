@@ -35,10 +35,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bootloader", type=Path, required=True)
     parser.add_argument("--application", type=Path, required=True)
+    parser.add_argument("--layout", type=Path, default=LAYOUT)
+    parser.add_argument("--table-offset", type=lambda value: int(value, 0), default=PARTITION_TABLE_OFFSET)
     args = parser.parse_args()
     try:
-        boot_limit = PARTITION_TABLE_OFFSET - BOOTLOADER_OFFSET
-        app_limit = application_limit(LAYOUT)
+        if not BOOTLOADER_OFFSET < args.table_offset < 4 * 1024 * 1024 or args.table_offset % 4096:
+            raise ValueError("partition table offset must be a sector boundary within ESP32 flash")
+        boot_limit = args.table_offset - BOOTLOADER_OFFSET
+        app_limit = application_limit(args.layout)
         for label, path, limit in (
             ("bootloader", args.bootloader, boot_limit),
             ("application", args.application, app_limit),
