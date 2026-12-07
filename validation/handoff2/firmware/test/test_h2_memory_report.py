@@ -26,8 +26,8 @@ class MemoryReportTest(unittest.TestCase):
     def test_nested_calls_and_independent_boots(self):
         first = (
             "12:00 H2MEM move_queue begin heap_free=200 heap_largest=180 heap_min=150 stack_min=90\n"
-            "12:01 H2MEM checkpoint_save begin heap_free=160 heap_largest=145 heap_min=140 stack_min=85\n"
-            "12:02 H2MEM checkpoint_save end heap_free=165 heap_largest=142 heap_min=110 stack_min=70\n"
+            "12:01 H2MEM checkpoint_save begin heap_free=160 heap_largest=145 heap_min=140 stack_min=85 elapsed_us=0\n"
+            "12:02 H2MEM checkpoint_save end heap_free=165 heap_largest=142 heap_min=110 stack_min=70 elapsed_us=1200\n"
             "12:03 H2MEM move_queue end heap_free=190 heap_largest=170 heap_min=110 stack_min=70\n"
         )
         second = (
@@ -40,6 +40,7 @@ class MemoryReportTest(unittest.TestCase):
         self.assertIn("checkpoint_save: 1 complete", result.stdout)
         self.assertIn("heap_min=110 B, stack_min=70 B", result.stdout)
         self.assertIn("heap_min=160 B, stack_min=60 B", result.stdout)
+        self.assertIn("max_elapsed_us=1200 (1 timed)", result.stdout)
 
     def test_incomplete_and_missing_pass(self):
         log = (

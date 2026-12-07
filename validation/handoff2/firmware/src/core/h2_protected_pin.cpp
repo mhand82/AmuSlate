@@ -1,4 +1,5 @@
 #include "amuslate/h2_protected_pin.h"
+#include "amuslate/h2_memory_diagnostics.h"
 
 #include <algorithm>
 
@@ -31,6 +32,7 @@ Status H2ProtectedPin::checkStorage() const {
 
 Status H2ProtectedPin::enroll(const std::string& account, std::string_view pin,
                               const H2PlayerSession& session) {
+    [[maybe_unused]] const H2MemoryDiagnostics diagnostics("pin_enroll");
     if (!isH2PlayerAccountId(account) || !isH2PinDigits(pin)) return Status::BadArg;
     if (session.isGuestSession() || !session.canAccess(account)) return Status::AuthRequired;
     auto status = checkStorage();
@@ -50,6 +52,7 @@ Status H2ProtectedPin::enroll(const std::string& account, std::string_view pin,
 }
 
 Status H2ProtectedPin::verify(const std::string& account, std::string_view pin) {
+    [[maybe_unused]] const H2MemoryDiagnostics diagnostics("pin_verify");
     if (!isH2PlayerAccountId(account) || !isH2PinDigits(pin)) return Status::BadArg;
     auto status = checkStorage();
     if (status != Status::Ok) return status;

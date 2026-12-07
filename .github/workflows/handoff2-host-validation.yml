@@ -66,7 +66,8 @@ jobs:
           "$RUNNER_TEMP/amuslate-platformio/bin/pio" run -e esp32dev-memory
           python - <<'PY'
           from pathlib import Path
-          labels = (b"H2MEM", b"boot_recovery", b"checkpoint_save", b"move_queue", b"move_ack", b"auth_http")
+          labels = (b"H2MEM", b"boot_recovery", b"checkpoint_save", b"move_queue", b"move_ack", b"auth_http",
+                    b"pin_enroll", b"pin_verify", b"pin_pbkdf2", b"elapsed_us")
           normal = Path(".pio/build/esp32dev/firmware.bin").read_bytes()
           diagnostic = Path(".pio/build/esp32dev-memory/firmware.bin").read_bytes()
           assert b"H2MEM" not in normal

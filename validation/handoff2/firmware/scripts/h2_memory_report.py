@@ -9,7 +9,7 @@ import re
 
 CAPTURE = re.compile(
     r"\bH2MEM (\w+) (begin|end) heap_free=(\d+) heap_largest=(\d+) "
-    r"heap_min=(\d+) stack_min=(\d+)$"
+    r"heap_min=(\d+) stack_min=(\d+)(?: elapsed_us=(\d+))?$"
 )
 PASS_MARKERS = {
     "storage": "H2BENCH_LITTLEFS_WORKLOAD_PASS",
@@ -37,7 +37,7 @@ def parse_capture(text):
             if re.search(r"\bH2MEM\b", line):
                 capture.problems.append(f"line {number}: malformed H2MEM record")
             continue
-        operation, phase, *values = entry.groups()
+        operation, phase, *values, elapsed = entry.groups()
         sample = tuple(map(int, values))
         if phase == "begin":
             active.append((operation, sample, number))
@@ -45,7 +45,7 @@ def parse_capture(text):
             capture.problems.append(f"line {number}: unmatched {operation} end")
         else:
             _, start, _ = active.pop()
-            capture.samples[operation].append((start, sample))
+            capture.samples[operation].append((start, sample, None if elapsed is None else int(elapsed)))
     for operation, _, number in active:
         capture.problems.append(f"line {number}: unmatched {operation} begin")
     if not capture.samples:
@@ -75,11 +75,14 @@ def main():
             continue
         print(path)
         for operation, pairs in sorted(capture.samples.items()):
-            minima = tuple(min(sample[i] for pair in pairs for sample in pair) for i in range(4))
+            minima = tuple(min(sample[i] for start, end, _ in pairs for sample in (start, end))
+                           for i in range(4))
+            durations = [elapsed for _, _, elapsed in pairs if elapsed is not None]
+            timing = f", max_elapsed_us={max(durations)} ({len(durations)} timed)" if durations else ""
             print(
                 f"  {operation}: {len(pairs)} complete, "
                 f"sample_min_free={minima[0]} B, sample_min_largest={minima[1]} B, "
-                f"heap_min={minima[2]} B, stack_min={minima[3]} B"
+                f"heap_min={minima[2]} B, stack_min={minima[3]} B{timing}"
             )
         for marker in sorted(capture.markers):
             print(f"  {marker}")

@@ -1,4 +1,5 @@
 #include "amuslate/h2_esp32_pin_store.h"
+#include "amuslate/h2_memory_diagnostics.h"
 
 #ifdef ARDUINO_ARCH_ESP32
 #include <esp_flash_encrypt.h>
@@ -144,6 +145,7 @@ Status H2Esp32PinStore::randomSalt(uint8_t* salt) {
 
 Status H2Esp32PinStore::derivePin(std::string_view pin, const uint8_t* salt, uint8_t* digest) {
     if (!ready_) return Status::NotMounted;
+    [[maybe_unused]] const H2MemoryDiagnostics diagnostics("pin_pbkdf2");
     mbedtls_md_context_t context;
     mbedtls_md_init(&context);
     const auto* sha256 = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
