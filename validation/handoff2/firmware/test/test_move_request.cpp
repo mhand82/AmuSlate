@@ -98,6 +98,7 @@ class DeviceFixture final : public IH2DeviceVault, public IH2DeviceOwnershipApi 
 public:
     H2DeviceBinding record;
     Status writeStatus = Status::Ok;
+    Status eraseStatus = Status::Ok;
     Status remoteStatus = Status::Ok;
     bool exists = false;
     unsigned calls = 0;
@@ -114,6 +115,7 @@ public:
     }
     Status eraseDevice() override {
         if (writeStatus != Status::Ok) return writeStatus;
+        if (eraseStatus != Status::Ok) return eraseStatus;
         record = H2DeviceBinding{};
         exists = false;
         return Status::Ok;
@@ -159,6 +161,7 @@ void testDeviceOwnership() {
     assert(owner.setTracking(true) == Status::AuthRequired);
     assert(owner.revoke() == Status::AuthRequired);
     assert(owner.prepareTransfer(action, code) == Status::AuthRequired && fixture.calls == 0);
+    assert(owner.finishPendingCleanup() == Status::AuthRequired);
     assert(player.signIn("fixture-player") == Status::Ok);
     assert(owner.claim(account, "fixture-hardware", "short") == Status::BadArg);
     fixture.writeStatus = Status::IoFail;
@@ -203,7 +206,20 @@ void testDeviceOwnership() {
     fixture.writeStatus = Status::IoFail;
     assert(owner.prepareTransfer(account, action, transferCode) == Status::IoFail && fixture.exists);
     fixture.writeStatus = Status::Ok;
-    assert(owner.prepareTransfer(action, transferCode) == Status::Ok && !fixture.exists);
+    fixture.eraseStatus = Status::IoFail;
+    assert(owner.prepareTransfer(action, transferCode) == Status::IoFail && fixture.exists);
+    assert(fixture.record.cleanupPending && !fixture.record.tracking);
+    assert(fixture.record.deviceToken == (std::array<char, 64>{}));
+    const auto transferCalls = fixture.calls;
+    fixture.remoteStatus = Status::AuthRequired;
+    fixture.eraseStatus = Status::Ok;
+    H2DeviceOwnership afterTransfer(player, fixture, fixture);
+    fixture.record.owner = match;
+    assert(afterTransfer.finishPendingCleanup() == Status::AccountMismatch);
+    fixture.record.owner = account;
+    assert(afterTransfer.prepareTransfer(action, transferCode) == Status::IoFail);
+    assert(afterTransfer.finishPendingCleanup() == Status::Ok && !fixture.exists);
+    assert(fixture.calls == transferCalls);
     std::cout << "H2_DEVICE_OWNERSHIP_CONSENT_PASS\n";
 }
 

@@ -37,6 +37,7 @@ void setup() {
         device->claim("fixture-hardware", "fixture-claim-code");
         device->setTracking(false);
         device->revoke();
+        device->finishPendingCleanup();
         device->prepareTransfer("00000000-0000-0000-0000-000000000001", {});
     }
     const auto pinStatus = pinStore.begin();

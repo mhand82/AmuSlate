@@ -5,7 +5,8 @@
 namespace amuslate {
 namespace {
 bool deviceTokenValid(const H2DeviceBinding& binding) {
-    return std::all_of(binding.deviceToken.begin(), binding.deviceToken.end(), [](char c) {
+    return !binding.cleanupPending &&
+           std::all_of(binding.deviceToken.begin(), binding.deviceToken.end(), [](char c) {
         return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
     });
 }
@@ -54,7 +55,8 @@ Status H2DeviceOwnership::claim(const std::string& actor, std::string_view hardw
     H2DeviceBinding binding;
     const auto existing = vault_.loadDevice(binding);
     if (existing == Status::Ok) {
-        return binding.owner == actor ? Status::BadArg : Status::AccountMismatch;
+        if (binding.owner != actor) return Status::AccountMismatch;
+        return binding.cleanupPending ? Status::IoFail : Status::BadArg;
     }
     if (existing != Status::NotFound) return existing;
     confirmedTracking_ = false;
@@ -74,6 +76,7 @@ Status H2DeviceOwnership::setTracking(const std::string& actor, bool enabled) {
     const auto loaded = vault_.loadDevice(binding);
     if (loaded != Status::Ok) return loaded;
     if (binding.owner != actor) return Status::AccountMismatch;
+    if (binding.cleanupPending) return Status::IoFail;
     if (!isH2CanonicalUuid(binding.device) || !deviceTokenValid(binding)) return Status::Corrupted;
     // Persist a conservative local state before either remote transition.
     binding.tracking = false;
@@ -101,8 +104,9 @@ Status H2DeviceOwnership::revoke(const std::string& actor) {
     if (binding.owner != actor) return Status::AccountMismatch;
     if (!isH2CanonicalUuid(binding.device)) return Status::Corrupted;
     confirmedTracking_ = false;
+    if (binding.cleanupPending) return Status::IoFail;
     const auto status = api_.revokeDeviceCredential(playerBearer(), binding.device);
-    return status == Status::Ok ? vault_.eraseDevice() : status;
+    return status == Status::Ok ? finishCredentialRemoval(binding) : status;
 }
 
 Status H2DeviceOwnership::prepareTransfer(const std::string& actor, std::string_view recipient,
@@ -117,8 +121,34 @@ Status H2DeviceOwnership::prepareTransfer(const std::string& actor, std::string_
     if (binding.owner != actor) return Status::AccountMismatch;
     if (!isH2CanonicalUuid(binding.device)) return Status::Corrupted;
     confirmedTracking_ = false;
+    if (binding.cleanupPending) return Status::IoFail;
     const auto status = api_.prepareDeviceTransfer(playerBearer(), binding.device, recipient, claimCode);
-    return status == Status::Ok ? vault_.eraseDevice() : status;
+    return status == Status::Ok ? finishCredentialRemoval(binding) : status;
+}
+
+Status H2DeviceOwnership::finishCredentialRemoval(H2DeviceBinding& binding) {
+    binding.deviceToken.fill(0);
+    binding.tracking = false;
+    binding.cleanupPending = true;
+    // An owner-verified retry can erase this marker even after a recipient claims the device.
+    // Attempt erasure even if writing the marker fails.
+    vault_.saveDevice(binding);
+    return vault_.eraseDevice();
+}
+
+Status H2DeviceOwnership::finishPendingCleanup() {
+    const auto actor = player_.verifiedAccount();
+    if (actor.empty()) return Status::AuthRequired;
+    H2DeviceBinding binding;
+    const auto loaded = vault_.loadDevice(binding);
+    if (loaded != Status::Ok) return loaded;
+    if (binding.owner != actor) return Status::AccountMismatch;
+    if (!binding.cleanupPending) return Status::BadArg;
+    if (!isH2CanonicalUuid(binding.device) || binding.tracking ||
+        std::any_of(binding.deviceToken.begin(), binding.deviceToken.end(),
+                    [](char byte) { return byte != 0; })) return Status::Corrupted;
+    confirmedTracking_ = false;
+    return vault_.eraseDevice();
 }
 
 bool H2DeviceOwnership::mayCollectLocation(bool serverConsent, bool lostOrRequested) const {

@@ -171,24 +171,32 @@ Status H2Esp32PinStore::loadDevice(H2DeviceBinding& binding) {
     const std::string_view owner(bytes + kOwnerOffset, 36), device(bytes + kDeviceOffset, 36);
     if (size != record.data.size() || std::string_view(bytes, 4) != kDeviceMagic ||
         !isH2CanonicalUuid(owner) || !isH2CanonicalUuid(device) ||
-        (bytes[kConsentOffset] != 0 && bytes[kConsentOffset] != 1)) return Status::Corrupted;
+        (bytes[kConsentOffset] != 0 && bytes[kConsentOffset] != 1 &&
+         bytes[kConsentOffset] != 2)) return Status::Corrupted;
+    const bool cleanupPending = bytes[kConsentOffset] == 2;
+    if (cleanupPending && std::any_of(bytes + kTokenOffset, bytes + kConsentOffset,
+                                     [](char byte) { return byte != 0; })) return Status::Corrupted;
     binding.owner = owner;
     binding.device = device;
     std::copy_n(bytes + kTokenOffset, binding.deviceToken.size(), binding.deviceToken.begin());
     binding.tracking = bytes[kConsentOffset] == 1;
+    binding.cleanupPending = cleanupPending;
     return Status::Ok;
 }
 
 Status H2Esp32PinStore::saveDevice(const H2DeviceBinding& binding) {
     if (!ready_) return Status::NotMounted;
-    if (!isH2CanonicalUuid(binding.owner) || !isH2CanonicalUuid(binding.device)) return Status::BadArg;
+    if (!isH2CanonicalUuid(binding.owner) || !isH2CanonicalUuid(binding.device) ||
+        (binding.cleanupPending && (binding.tracking ||
+         std::any_of(binding.deviceToken.begin(), binding.deviceToken.end(),
+                     [](char byte) { return byte != 0; })))) return Status::BadArg;
     DeviceBytes record;
     auto* bytes = record.data.data();
     std::copy_n(kDeviceMagic, 4, bytes);
     std::copy(binding.owner.begin(), binding.owner.end(), bytes + kOwnerOffset);
     std::copy(binding.device.begin(), binding.device.end(), bytes + kDeviceOffset);
     std::copy(binding.deviceToken.begin(), binding.deviceToken.end(), bytes + kTokenOffset);
-    bytes[kConsentOffset] = binding.tracking ? 1 : 0;
+    bytes[kConsentOffset] = binding.cleanupPending ? 2 : (binding.tracking ? 1 : 0);
     nvs_handle_t handle;
     auto result = nvs_open_from_partition(kDataPartition, "device", NVS_READWRITE, &handle);
     if (result != ESP_OK) return nvsStatus(result);

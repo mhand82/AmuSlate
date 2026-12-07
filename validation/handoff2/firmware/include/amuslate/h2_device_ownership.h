@@ -9,6 +9,7 @@ struct H2DeviceBinding {
     std::string device;
     std::array<char, 64> deviceToken{};
     bool tracking = false;
+    bool cleanupPending = false;
     ~H2DeviceBinding();
 };
 
@@ -40,6 +41,7 @@ public:
     Status setTracking(bool enabled);
     Status revoke();
     Status prepareTransfer(std::string_view recipient, std::string_view claimCode);
+    Status finishPendingCleanup();
     Status claim(const std::string& actor, std::string_view hardwareUid, std::string_view claimCode);
     Status setTracking(const std::string& actor, bool enabled);
     Status revoke(const std::string& actor);
@@ -49,6 +51,7 @@ public:
 
 private:
     std::string_view playerBearer() const;
+    Status finishCredentialRemoval(H2DeviceBinding& binding);
     H2PlayerSession& player_;
     IH2DeviceVault& vault_;
     IH2DeviceOwnershipApi& api_;
