@@ -49,6 +49,7 @@ void setup() {
 #ifdef AMUSLATE_H2_MEMORY_DIAGNOSTICS
     amuslate::Checkpoint checkpoint;
     kernel.queueMultiplayerMove("guest", checkpoint, {}, 0, 0);
+    kernel.applyServerAck("guest", {}, checkpoint);
     const std::array<uint8_t, amuslate::kH2PinSaltBytes> salt{};
     std::array<uint8_t, amuslate::kH2PinDigestBytes> digest{};
     pinStore.derivePin("000000", salt.data(), digest.data());
