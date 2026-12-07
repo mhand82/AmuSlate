@@ -50,6 +50,10 @@ jobs:
           "$RUNNER_TEMP/amuslate-platformio/bin/pio" run -e esp32dev
           python scripts/h2_secure_image_fit.py --bootloader .pio/build/esp32dev/bootloader.bin \
             --application .pio/build/esp32dev/firmware.bin
+          python -m venv "$RUNNER_TEMP/amuslate-signing"
+          "$RUNNER_TEMP/amuslate-signing/bin/pip" install esptool==4.8.1
+          python test/h2_signed_image_fixture.py --espsecure "$RUNNER_TEMP/amuslate-signing/bin/espsecure.py" \
+            --bootloader .pio/build/esp32dev/bootloader.bin --application .pio/build/esp32dev/firmware.bin
           cp test/esp32_auth_link_probe.cpp src/main.cpp
           "$RUNNER_TEMP/amuslate-platformio/bin/pio" run -e esp32dev
       - name: Check the review table with Espressif's partition generator
