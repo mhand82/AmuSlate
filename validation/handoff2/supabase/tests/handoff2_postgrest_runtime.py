@@ -85,6 +85,12 @@ def test_moves(owner, recipient, outsider):
         receipts = list(clients.map(lambda _: expect(rpc("submit_move", owner, move), 200), range(4)))
     assert all(receipt == receipts[0] for receipt in receipts)
     assert receipts[0]["version"] == 2 and receipts[0]["action_id"] == ACTION
+    private_path = "/match_private_states?select=user_id,private_state&match_id=eq." + MATCH
+    assert expect(request(private_path, owner), 200) == [{
+        "user_id": OWNER, "private_state": move["p_private_state"],
+    }]
+    assert expect(request(private_path, recipient), 200) == []
+    assert expect(request(private_path, outsider), 200) == []
 
     expect(rpc("submit_move", owner, {**move, "p_public_state": {"turn": 99}}), 400, "22023")
     next_action = "74000000-0000-0000-0000-000000000002"
@@ -100,6 +106,9 @@ def test_devices(owner, recipient, outsider):
     args = {"p_hardware_uid": "http-fixture-board", "p_claim_code": "http-claim-fixture-code"}
     claimed = expect(rpc("claim_device", owner, args), 200)
     assert claimed["device_id"] == DEVICE and len(claimed["device_token"]) == 64
+    expect(rpc("set_device_location_tracking", claimed["device_token"], {
+        "p_device_id": DEVICE, "p_enabled": True,
+    }), 401)
     expect(rpc("claim_device", owner, args), 403, "42501")
     consent = {"p_device_id": DEVICE, "p_enabled": True}
     expect(rpc("set_device_location_tracking", outsider, consent), 403, "42501")
@@ -114,6 +123,11 @@ def test_devices(owner, recipient, outsider):
     expect(rpc("claim_device", outsider, {**args, "p_claim_code": next_code}), 403, "42501")
     renewed = expect(rpc("claim_device", recipient, {**args, "p_claim_code": next_code}), 200)
     assert renewed["device_id"] == DEVICE and renewed["device_token"] != claimed["device_token"]
+    device_path = "/devices?select=id,location_tracking_enabled&id=eq." + DEVICE
+    assert expect(request(device_path, owner), 200) == []
+    assert expect(request(device_path, recipient), 200) == [{
+        "id": DEVICE, "location_tracking_enabled": False,
+    }]
     expect(rpc("revoke_device_credential", owner, {"p_device_id": DEVICE}), 403, "42501")
     assert expect(rpc("revoke_device_credential", recipient, {"p_device_id": DEVICE}), 200) == {
         "device_id": DEVICE, "revoked": True,
@@ -125,3 +139,4 @@ if __name__ == "__main__":
     tokens = bearer(OWNER), bearer(RECIPIENT), bearer(OUTSIDER)
     test_moves(*tokens)
     test_devices(*tokens)
+
