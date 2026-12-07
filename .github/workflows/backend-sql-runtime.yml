@@ -52,3 +52,20 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -f validation/handoff2/supabase/review-drafts/handoff2_device_transfer.sql
           psql -v ON_ERROR_STOP=1 -f validation/handoff2/supabase/tests/handoff2_device_transfer_runtime.sql
+      - name: Verify JWTs and lifecycle RPCs over disposable PostgREST
+        run: |
+          psql -v ON_ERROR_STOP=1 -f validation/handoff2/supabase/tests/handoff2_postgrest_fixture.sql
+          export PGRST_JWT_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          trap 'docker rm -f handoff2-postgrest >/dev/null 2>&1 || true' EXIT
+          docker run --detach --name handoff2-postgrest --network host \
+            -e PGRST_DB_URI=postgres://handoff2_authenticator:handoff2-fixture-only@127.0.0.1:5432/postgres \
+            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon \
+            -e PGRST_JWT_SECRET -e PGRST_JWT_AUD=authenticated \
+            -e PGRST_SERVER_HOST=127.0.0.1 -e PGRST_SERVER_PORT=3100 \
+            postgrest/postgrest:v16.7
+          curl --fail --silent --show-error --retry 25 --retry-delay 1 --retry-connrefused \
+            --max-time 4 http://127.0.0.1:3100/ -o /dev/null || {
+              docker logs handoff2-postgrest
+              exit 1
+            }
+          python validation/handoff2/supabase/tests/handoff2_postgrest_runtime.py
