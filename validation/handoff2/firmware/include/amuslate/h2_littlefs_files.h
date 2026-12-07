@@ -9,7 +9,7 @@ namespace amuslate {
 class H2LittleFsFiles final: public H2DurableFiles {
 public:
  bool mounted=false;
- bool mount() override {return mounted=LittleFS.begin(false);}
+ bool mount() override {return mounted=LittleFS.begin(false, "/littlefs", 10, "littlefs");}
  bool capacity(uint64_t& total,uint64_t& used) override {if(!mounted)return false;total=LittleFS.totalBytes();used=LittleFS.usedBytes();return total>0&&used<=total;}
  bool checkpointSlots(size_t& count) override {
   count=0;if(!mounted)return false;auto root=LittleFS.open("/");if(!root||!root.isDirectory())return false;
