@@ -1,5 +1,8 @@
 import csv
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 
 
@@ -39,6 +42,26 @@ class SecureLayoutTest(unittest.TestCase):
         ini = (FIRMWARE / "platformio.ini").read_text(encoding="utf-8")
         self.assertIn("board_build.partitions = partitions_amuslate_4mb.csv", ini)
         self.assertNotIn("partitions_amuslate_secure_review_4mb.csv", ini)
+
+    def test_image_boundaries_and_bad_header(self):
+        with tempfile.TemporaryDirectory() as directory:
+            boot = Path(directory) / "boot.bin"
+            app = Path(directory) / "app.bin"
+            cmd = [sys.executable, str(FIRMWARE / "scripts" / "h2_secure_image_fit.py"),
+                   "--bootloader", str(boot), "--application", str(app)]
+            boot.write_bytes(b"\xe9" + bytes(0x7000 - 1))
+            app.write_bytes(b"\xe9" + bytes(0x170000 - 1))
+            result = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("H2_SECURE_IMAGE_FIT_PASS", result.stdout)
+            app.write_bytes(b"\xe9" + bytes(0x170000))
+            result = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("by 1 bytes", result.stderr)
+            boot.write_bytes(b"\x00" * 32)
+            result = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("invalid ESP image header", result.stderr)
 
 
 if __name__ == "__main__":
