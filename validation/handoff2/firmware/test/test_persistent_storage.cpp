@@ -451,13 +451,28 @@ static void testProtectedPinLifecycle() {
     H2PlayerSession session(repo, auth);
     TestProtectedPinPlatform platform;
     H2ProtectedPin pin(repo, platform);
+    H2Kernel kernel(repo, session);
+    H2ConsoleStartup startup(kernel, session);
     const auto account = auth.subject;
     const std::string other = "bd387e3d-a470-490b-acd6-83d050f87ca2";
 
     assert(pin.verify(account, "123456") == Status::NotMounted);
     assert(repo.mount() == Status::Ok);
     assert(pin.enroll(account, "123456", session) == Status::AuthRequired);
+    std::string input = "123456";
+    assert(startup.enrollPin(&pin, input) == Status::AuthRequired && input.empty());
     assert(session.signIn("player-credential") == Status::Ok);
+    input = "123456";
+    assert(startup.enrollPin(&pin, input) == Status::AuthRequired && input.empty());
+    assert(kernel.boot(account, nullptr, 100).canPlay);
+    input = "123456";
+    assert(startup.enrollPin(nullptr, input) == Status::NotMounted && input.empty());
+    input = "123456";
+    assert(startup.enrollPin(&pin, input) == Status::Ok && input.empty());
+    repo.setOtaFreeze(true);
+    assert(startup.removePin(&pin) == Status::OtaFreeze);
+    repo.setOtaFreeze(false);
+    assert(startup.removePin(&pin) == Status::Ok);
     assert(pin.enroll(other, "123456", session) == Status::AuthRequired);
     assert(pin.enroll(account, "not-a-pin", session) == Status::BadArg);
     assert(pin.enroll(account, "123456", session) == Status::Ok);

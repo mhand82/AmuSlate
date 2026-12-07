@@ -1,6 +1,19 @@
 #include "amuslate/h2_console_startup.h"
+#include "amuslate/h2_protected_pin.h"
 
 namespace amuslate {
+namespace {
+
+struct ClearInput {
+    std::string& value;
+    ~ClearInput() {
+        volatile char* bytes = value.data();
+        for (size_t i = 0; i < value.size(); ++i) bytes[i] = 0;
+        value.clear();
+    }
+};
+
+}  // namespace
 
 BootReport H2ConsoleStartup::startGuest(const RtcResume* rtc) {
     BootReport report;
@@ -26,15 +39,21 @@ BootReport H2ConsoleStartup::signIn(std::string_view credential, const RtcResume
 }
 
 BootReport H2ConsoleStartup::submitPlayerCredential(std::string& credential, const RtcResume* rtc) {
-    struct ClearCredential {
-        std::string& value;
-        ~ClearCredential() {
-            volatile char* bytes = value.data();
-            for (size_t i = 0; i < value.size(); ++i) bytes[i] = 0;
-            value.clear();
-        }
-    } clear{credential};
+    const ClearInput clear{credential};
     return signIn(credential, rtc);
+}
+
+Status H2ConsoleStartup::enrollPin(H2ProtectedPin* protectedPin, std::string& pin) {
+    const ClearInput clear{pin};
+    if (state() != H2ConsoleSessionState::Player) return Status::AuthRequired;
+    if (!protectedPin) return Status::NotMounted;
+    return protectedPin->enroll(session_.verifiedAccount(), pin, session_);
+}
+
+Status H2ConsoleStartup::removePin(H2ProtectedPin* protectedPin) {
+    if (state() != H2ConsoleSessionState::Player) return Status::AuthRequired;
+    if (!protectedPin) return Status::NotMounted;
+    return protectedPin->erase(session_.verifiedAccount(), session_);
 }
 
 Status H2ConsoleStartup::signOut() {

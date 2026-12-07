@@ -3,6 +3,7 @@
 #ifdef ARDUINO_ARCH_ESP32
 #include "amuslate/h2_console_startup.h"
 #include "amuslate/h2_esp32_auth_transport.h"
+#include "amuslate/h2_protected_pin.h"
 
 namespace amuslate {
 
@@ -19,13 +20,15 @@ class H2Esp32Console {
 public:
     H2Esp32Console(IH2Storage& storage, const char* trustedCaPem,
                    std::string_view projectRef, std::string_view publishableKey,
-                   H2ReviewedRpcOptions reviewed = {}, IH2DeviceVault* deviceVault = nullptr)
+                   H2ReviewedRpcOptions reviewed = {}, IH2DeviceVault* deviceVault = nullptr,
+                   IH2ProtectedPinPlatform* pinPlatform = nullptr)
         : transport_(trustedCaPem),
           auth_(transport_, projectRef, publishableKey, reviewed.moves,
                 reviewed.deviceRevocation, reviewed.deviceTransfer, reviewed.claimRecovery),
           session_(storage, auth_), kernel_(storage, session_), startup_(kernel_, session_),
           moveSync_(kernel_, session_, auth_), reviewedMovesEnabled_(reviewed.moves) {
         if (deviceVault) deviceOwnership_.emplace(session_, *deviceVault, auth_);
+        if (pinPlatform) protectedPin_.emplace(storage, *pinPlatform);
     }
 
     H2Esp32Console(IH2Storage& storage, const char* trustedCaPem,
@@ -60,6 +63,12 @@ public:
     }
     H2Kernel& kernel() { return kernel_; }
     H2ConsoleStartup& sessionControls() { return startup_; }
+    Status enrollPin(std::string& pin) {
+        return startup_.enrollPin(protectedPin_ ? &*protectedPin_ : nullptr, pin);
+    }
+    Status removePin() {
+        return startup_.removePin(protectedPin_ ? &*protectedPin_ : nullptr);
+    }
     H2DeviceOwnership* deviceControls() {
         return deviceOwnership_ ? &*deviceOwnership_ : nullptr;
     }
@@ -79,6 +88,7 @@ private:
     H2MoveSync moveSync_;
     const bool reviewedMovesEnabled_;
     std::optional<H2DeviceOwnership> deviceOwnership_;
+    std::optional<H2ProtectedPin> protectedPin_;
 };
 
 }  // namespace amuslate

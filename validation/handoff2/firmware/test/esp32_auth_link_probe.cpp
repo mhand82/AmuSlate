@@ -25,11 +25,13 @@ amuslate::H2ProtectedPin protectedPin(storage, pinStore);
 }
 
 void setup() {
-    amuslate::H2Esp32Console console(storage, nullptr, {}, {}, {true, true, true, true}, &pinStore);
+    amuslate::H2Esp32Console console(storage, nullptr, {}, {}, {true, true, true, true}, &pinStore, &pinStore);
     std::string credential;
     console.requestEmailCode("fixture@example.com");
     console.submitEmailCode("fixture@example.com", credential);
     console.sessionControls().submitPlayerCredential(credential);
+    console.enrollPin(credential);
+    console.removePin();
     console.sessionControls().signOut();
     console.sendNextMove("00000000-0000-0000-0000-000000000001");
     console.pollMoveSync("00000000-0000-0000-0000-000000000001", 0);
