@@ -75,9 +75,9 @@ begin
 end $$;
 
 insert into public.device_location_events(
-  id, device_id, owner_id, event_type, latitude, longitude, provider, observed_at, dedupe_key
+  id, device_id, owner_id, event_type, latitude, longitude, confidence, provider, observed_at, dedupe_key
 ) values ('53000000-0000-0000-0000-000000000001', '52000000-0000-0000-0000-000000000001',
-          '51000000-0000-0000-0000-000000000001', 'first_fix', 0, 0, 'fixture', now(), 'fixture-revoke');
+          '51000000-0000-0000-0000-000000000001', 'first_fix', 0, 0, 1, 'fixture', now(), 'fixture-revoke');
 insert into public.device_alert_outbox(event_id, device_id, owner_id)
 values ('53000000-0000-0000-0000-000000000001', '52000000-0000-0000-0000-000000000001',
         '51000000-0000-0000-0000-000000000001');
@@ -131,3 +131,4 @@ begin
 end $$;
 
 rollback;
+
