@@ -53,6 +53,14 @@ std::string_view textField(ArduinoJson::JsonVariantConst value) {
     return text.isNull() ? std::string_view{} : std::string_view{text.c_str(), text.size()};
 }
 
+struct SensitiveString {
+    std::string value;
+    ~SensitiveString() {
+        volatile char* data = value.data();
+        for (size_t i = 0; i < value.size(); ++i) data[i] = 0;
+    }
+};
+
 }  // namespace
 
 H2SupabaseAuth::H2SupabaseAuth(IH2AuthTransport& transport, std::string_view projectRef,
@@ -132,14 +140,51 @@ Status H2SupabaseAuth::revokePlayer(std::string_view credential) {
 int H2SupabaseAuth::submitMove(std::string_view bearer, const std::string& body,
                               std::string& response) {
     response.clear();
-    if (!moveRpcEnabled_ || issuer_.empty() || !trustedEpochSec() ||
-        body.empty() || body.size() > kMaxOutboxBytes) return -1;
+    if (!moveRpcEnabled_ || body.size() > kMaxOutboxBytes) return -1;
+    return postRpc("submit_move", bearer, body, H2MoveSync::kResponseLimit, response);
+}
+
+int H2SupabaseAuth::postRpc(const char* name, std::string_view bearer, const std::string& body,
+                           size_t limit, std::string& response) {
+    if (issuer_.empty() || !trustedEpochSec() || body.empty()) return -1;
     std::string payload;
     if (!readPayload(bearer, payload)) return -1;
     const auto endpoint = issuer_.substr(0, issuer_.size() - sizeof("/auth/v1") + 1) +
-                          "/rest/v1/rpc/submit_move";
-    return transport_.postMove(endpoint, publishableKey_, bearer, body,
-                               H2MoveSync::kResponseLimit, response);
+                          "/rest/v1/rpc/" + name;
+    return transport_.postJson(endpoint, publishableKey_, bearer, body, limit, response);
+}
+
+Status H2SupabaseAuth::claimDevice(std::string_view bearer, std::string_view hardwareUid,
+                                  std::string_view claimCode, H2DeviceBinding& binding) {
+    if (hardwareUid.size() < 4 || hardwareUid.size() > 128 ||
+        claimCode.size() < 16 || claimCode.size() > 256) return Status::BadArg;
+    SensitiveString body, response;
+    {
+        ArduinoJson::JsonDocument request;
+        request["p_hardware_uid"] = hardwareUid;
+        request["p_claim_code"] = claimCode;
+        if (request.overflowed() || !serializeJson(request, body.value)) return Status::IoFail;
+    }
+    const auto status = authResponse(postRpc("claim_device", bearer, body.value, 512, response.value), 200);
+    if (status != Status::Ok) return status;
+    ArduinoJson::JsonDocument reply;
+    if (response.value.size() > 512 || deserializeJson(reply, response.value)) return Status::Corrupted;
+    const auto device = textField(reply["device_id"]);
+    const auto token = textField(reply["device_token"]);
+    if (!isH2CanonicalUuid(device) || token.size() != binding.deviceToken.size()) return Status::Corrupted;
+    binding.device = device;
+    std::copy(token.begin(), token.end(), binding.deviceToken.begin());
+    return Status::Ok;
+}
+
+Status H2SupabaseAuth::setDeviceTracking(std::string_view bearer, std::string_view device, bool enabled) {
+    if (!isH2CanonicalUuid(device)) return Status::BadArg;
+    ArduinoJson::JsonDocument request;
+    request["p_device_id"] = device;
+    request["p_enabled"] = enabled;
+    std::string body, response;
+    if (request.overflowed() || !serializeJson(request, body)) return Status::IoFail;
+    return authResponse(postRpc("set_device_location_tracking", bearer, body, 0, response), 204);
 }
 
 }  // namespace amuslate

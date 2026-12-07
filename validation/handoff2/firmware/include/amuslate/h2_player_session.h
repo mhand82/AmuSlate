@@ -47,6 +47,7 @@ public:
 
 private:
     friend class H2MoveSync;
+    friend class H2DeviceOwnership;
     void clearSession();
     bool trustedTime(uint64_t now) const;
 

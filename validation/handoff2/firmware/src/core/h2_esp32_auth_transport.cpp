@@ -57,7 +57,7 @@ int H2Esp32AuthTransport::request(H2AuthRequest method, const std::string& url,
                    nullptr, responseLimit, response);
 }
 
-int H2Esp32AuthTransport::postMove(const std::string& url, const std::string& publishableKey,
+int H2Esp32AuthTransport::postJson(const std::string& url, const std::string& publishableKey,
                                  std::string_view bearer, const std::string& body,
                                  size_t responseLimit, std::string& response) {
     return perform(url, publishableKey, bearer, false, &body, responseLimit, response);

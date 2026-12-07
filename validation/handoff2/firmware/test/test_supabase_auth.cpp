@@ -61,14 +61,23 @@ public:
         return status;
     }
     uint64_t trustedEpochSec() const override { return now; }
-    int postMove(const std::string& url, const std::string& publishableKey,
+    int postJson(const std::string& url, const std::string& publishableKey,
                  std::string_view bearer, const std::string& body,
                  size_t limit, std::string& response) override {
         ++calls;
-        assert(url == "https://abcdefghijklmnopqrst.supabase.co/rest/v1/rpc/submit_move");
-        assert(publishableKey == key && bearer == expectedBearer && body == "{}");
-        assert(limit == H2MoveSync::kResponseLimit);
-        response = "{}";
+        assert(publishableKey == key && bearer == expectedBearer);
+        if (url == "https://abcdefghijklmnopqrst.supabase.co/rest/v1/rpc/claim_device") {
+            assert(limit == 512 && body == R"({"p_hardware_uid":"fixture-hardware","p_claim_code":"fixture-code-one"})");
+            response = "{\"device_id\":\"" + std::string(subject) +
+                       "\",\"device_token\":\"" + std::string(64, 'a') + "\"}";
+        } else if (url == "https://abcdefghijklmnopqrst.supabase.co/rest/v1/rpc/set_device_location_tracking") {
+            assert(limit == 0 && body == "{\"p_device_id\":\"" + std::string(subject) + "\",\"p_enabled\":true}");
+            response.clear();
+        } else {
+            assert(url == "https://abcdefghijklmnopqrst.supabase.co/rest/v1/rpc/submit_move");
+            assert(body == "{}" && limit == H2MoveSync::kResponseLimit);
+            response = "{}";
+        }
         return status;
     }
 };
@@ -136,5 +145,10 @@ int main() {
     H2SupabaseAuth candidate(transport, ref, key, true);
     transport.status = 200;
     assert(candidate.submitMove(valid, "{}", reply) == 200 && reply == "{}");
+    H2DeviceBinding device;
+    assert(auth.claimDevice(valid, "fixture-hardware", "fixture-code-one", device) == Status::Ok);
+    assert(device.device == subject && device.deviceToken.front() == 'a');
+    transport.status = 204;
+    assert(auth.setDeviceTracking(valid, subject, true) == Status::Ok);
     std::cout << "H2_SUPABASE_AUTH_CONTRACT_PASS\n";
 }

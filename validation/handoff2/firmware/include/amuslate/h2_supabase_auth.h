@@ -1,6 +1,7 @@
 #pragma once
 
 #include "amuslate/h2_move_sync.h"
+#include "amuslate/h2_device_ownership.h"
 
 namespace amuslate {
 
@@ -14,12 +15,13 @@ public:
     virtual int request(H2AuthRequest method, const std::string& url,
                         const std::string& publishableKey, std::string_view bearer,
                         size_t responseLimit, std::string& response) = 0;
-    virtual int postMove(const std::string&, const std::string&, std::string_view,
+    virtual int postJson(const std::string&, const std::string&, std::string_view,
                          const std::string&, size_t, std::string&) { return -1; }
     virtual uint64_t trustedEpochSec() const = 0;
 };
 
-class H2SupabaseAuth final : public IH2PlayerAuth, public IH2MoveTransport {
+class H2SupabaseAuth final : public IH2PlayerAuth, public IH2MoveTransport,
+                            public IH2DeviceOwnershipApi {
 public:
     H2SupabaseAuth(IH2AuthTransport& transport, std::string_view projectRef,
                    std::string_view publishableKey, bool enableReviewedMoveRpc = false);
@@ -28,8 +30,14 @@ public:
     uint64_t trustedEpochSec() const override;
     int submitMove(std::string_view bearer, const std::string& body,
                    std::string& response) override;
+    Status claimDevice(std::string_view playerBearer, std::string_view hardwareUid,
+                       std::string_view claimCode, H2DeviceBinding& binding) override;
+    Status setDeviceTracking(std::string_view playerBearer, std::string_view device,
+                             bool enabled) override;
 
 private:
+    int postRpc(const char* name, std::string_view bearer, const std::string& body,
+                size_t limit, std::string& response);
     IH2AuthTransport& transport_;
     std::string issuer_;
     std::string publishableKey_;

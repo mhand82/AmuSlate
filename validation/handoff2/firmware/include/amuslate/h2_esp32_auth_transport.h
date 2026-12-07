@@ -14,7 +14,7 @@ public:
     uint64_t trustedEpochSec() const override;
     int request(H2AuthRequest method, const std::string& url, const std::string& publishableKey,
                 std::string_view bearer, size_t responseLimit, std::string& response) override;
-    int postMove(const std::string& url, const std::string& publishableKey,
+    int postJson(const std::string& url, const std::string& publishableKey,
                  std::string_view bearer, const std::string& body,
                  size_t responseLimit, std::string& response) override;
 

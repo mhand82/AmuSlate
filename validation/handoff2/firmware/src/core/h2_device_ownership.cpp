@@ -1,0 +1,73 @@
+#include "amuslate/h2_device_ownership.h"
+
+#include <algorithm>
+
+namespace amuslate {
+namespace {
+bool deviceTokenValid(const H2DeviceBinding& binding) {
+    return std::all_of(binding.deviceToken.begin(), binding.deviceToken.end(), [](char c) {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+    });
+}
+
+bool validInput(std::string_view value, size_t minimum, size_t maximum) {
+    return value.size() >= minimum && value.size() <= maximum &&
+           value.find('\0') == value.npos;
+}
+}  // namespace
+
+H2DeviceBinding::~H2DeviceBinding() {
+    volatile char* token = deviceToken.data();
+    for (size_t i = 0; i < deviceToken.size(); ++i) token[i] = 0;
+}
+
+std::string_view H2DeviceOwnership::playerBearer() const {
+    return {player_.credential_.data(), player_.credentialSize_};
+}
+
+Status H2DeviceOwnership::claim(const std::string& actor, std::string_view hardwareUid,
+                               std::string_view claimCode) {
+    if (!player_.canAccess(actor) || player_.isGuestSession()) return Status::AuthRequired;
+    if (!validInput(hardwareUid, 4, 128) || !validInput(claimCode, 16, 256)) return Status::BadArg;
+    H2DeviceBinding binding;
+    const auto existing = vault_.loadDevice(binding);
+    if (existing == Status::Ok) {
+        return binding.owner == actor ? Status::BadArg : Status::AccountMismatch;
+    }
+    if (existing != Status::NotFound) return existing;
+    confirmedTracking_ = false;
+    const auto result = api_.claimDevice(playerBearer(), hardwareUid, claimCode, binding);
+    if (result != Status::Ok) return result;
+    if (!isH2CanonicalUuid(binding.device) || !deviceTokenValid(binding)) return Status::Corrupted;
+    if (!player_.canAccess(actor)) return Status::AuthRequired;
+    binding.owner = actor;
+    binding.tracking = false;
+    return vault_.saveDevice(binding);
+}
+
+Status H2DeviceOwnership::setTracking(const std::string& actor, bool enabled) {
+    if (!player_.canAccess(actor) || player_.isGuestSession()) return Status::AuthRequired;
+    confirmedTracking_ = false;
+    H2DeviceBinding binding;
+    const auto loaded = vault_.loadDevice(binding);
+    if (loaded != Status::Ok) return loaded;
+    if (binding.owner != actor) return Status::AccountMismatch;
+    if (!isH2CanonicalUuid(binding.device) || !deviceTokenValid(binding)) return Status::Corrupted;
+    // Persist a conservative local state before either remote transition.
+    binding.tracking = false;
+    auto result = vault_.saveDevice(binding);
+    if (result != Status::Ok) return result;
+    result = api_.setDeviceTracking(playerBearer(), binding.device, enabled);
+    if (result != Status::Ok || !enabled) return result;
+    if (!player_.canAccess(actor)) return Status::AuthRequired;
+    binding.tracking = true;
+    result = vault_.saveDevice(binding);
+    confirmedTracking_ = result == Status::Ok;
+    return result;
+}
+
+bool H2DeviceOwnership::mayCollectLocation(bool serverConsent, bool lostOrRequested) const {
+    return confirmedTracking_ && serverConsent && lostOrRequested;
+}
+
+}  // namespace amuslate

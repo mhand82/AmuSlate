@@ -9,11 +9,22 @@
 #include <mbedtls/pkcs5.h>
 #include <mbedtls/platform_util.h>
 #include <nvs_flash.h>
+#include <algorithm>
 
 namespace amuslate {
 namespace {
 
 constexpr const char* kDataPartition = "amuslate_sec";
+constexpr char kDeviceMagic[] = "H2D1";
+constexpr size_t kOwnerOffset = 4;
+constexpr size_t kDeviceOffset = kOwnerOffset + 36;
+constexpr size_t kTokenOffset = kDeviceOffset + 36;
+constexpr size_t kConsentOffset = kTokenOffset + 64;
+
+struct DeviceBytes {
+    std::array<char, kConsentOffset + 1> data{};
+    ~DeviceBytes() { mbedtls_platform_zeroize(data.data(), data.size()); }
+};
 
 struct Slot {
     char nameSpace[14]{};
@@ -144,6 +155,47 @@ Status H2Esp32PinStore::derivePin(std::string_view pin, const uint8_t* salt, uin
     }
     mbedtls_md_free(&context);
     return result == 0 ? Status::Ok : Status::IoFail;
+}
+
+Status H2Esp32PinStore::loadDevice(H2DeviceBinding& binding) {
+    if (!ready_) return Status::NotMounted;
+    nvs_handle_t handle;
+    auto result = nvs_open_from_partition(kDataPartition, "device", NVS_READONLY, &handle);
+    if (result != ESP_OK) return nvsStatus(result);
+    DeviceBytes record;
+    size_t size = record.data.size();
+    result = nvs_get_blob(handle, "binding", record.data.data(), &size);
+    nvs_close(handle);
+    if (result != ESP_OK) return nvsStatus(result);
+    const auto* bytes = record.data.data();
+    const std::string_view owner(bytes + kOwnerOffset, 36), device(bytes + kDeviceOffset, 36);
+    if (size != record.data.size() || std::string_view(bytes, 4) != kDeviceMagic ||
+        !isH2CanonicalUuid(owner) || !isH2CanonicalUuid(device) ||
+        (bytes[kConsentOffset] != 0 && bytes[kConsentOffset] != 1)) return Status::Corrupted;
+    binding.owner = owner;
+    binding.device = device;
+    std::copy_n(bytes + kTokenOffset, binding.deviceToken.size(), binding.deviceToken.begin());
+    binding.tracking = bytes[kConsentOffset] == 1;
+    return Status::Ok;
+}
+
+Status H2Esp32PinStore::saveDevice(const H2DeviceBinding& binding) {
+    if (!ready_) return Status::NotMounted;
+    if (!isH2CanonicalUuid(binding.owner) || !isH2CanonicalUuid(binding.device)) return Status::BadArg;
+    DeviceBytes record;
+    auto* bytes = record.data.data();
+    std::copy_n(kDeviceMagic, 4, bytes);
+    std::copy(binding.owner.begin(), binding.owner.end(), bytes + kOwnerOffset);
+    std::copy(binding.device.begin(), binding.device.end(), bytes + kDeviceOffset);
+    std::copy(binding.deviceToken.begin(), binding.deviceToken.end(), bytes + kTokenOffset);
+    bytes[kConsentOffset] = binding.tracking ? 1 : 0;
+    nvs_handle_t handle;
+    auto result = nvs_open_from_partition(kDataPartition, "device", NVS_READWRITE, &handle);
+    if (result != ESP_OK) return nvsStatus(result);
+    result = nvs_set_blob(handle, "binding", bytes, record.data.size());
+    if (result == ESP_OK) result = nvs_commit(handle);
+    nvs_close(handle);
+    return nvsStatus(result);
 }
 
 }  // namespace amuslate
