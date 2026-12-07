@@ -1,7 +1,11 @@
+import base64
+import hmac
 import json
+import os
 import secrets
 import subprocess
 import sys
+import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -21,6 +25,16 @@ def request(path, expected, *, data=None, bearer=None, method=None):
             raise AssertionError(f"{path}: expected {expected}, received {response.status}")
         result = response.read()
     return json.loads(result) if result else None
+
+
+def fixture_admin_bearer():
+    def encode(data):
+        return base64.urlsafe_b64encode(data).rstrip(b"=")
+
+    claims = {"role": "service_role", "exp": int(time.time()) + 60}
+    data = encode(b'{"alg":"HS256","typ":"JWT"}') + b"." + encode(json.dumps(claims).encode())
+    signature = hmac.digest(os.environ["GOTRUE_JWT_SECRET"].encode(), data, "sha256")
+    return (data + b"." + encode(signature)).decode()
 
 
 def main():
@@ -57,6 +71,26 @@ def main():
     )
     assert sibling["user"]["id"] == user["id"]
     print("H2_DISPOSABLE_AUTH_LOCAL_LOGOUT_PASS")
+
+    link = request(
+        "/admin/generate_link",
+        {200},
+        data={"type": "magiclink", "email": login["email"]},
+        bearer=fixture_admin_bearer(),
+    )
+    code = {"type": "email", "email": login["email"], "token": link["email_otp"]}
+    exchanged = request("/verify", {200}, data=code)
+    otp_access = exchanged["access_token"]
+    otp_user = request("/user", {200}, bearer=otp_access)
+    assert otp_user["id"] == user["id"]
+    request("/verify", {400, 401, 403, 422}, data=code)
+    subprocess.run(
+        [sys.argv[1], "--issued-player"],
+        input=f"{otp_access}\n{json.dumps(otp_user)}\n{otp_user['id']}\n{json.dumps(exchanged)}\n",
+        text=True,
+        check=True,
+    )
+    print("H2_DISPOSABLE_AUTH_EMAIL_CODE_PASS")
 
 
 if __name__ == "__main__":

@@ -44,6 +44,7 @@ public:
     uint64_t now = 100;
     unsigned calls = 0;
     std::string expectedBearer;
+    std::string codeResponse;
     std::string user = "{\"id\":\"" + std::string(subject) + "\",\"is_anonymous\":false}";
     H2AuthRequest lastRequest = H2AuthRequest::GetUser;
 
@@ -65,6 +66,17 @@ public:
     int postJson(const std::string& url, const std::string& publishableKey,
                  std::string_view bearer, const std::string& body,
                  size_t limit, std::string& response) override {
+        if (url == std::string(issuer) + "/otp") {
+            assert(publishableKey == key && bearer.empty() && limit == 0);
+            assert(body == R"({"email":"fixture@example.com","create_user":false})");
+            return status;
+        }
+        if (url == std::string(issuer) + "/verify") {
+            assert(publishableKey == key && bearer.empty() && limit == 8192);
+            assert(body == R"({"type":"email","email":"fixture@example.com","token":"012345"})");
+            response = codeResponse;
+            return status;
+        }
         ++calls;
         assert(publishableKey == key && bearer == expectedBearer);
         if (url == "https://abcdefghijklmnopqrst.supabase.co/rest/v1/rpc/claim_device") {
@@ -100,6 +112,11 @@ int main(int argc, char** argv) {
         assert(std::getline(std::cin, account));
         transport.now = static_cast<uint64_t>(std::time(nullptr));
         H2SupabaseAuth auth(transport, ref, key);
+        if (std::getline(std::cin, transport.codeResponse)) {
+            std::string bearer;
+            assert(auth.exchangeEmailCode("fixture@example.com", "012345", bearer) == Status::Ok);
+            assert(bearer == transport.expectedBearer);
+        }
         H2VerifiedPlayer player;
         assert(auth.verifyPlayer(transport.expectedBearer, player) == Status::Ok);
         assert(player.accountId == account && player.expiresAt > transport.now);
@@ -112,6 +129,19 @@ int main(int argc, char** argv) {
     H2SupabaseAuth auth(transport, ref, key);
     H2VerifiedPlayer player;
     const auto valid = token(claims());
+    assert(auth.requestEmailCode("fixture@example.com") == Status::Ok);
+    assert(auth.requestEmailCode("bad\"email@example.com") == Status::BadArg);
+    std::string bearer;
+    assert(auth.exchangeEmailCode("fixture@example.com", "invalid", bearer) == Status::BadArg);
+    transport.status = 403;
+    assert(auth.exchangeEmailCode("fixture@example.com", "012345", bearer) == Status::AuthRequired);
+    assert(bearer.empty());
+    transport.status = 200;
+    transport.codeResponse = R"({"refresh_token":"discard"})";
+    assert(auth.exchangeEmailCode("fixture@example.com", "012345", bearer) == Status::Corrupted);
+    transport.codeResponse = "{\"access_token\":\"" + valid + "\",\"refresh_token\":\"discard\"}";
+    assert(auth.exchangeEmailCode("fixture@example.com", "012345", bearer) == Status::Ok);
+    assert(bearer == valid);
     transport.expectedBearer = valid;
     assert(auth.verifyPlayer(valid, player) == Status::Ok);
     assert(player.accountId == subject && player.expiresAt == 200);

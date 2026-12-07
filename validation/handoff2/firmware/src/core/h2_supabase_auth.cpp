@@ -3,6 +3,9 @@
 
 #include <ArduinoJson.h>
 #include <algorithm>
+#include <cstddef>
+#include <cstdlib>
+#include <cstring>
 
 namespace amuslate {
 namespace {
@@ -59,6 +62,50 @@ struct SensitiveString {
     ~SensitiveString() {
         volatile char* data = value.data();
         for (size_t i = 0; i < value.size(); ++i) data[i] = 0;
+    }
+};
+
+bool validEmail(std::string_view email) {
+    const auto at = email.find('@');
+    return email.size() <= 254 && at != email.npos && at > 0 && at + 1 < email.size() &&
+           email.find('@', at + 1) == email.npos &&
+           std::all_of(email.begin(), email.end(), [](char c) {
+               return c >= '!' && c <= '~' && c != '"' && c != '\\';
+           });
+}
+
+class SensitiveJsonAllocator final : public ArduinoJson::Allocator {
+    struct alignas(std::max_align_t) Allocation { size_t size; };
+
+public:
+    void* allocate(size_t size) override {
+        if (size > 8192 - sizeof(Allocation)) return nullptr;
+        auto* allocation = static_cast<Allocation*>(std::malloc(sizeof(Allocation) + size));
+        if (!allocation) return nullptr;
+        allocation->size = size;
+        return allocation + 1;
+    }
+
+    void deallocate(void* pointer) override {
+        if (!pointer) return;
+        auto* allocation = static_cast<Allocation*>(pointer) - 1;
+        volatile unsigned char* bytes = static_cast<unsigned char*>(pointer);
+        for (size_t i = 0; i < allocation->size; ++i) bytes[i] = 0;
+        std::free(allocation);
+    }
+
+    void* reallocate(void* pointer, size_t size) override {
+        if (!pointer) return allocate(size);
+        if (!size) {
+            deallocate(pointer);
+            return nullptr;
+        }
+        auto* replacement = allocate(size);
+        if (!replacement) return nullptr;
+        const auto* allocation = static_cast<Allocation*>(pointer) - 1;
+        std::memcpy(replacement, pointer, std::min(size, allocation->size));
+        deallocate(pointer);
+        return replacement;
     }
 };
 
@@ -139,6 +186,45 @@ Status H2SupabaseAuth::revokePlayer(std::string_view credential) {
     std::string ignored;
     return authResponse(transport_.request(H2AuthRequest::LogoutLocal, issuer_ + "/logout?scope=local",
                        publishableKey_, credential, 0, ignored), 204);
+}
+
+Status H2SupabaseAuth::requestEmailCode(std::string_view email) {
+    if (issuer_.empty() || !validEmail(email)) return Status::BadArg;
+    if (!trustedEpochSec()) return Status::AuthRequired;
+    const auto body = "{\"email\":\"" + std::string(email) + "\",\"create_user\":false}";
+    std::string unused;
+    return authResponse(transport_.postJson(issuer_ + "/otp", publishableKey_, {}, body, 0, unused), 200);
+}
+
+Status H2SupabaseAuth::exchangeEmailCode(std::string_view email, std::string_view code,
+                                        std::string& bearer) {
+    if (!bearer.empty() || issuer_.empty() || !validEmail(email) ||
+        code.size() < 6 || code.size() > 10 ||
+        !std::all_of(code.begin(), code.end(), [](char c) { return c >= '0' && c <= '9'; })) {
+        return Status::BadArg;
+    }
+    if (!trustedEpochSec()) return Status::AuthRequired;
+    SensitiveString body{"{\"type\":\"email\",\"email\":\""};
+    body.value.reserve(320);
+    body.value.append(email).append("\",\"token\":\"").append(code).append("\"}");
+    SensitiveString response;
+    constexpr size_t responseLimit = 8192;
+    const int result = transport_.postJson(issuer_ + "/verify", publishableKey_, {},
+                                           body.value, responseLimit, response.value);
+    if (result != 200) return result == 400 || result == 422
+        ? Status::AuthRequired : authResponse(result, 200);
+    if (response.value.empty() || response.value.size() > responseLimit) return Status::Corrupted;
+    SensitiveJsonAllocator allocator;
+    ArduinoJson::JsonDocument parsed(&allocator);
+    ArduinoJson::JsonDocument filter;
+    filter["access_token"] = true;
+    H2JsonReader reader{response.value};
+    if (ArduinoJson::deserializeJson(parsed, reader, ArduinoJson::DeserializationOption::Filter(filter)) ||
+        !reader.atEnd()) return Status::Corrupted;
+    const auto token = textField(parsed["access_token"]);
+    if (token.empty() || token.size() > kMaxJwtLen) return Status::Corrupted;
+    bearer.assign(token);
+    return Status::Ok;
 }
 
 int H2SupabaseAuth::submitMove(std::string_view bearer, const std::string& body,

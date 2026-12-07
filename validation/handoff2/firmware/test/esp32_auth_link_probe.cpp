@@ -27,6 +27,8 @@ amuslate::H2ProtectedPin protectedPin(storage, pinStore);
 void setup() {
     amuslate::H2Esp32Console console(storage, nullptr, {}, {});
     std::string credential;
+    console.requestEmailCode("fixture@example.com");
+    console.submitEmailCode("fixture@example.com", credential);
     console.sessionControls().submitPlayerCredential(credential);
     console.sessionControls().signOut();
     const auto pinStatus = pinStore.begin();

@@ -29,6 +29,9 @@ public:
                    bool enableReviewedDeviceTransfer = false);
     Status verifyPlayer(std::string_view credential, H2VerifiedPlayer& player) override;
     Status revokePlayer(std::string_view credential) override;
+    Status requestEmailCode(std::string_view email);
+    // Returns a bearer for the normal player verification path. The caller wipes it.
+    Status exchangeEmailCode(std::string_view email, std::string_view code, std::string& bearer);
     uint64_t trustedEpochSec() const override;
     int submitMove(std::string_view bearer, const std::string& body,
                    std::string& response) override;

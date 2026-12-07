@@ -84,7 +84,7 @@ int H2Esp32AuthTransport::perform(const std::string& url, const std::string& pub
     http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
     http.setReuse(false);
     http.addHeader("apikey", publishableKey.c_str());
-    {
+    if (!bearer.empty()) {
         String authorization("Bearer ");
         if (!authorization.concat(bearer.data(), bearer.size())) return -1;
         http.addHeader("Authorization", authorization);
