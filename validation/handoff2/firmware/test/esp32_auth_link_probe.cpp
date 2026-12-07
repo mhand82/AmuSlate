@@ -1,4 +1,5 @@
 #include "amuslate/h2_esp32_auth_transport.h"
+#include "amuslate/h2_esp32_console.h"
 #include "amuslate/h2_esp32_pin_store.h"
 #include "amuslate/h2_esp32_sd.h"
 #include "amuslate/amuslate_config.h"
@@ -24,6 +25,8 @@ amuslate::H2ProtectedPin protectedPin(storage, pinStore);
 }
 
 void setup() {
+    amuslate::H2Esp32Console console(storage, nullptr, {}, {});
+    console.signIn({});
     const auto pinStatus = pinStore.begin();
     kernel.switchUser("guest", true, "", 0);
     kernel.boot("guest", nullptr, 0);
