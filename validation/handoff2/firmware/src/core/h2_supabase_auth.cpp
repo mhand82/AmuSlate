@@ -113,10 +113,12 @@ public:
 
 H2SupabaseAuth::H2SupabaseAuth(IH2AuthTransport& transport, std::string_view projectRef,
                                std::string_view publishableKey, bool enableReviewedMoveRpc,
-                               bool enableReviewedDeviceRevocation, bool enableReviewedDeviceTransfer)
+                               bool enableReviewedDeviceRevocation, bool enableReviewedDeviceTransfer,
+                               bool enableReviewedClaimRecovery)
     : transport_(transport), moveRpcEnabled_(enableReviewedMoveRpc),
       deviceRevocationEnabled_(enableReviewedDeviceRevocation),
-      deviceTransferEnabled_(enableReviewedDeviceTransfer) {
+      deviceTransferEnabled_(enableReviewedDeviceTransfer),
+      claimRecoveryEnabled_(enableReviewedClaimRecovery) {
     constexpr std::string_view prefix = "sb_publishable_";
     if (!validProjectRef(projectRef) || publishableKey.size() <= prefix.size() ||
         publishableKey.size() > 128 || publishableKey.substr(0, prefix.size()) != prefix ||
@@ -246,18 +248,32 @@ int H2SupabaseAuth::postRpc(const char* name, std::string_view bearer, const std
 
 Status H2SupabaseAuth::claimDevice(std::string_view bearer, std::string_view hardwareUid,
                                   std::string_view claimCode, H2DeviceBinding& binding) {
+    return requestDeviceBinding("claim_device", bearer, hardwareUid, claimCode, binding);
+}
+
+Status H2SupabaseAuth::recoverDeviceClaim(std::string_view bearer, std::string_view hardwareUid,
+                                         std::string_view claimCode, H2DeviceBinding& binding) {
+    if (!claimRecoveryEnabled_) return Status::AuthRequired;
+    return requestDeviceBinding("recover_device_claim", bearer, hardwareUid, claimCode, binding);
+}
+
+Status H2SupabaseAuth::requestDeviceBinding(const char* rpc, std::string_view bearer,
+                                            std::string_view hardwareUid, std::string_view claimCode,
+                                            H2DeviceBinding& binding) {
     if (hardwareUid.size() < 4 || hardwareUid.size() > 128 ||
         claimCode.size() < 16 || claimCode.size() > 256) return Status::BadArg;
     SensitiveString body, response;
     {
-        ArduinoJson::JsonDocument request;
+        SensitiveJsonAllocator allocator;
+        ArduinoJson::JsonDocument request(&allocator);
         request["p_hardware_uid"] = hardwareUid;
         request["p_claim_code"] = claimCode;
         if (request.overflowed() || !serializeJson(request, body.value)) return Status::IoFail;
     }
-    const auto status = authResponse(postRpc("claim_device", bearer, body.value, 512, response.value), 200);
+    const auto status = authResponse(postRpc(rpc, bearer, body.value, 512, response.value), 200);
     if (status != Status::Ok) return status;
-    ArduinoJson::JsonDocument reply;
+    SensitiveJsonAllocator allocator;
+    ArduinoJson::JsonDocument reply(&allocator);
     if (response.value.size() > 512 || deserializeJson(reply, response.value)) return Status::Corrupted;
     const auto device = textField(reply["device_id"]);
     const auto token = textField(reply["device_token"]);

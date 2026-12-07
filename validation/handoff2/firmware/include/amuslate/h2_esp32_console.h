@@ -10,6 +10,7 @@ struct H2ReviewedRpcOptions {
     bool moves = false;
     bool deviceRevocation = false;
     bool deviceTransfer = false;
+    bool claimRecovery = false;
 };
 
 // Construct once on the storage owner task. The provisioned CA must outlive
@@ -21,7 +22,7 @@ public:
                    H2ReviewedRpcOptions reviewed = {}, IH2DeviceVault* deviceVault = nullptr)
         : transport_(trustedCaPem),
           auth_(transport_, projectRef, publishableKey, reviewed.moves,
-                reviewed.deviceRevocation, reviewed.deviceTransfer),
+                reviewed.deviceRevocation, reviewed.deviceTransfer, reviewed.claimRecovery),
           session_(storage, auth_), kernel_(storage, session_), startup_(kernel_, session_),
           moveSync_(kernel_, session_, auth_), reviewedMovesEnabled_(reviewed.moves) {
         if (deviceVault) deviceOwnership_.emplace(session_, *deviceVault, auth_);

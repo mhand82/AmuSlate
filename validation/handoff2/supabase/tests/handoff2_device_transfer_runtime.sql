@@ -120,6 +120,8 @@ begin
 end $$;
 update amuslate_private.device_transfer_receipts set expires_at = now() - interval '1 second'
 where device_id = '62000000-0000-0000-0000-000000000001';
+update amuslate_private.device_claim_recovery set expires_at = now() - interval '1 second'
+where device_id = '62000000-0000-0000-0000-000000000001';
 set local role authenticated;
 set local request.jwt.claim.sub = '61000000-0000-0000-0000-000000000001';
 do $$
@@ -128,6 +130,15 @@ begin
     perform public.prepare_device_transfer('62000000-0000-0000-0000-000000000001',
       '61000000-0000-0000-0000-000000000002', repeat('c',64));
     raise exception 'expired historical receipt was returned';
+  exception when sqlstate '42501' then null;
+  end;
+end $$;
+set local request.jwt.claim.sub = '61000000-0000-0000-0000-000000000002';
+do $$
+begin
+  begin
+    perform public.recover_device_claim('transfer-fixture-hardware', repeat('c',64));
+    raise exception 'expired claim recovery was allowed';
   exception when sqlstate '42501' then null;
   end;
 end $$;

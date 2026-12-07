@@ -79,7 +79,8 @@ public:
         }
         ++calls;
         assert(publishableKey == key && bearer == expectedBearer);
-        if (url == "https://abcdefghijklmnopqrst.supabase.co/rest/v1/rpc/claim_device") {
+        if (url == "https://abcdefghijklmnopqrst.supabase.co/rest/v1/rpc/claim_device" ||
+            url == "https://abcdefghijklmnopqrst.supabase.co/rest/v1/rpc/recover_device_claim") {
             assert(limit == 512 && body == R"({"p_hardware_uid":"fixture-hardware","p_claim_code":"fixture-code-one"})");
             response = "{\"device_id\":\"" + std::string(subject) +
                        "\",\"device_token\":\"" + std::string(64, 'a') + "\"}";
@@ -202,6 +203,12 @@ int main(int argc, char** argv) {
     H2DeviceBinding device;
     assert(auth.claimDevice(valid, "fixture-hardware", "fixture-code-one", device) == Status::Ok);
     assert(device.device == subject && device.deviceToken.front() == 'a');
+    calls = transport.calls;
+    assert(auth.recoverDeviceClaim(valid, "fixture-hardware", "fixture-code-one", device) ==
+           Status::AuthRequired && transport.calls == calls);
+    H2SupabaseAuth recovery(transport, ref, key, false, false, false, true);
+    assert(recovery.recoverDeviceClaim(valid, "fixture-hardware", "fixture-code-one", device) ==
+           Status::Ok);
     transport.status = 204;
     assert(auth.setDeviceTracking(valid, subject, true) == Status::Ok);
     assert(auth.revokeDeviceCredential(valid, subject) == Status::AuthRequired);

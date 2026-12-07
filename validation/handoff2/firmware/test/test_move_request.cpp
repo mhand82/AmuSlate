@@ -96,12 +96,18 @@ public:
 
 class DeviceFixture final : public IH2DeviceVault, public IH2DeviceOwnershipApi {
 public:
+    unsigned claimRecoveries = 0;
     H2DeviceBinding record;
     Status writeStatus = Status::Ok;
     Status eraseStatus = Status::Ok;
     Status remoteStatus = Status::Ok;
     bool exists = false;
     unsigned calls = 0;
+    Status recoverDeviceClaim(std::string_view bearer, std::string_view uid, std::string_view code,
+                              H2DeviceBinding& binding) override {
+        ++claimRecoveries;
+        return claimDevice(bearer, uid, code, binding);
+    }
     Status loadDevice(H2DeviceBinding& binding) override {
         if (!exists) return Status::NotFound;
         binding = record;
@@ -168,7 +174,9 @@ void testDeviceOwnership() {
     assert(owner.claim(account, "fixture-hardware", code) == Status::IoFail);
     assert(!fixture.exists && !owner.mayCollectLocation(true, true));
     fixture.writeStatus = Status::Ok;
-    assert(owner.claim("fixture-hardware", code) == Status::Ok);
+    assert(owner.recoverClaim("fixture-hardware", code) == Status::Ok);
+    assert(owner.recoverClaim("fixture-hardware", code) == Status::BadArg);
+    assert(fixture.claimRecoveries == 1);
     assert(fixture.record.owner == account && !fixture.record.tracking);
     assert(owner.claim(account, "fixture-hardware", code) == Status::BadArg);
     fixture.record.owner = match;

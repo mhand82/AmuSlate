@@ -25,7 +25,7 @@ amuslate::H2ProtectedPin protectedPin(storage, pinStore);
 }
 
 void setup() {
-    amuslate::H2Esp32Console console(storage, nullptr, {}, {}, {true, true, true}, &pinStore);
+    amuslate::H2Esp32Console console(storage, nullptr, {}, {}, {true, true, true, true}, &pinStore);
     std::string credential;
     console.requestEmailCode("fixture@example.com");
     console.submitEmailCode("fixture@example.com", credential);
@@ -35,6 +35,7 @@ void setup() {
     console.pollMoveSync("00000000-0000-0000-0000-000000000001", 0);
     if (auto* device = console.deviceControls()) {
         device->claim("fixture-hardware", "fixture-claim-code");
+        device->recoverClaim("fixture-hardware", "fixture-claim-code");
         device->setTracking(false);
         device->revoke();
         device->finishPendingCleanup();

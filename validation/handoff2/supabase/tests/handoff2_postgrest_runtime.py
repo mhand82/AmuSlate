@@ -110,6 +110,11 @@ def test_devices(owner, recipient, outsider):
         "p_device_id": DEVICE, "p_enabled": True,
     }), 401)
     expect(rpc("claim_device", owner, args), 403, "42501")
+    expect(rpc("recover_device_claim", outsider, args), 403, "42501")
+    expect(rpc("recover_device_claim", owner, {**args, "p_claim_code": "z" * 64}), 403, "42501")
+    recovered = expect(rpc("recover_device_claim", owner, args), 200)
+    assert recovered["device_id"] == DEVICE and recovered["device_token"] != claimed["device_token"]
+    claimed = recovered
     consent = {"p_device_id": DEVICE, "p_enabled": True}
     expect(rpc("set_device_location_tracking", outsider, consent), 403, "42501")
     expect(rpc("set_device_location_tracking", owner, consent), 204)
@@ -137,6 +142,7 @@ def test_devices(owner, recipient, outsider):
     assert expect(rpc("revoke_device_credential", recipient, {"p_device_id": DEVICE}), 200) == {
         "device_id": DEVICE, "revoked": True,
     }
+    expect(rpc("recover_device_claim", recipient, {**args, "p_claim_code": next_code}), 403, "42501")
     print("H2_POSTGREST_DEVICE_LIFECYCLE_PASS")
 
 

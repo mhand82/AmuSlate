@@ -36,6 +36,10 @@ Status H2DeviceOwnership::claim(std::string_view hardwareUid, std::string_view c
     return claim(player_.verifiedAccount(), hardwareUid, claimCode);
 }
 
+Status H2DeviceOwnership::recoverClaim(std::string_view hardwareUid, std::string_view claimCode) {
+    return bindDevice(player_.verifiedAccount(), hardwareUid, claimCode, true);
+}
+
 Status H2DeviceOwnership::setTracking(bool enabled) {
     return setTracking(player_.verifiedAccount(), enabled);
 }
@@ -50,6 +54,11 @@ Status H2DeviceOwnership::prepareTransfer(std::string_view recipient, std::strin
 
 Status H2DeviceOwnership::claim(const std::string& actor, std::string_view hardwareUid,
                                std::string_view claimCode) {
+    return bindDevice(actor, hardwareUid, claimCode, false);
+}
+
+Status H2DeviceOwnership::bindDevice(const std::string& actor, std::string_view hardwareUid,
+                                    std::string_view claimCode, bool recover) {
     if (!player_.canAccess(actor) || player_.isGuestSession()) return Status::AuthRequired;
     if (!validInput(hardwareUid, 4, 128) || !validInput(claimCode, 16, 256)) return Status::BadArg;
     H2DeviceBinding binding;
@@ -60,7 +69,8 @@ Status H2DeviceOwnership::claim(const std::string& actor, std::string_view hardw
     }
     if (existing != Status::NotFound) return existing;
     confirmedTracking_ = false;
-    const auto result = api_.claimDevice(playerBearer(), hardwareUid, claimCode, binding);
+    const auto result = recover ? api_.recoverDeviceClaim(playerBearer(), hardwareUid, claimCode, binding)
+                                : api_.claimDevice(playerBearer(), hardwareUid, claimCode, binding);
     if (result != Status::Ok) return result;
     if (!isH2CanonicalUuid(binding.device) || !deviceTokenValid(binding)) return Status::Corrupted;
     if (!player_.canAccess(actor)) return Status::AuthRequired;

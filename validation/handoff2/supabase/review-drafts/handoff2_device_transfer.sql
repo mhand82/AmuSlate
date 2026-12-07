@@ -21,6 +21,16 @@ create table amuslate_private.device_transfer_receipts (
 alter table amuslate_private.device_transfer_receipts enable row level security;
 revoke all on amuslate_private.device_transfer_receipts from public, anon, authenticated;
 
+create table amuslate_private.device_claim_recovery (
+  device_id uuid primary key references public.devices(id) on delete cascade,
+  owner_id uuid not null references public.profiles(id) on delete cascade,
+  code_hash text not null,
+  credential_hash text not null,
+  expires_at timestamptz not null
+);
+alter table amuslate_private.device_claim_recovery enable row level security;
+revoke all on amuslate_private.device_claim_recovery from public, anon, authenticated;
+
 alter table public.device_audit_events
   drop constraint device_audit_events_action_check,
   add constraint device_audit_events_action_check check (action in (
@@ -149,10 +159,62 @@ begin
   insert into public.device_audit_events(device_id, owner_id, actor_id, action)
   values (v_device.id, v_uid, v_uid, 'claimed');
 
+  insert into amuslate_private.device_claim_recovery
+    (device_id, owner_id, code_hash, credential_hash, expires_at)
+  values (v_device.id, v_uid, v_hash, v_device.credential_hash, now() + interval '30 minutes')
+  on conflict (device_id) do update
+    set owner_id = excluded.owner_id, code_hash = excluded.code_hash,
+        credential_hash = excluded.credential_hash, expires_at = excluded.expires_at;
+
   return jsonb_build_object('device_id', v_device.id, 'device_token', v_token);
 end;
 $$;
 
+create or replace function public.recover_device_claim(p_hardware_uid text, p_claim_code text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_device public.devices%rowtype;
+  v_token text;
+  v_code_hash text;
+begin
+  if v_uid is null then raise exception 'authentication_required' using errcode = '28000'; end if;
+  if length(coalesce(p_hardware_uid, '')) not between 4 and 128
+     or length(coalesce(p_claim_code, '')) not between 16 and 256 then
+    raise exception 'invalid_claim_input' using errcode = '22023';
+  end if;
+  select * into v_device from public.devices
+   where hardware_uid = p_hardware_uid and owner_id = v_uid for update;
+  if not found then raise exception 'claim_recovery_denied' using errcode = '42501'; end if;
+  v_code_hash := encode(extensions.digest(p_claim_code, 'sha256'), 'hex');
+  if not exists (
+    select 1 from amuslate_private.device_claim_recovery
+     where device_id = v_device.id and owner_id = v_uid and code_hash = v_code_hash
+       and credential_hash = v_device.credential_hash and expires_at > now()
+  ) then
+    raise exception 'claim_recovery_denied' using errcode = '42501';
+  end if;
+
+  perform public.revoke_device_credential(v_device.id);
+  v_token := encode(extensions.gen_random_bytes(32), 'hex');
+  update public.devices
+     set credential_hash = encode(extensions.digest(v_token, 'sha256'), 'hex'),
+         credential_issued_at = now()
+   where id = v_device.id returning * into v_device;
+  update amuslate_private.device_claim_recovery
+     set credential_hash = v_device.credential_hash where device_id = v_device.id;
+  insert into public.device_audit_events(device_id, owner_id, actor_id, action)
+  values (v_device.id, v_uid, v_uid, 'credential_rotated');
+  return jsonb_build_object('device_id', v_device.id, 'device_token', v_token);
+end;
+$$;
+
+revoke all on function public.recover_device_claim(text, text) from public, anon, authenticated;
+grant execute on function public.recover_device_claim(text, text) to authenticated;
 revoke all on function public.prepare_device_transfer(uuid, uuid, text) from public, anon, authenticated;
 grant execute on function public.prepare_device_transfer(uuid, uuid, text) to authenticated;
 

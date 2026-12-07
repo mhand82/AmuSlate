@@ -26,7 +26,8 @@ public:
     H2SupabaseAuth(IH2AuthTransport& transport, std::string_view projectRef,
                    std::string_view publishableKey, bool enableReviewedMoveRpc = false,
                    bool enableReviewedDeviceRevocation = false,
-                   bool enableReviewedDeviceTransfer = false);
+                   bool enableReviewedDeviceTransfer = false,
+                   bool enableReviewedClaimRecovery = false);
     Status verifyPlayer(std::string_view credential, H2VerifiedPlayer& player) override;
     Status revokePlayer(std::string_view credential) override;
     Status requestEmailCode(std::string_view email);
@@ -37,6 +38,8 @@ public:
                    std::string& response) override;
     Status claimDevice(std::string_view playerBearer, std::string_view hardwareUid,
                        std::string_view claimCode, H2DeviceBinding& binding) override;
+    Status recoverDeviceClaim(std::string_view playerBearer, std::string_view hardwareUid,
+                              std::string_view claimCode, H2DeviceBinding& binding) override;
     Status setDeviceTracking(std::string_view playerBearer, std::string_view device,
                              bool enabled) override;
     Status revokeDeviceCredential(std::string_view playerBearer, std::string_view device) override;
@@ -44,6 +47,8 @@ public:
                                  std::string_view recipient, std::string_view claimCode) override;
 
 private:
+    Status requestDeviceBinding(const char* rpc, std::string_view bearer, std::string_view hardwareUid,
+                                std::string_view claimCode, H2DeviceBinding& binding);
     int postRpc(const char* name, std::string_view bearer, const std::string& body,
                 size_t limit, std::string& response);
     IH2AuthTransport& transport_;
@@ -52,6 +57,7 @@ private:
     bool moveRpcEnabled_;
     bool deviceRevocationEnabled_;
     bool deviceTransferEnabled_;
+    bool claimRecoveryEnabled_;
 };
 
 }  // namespace amuslate
