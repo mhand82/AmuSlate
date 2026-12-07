@@ -1,7 +1,5 @@
-import base64
-import hmac
 import json
-import os
+import re
 import secrets
 import subprocess
 import sys
@@ -27,14 +25,21 @@ def request(path, expected, *, data=None, bearer=None, method=None):
     return json.loads(result) if result else None
 
 
-def fixture_admin_bearer():
-    def encode(data):
-        return base64.urlsafe_b64encode(data).rstrip(b"=")
-
-    claims = {"role": "service_role", "exp": int(time.time()) + 60}
-    data = encode(b'{"alg":"HS256","typ":"JWT"}') + b"." + encode(json.dumps(claims).encode())
-    signature = hmac.digest(os.environ["GOTRUE_JWT_SECRET"].encode(), data, "sha256")
-    return (data + b"." + encode(signature)).decode()
+def delivered_code(address):
+    mailbox = "http://127.0.0.1:3225/api/v1/"
+    for _ in range(20):
+        with urlopen(mailbox + "messages", timeout=3) as response:
+            messages = json.load(response)["messages"]
+        for message in messages or []:
+            if not any(recipient["Address"] == address for recipient in message["To"]):
+                continue
+            with urlopen(mailbox + "message/" + message["ID"], timeout=3) as response:
+                email = json.load(response)
+            match = re.search(r"AmuSlate fixture code: ([0-9]{6,10})\b", email["HTML"])
+            if match:
+                return match[1]
+        time.sleep(0.25)
+    raise AssertionError("No numeric sign-in code arrived in the disposable inbox")
 
 
 def main():
@@ -72,13 +77,8 @@ def main():
     assert sibling["user"]["id"] == user["id"]
     print("H2_DISPOSABLE_AUTH_LOCAL_LOGOUT_PASS")
 
-    link = request(
-        "/admin/generate_link",
-        {200},
-        data={"type": "magiclink", "email": login["email"]},
-        bearer=fixture_admin_bearer(),
-    )
-    code = {"type": "email", "email": login["email"], "token": link["email_otp"]}
+    request("/otp", {200}, data={"email": login["email"], "create_user": False})
+    code = {"type": "email", "email": login["email"], "token": delivered_code(login["email"])}
     exchanged = request("/verify", {200}, data=code)
     otp_access = exchanged["access_token"]
     otp_user = request("/user", {200}, bearer=otp_access)
@@ -90,7 +90,7 @@ def main():
         text=True,
         check=True,
     )
-    print("H2_DISPOSABLE_AUTH_EMAIL_CODE_PASS")
+    print("H2_DISPOSABLE_AUTH_EMAIL_DELIVERY_PASS")
 
 
 if __name__ == "__main__":

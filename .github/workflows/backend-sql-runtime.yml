@@ -75,16 +75,28 @@ jobs:
           psql -d handoff2_gotrue -v ON_ERROR_STOP=1 -c 'create schema auth'
           psql -d handoff2_gotrue -v ON_ERROR_STOP=1 -c 'alter database handoff2_gotrue set search_path to auth, public'
           export GOTRUE_JWT_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))')"
-          trap 'docker rm -f handoff2-gotrue >/dev/null 2>&1 || true' EXIT
+          fixture_templates="$(mktemp -d)"
+          printf '%s\n' '<p>AmuSlate fixture code: {{ .Token }}</p>' > "$fixture_templates/code.html"
+          python -m http.server 3226 --bind 127.0.0.1 --directory "$fixture_templates" > "$RUNNER_TEMP/auth-template.log" 2>&1 &
+          template_pid=$!
+          trap 'kill "$template_pid" 2>/dev/null || true; docker rm -f handoff2-gotrue handoff2-mailpit >/dev/null 2>&1 || true' EXIT
+          docker run --detach --name handoff2-mailpit --network host \
+            -e MP_SMTP_BIND_ADDR=127.0.0.1:3224 -e MP_UI_BIND_ADDR=127.0.0.1:3225 \
+            axllent/mailpit:v1.27.8
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused \
+            --max-time 4 http://127.0.0.1:3225/api/v1/messages -o /dev/null
           docker run --detach --name handoff2-gotrue --network host \
             -e GOTRUE_API_HOST=127.0.0.1 -e GOTRUE_API_PORT=3200 \
             -e API_EXTERNAL_URL=http://127.0.0.1:3200 -e GOTRUE_SITE_URL=http://127.0.0.1:3200 \
             -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_NAMESPACE=auth \
             -e 'GOTRUE_DB_DATABASE_URL=postgres://postgres:test-only@127.0.0.1:5432/handoff2_gotrue?sslmode=disable' \
-            -e GOTRUE_JWT_SECRET -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_ADMIN_ROLES=service_role \
+            -e GOTRUE_JWT_SECRET -e GOTRUE_JWT_AUD=authenticated \
             -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated -e GOTRUE_JWT_EXP=300 \
             -e GOTRUE_JWT_ISSUER=https://abcdefghijklmnopqrst.supabase.co/auth/v1 \
             -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_MAILER_AUTOCONFIRM=true \
+            -e GOTRUE_SMTP_HOST=127.0.0.1 -e GOTRUE_SMTP_PORT=3224 \
+            -e GOTRUE_SMTP_ADMIN_EMAIL=auth@example.com -e GOTRUE_SMTP_SENDER_NAME=AmuSlate \
+            -e GOTRUE_MAILER_TEMPLATES_MAGIC_LINK=http://127.0.0.1:3226/code.html \
             supabase/gotrue:v2.199.0
           curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-connrefused \
             --max-time 4 http://127.0.0.1:3200/health -o /dev/null || {
