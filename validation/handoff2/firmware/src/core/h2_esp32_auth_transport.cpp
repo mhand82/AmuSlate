@@ -1,4 +1,5 @@
 #include "amuslate/h2_esp32_auth_transport.h"
+#include "amuslate/h2_memory_diagnostics.h"
 
 #ifdef ARDUINO_ARCH_ESP32
 #include <HTTPClient.h>
@@ -66,6 +67,7 @@ int H2Esp32AuthTransport::postJson(const std::string& url, const std::string& pu
 int H2Esp32AuthTransport::perform(const std::string& url, const std::string& publishableKey,
                                 std::string_view bearer, bool get, const std::string* body,
                                 size_t responseLimit, std::string& response) {
+    [[maybe_unused]] const H2MemoryDiagnostics memory("auth_http");
     response.clear();
     const uint64_t trusted = trustedEpochSec();
     const auto wall = time(nullptr);

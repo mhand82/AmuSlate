@@ -34,6 +34,10 @@ void setup() {
     const auto pinStatus = pinStore.begin();
     kernel.switchUser("guest", true, "", 0);
     kernel.boot("guest", nullptr, 0);
+#ifdef AMUSLATE_H2_MEMORY_DIAGNOSTICS
+    amuslate::Checkpoint checkpoint;
+    kernel.queueMultiplayerMove("guest", checkpoint, {}, 0, 0);
+#endif
     moveSync.sendNext("guest", "00000000-0000-0000-0000-000000000001");
     ownership.setTracking("guest", false);
     if (pinStatus == amuslate::Status::Ok) {

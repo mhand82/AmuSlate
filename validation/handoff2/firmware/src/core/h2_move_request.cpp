@@ -1,6 +1,7 @@
 #include "amuslate/h2_move_request.h"
 #include "amuslate/h2_auth_kernel.h"
 #include "amuslate/h2_json_reader.h"
+#include "amuslate/h2_memory_diagnostics.h"
 
 #include <ArduinoJson.h>
 #include <cstddef>
@@ -140,6 +141,7 @@ bool readH2MoveRequestSeat(const OutboxItem& item, uint16_t& seat) {
 Status H2Kernel::queueMultiplayerMove(const std::string& actor, Checkpoint& checkpoint,
                                     std::string_view actionId, int32_t expectedVersion,
                                     uint64_t nowSec) {
+    [[maybe_unused]] const H2MemoryDiagnostics memory("move_queue");
     const auto access = accessStatus(actor);
     if (access != Status::Ok) return access;
     if (actor != checkpoint.ownerAccountId) return Status::AccountMismatch;

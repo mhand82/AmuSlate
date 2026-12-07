@@ -1,4 +1,5 @@
 #include "amuslate/h2_auth_kernel.h"
+#include "amuslate/h2_memory_diagnostics.h"
 
 #include <cstdio>
 #include <cstring>
@@ -40,6 +41,7 @@ bool H2Kernel::playable() const {
 }
 
 BootReport H2Kernel::boot(const std::string& account, const RtcResume* rtc, uint64_t nowSec) {
+    [[maybe_unused]] const H2MemoryDiagnostics memory("boot_recovery");
     bootAccount_.clear();
     BootReport report;
     if (account.empty() || account.size() > kMaxAcctLen) {
@@ -95,6 +97,7 @@ Status H2Kernel::loadMatch(const std::string& actor, const std::string& matchId,
 
 Status H2Kernel::saveMoveAndCheckpoint(const std::string& actor, Checkpoint& checkpoint,
                                        const OutboxItem* action, uint64_t nowSec) {
+    [[maybe_unused]] const H2MemoryDiagnostics memory("checkpoint_save");
     const auto status = accessStatus(actor);
     if (status != Status::Ok) return status;
     if (checkpoint.ownerAccountId != actor ||
@@ -113,6 +116,7 @@ Status H2Kernel::saveMoveAndCheckpoint(const std::string& actor, Checkpoint& che
 
 Status H2Kernel::applyServerAck(const std::string& actor, const AckInfo& ack,
                                Checkpoint& checkpoint) {
+    [[maybe_unused]] const H2MemoryDiagnostics memory("move_ack");
     const auto status = accessStatus(actor);
     if (status != Status::Ok) return status;
     if (ack.ownerAccountId != actor) return Status::AccountMismatch;
