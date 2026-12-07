@@ -333,8 +333,8 @@ int main() {
     assert(makeH2MoveRequest(invalid, action, 7, 55, publicOnly) == Status::Ok);
     assert(!deserializeJson(body, publicOnly.payloadJson) && body["p_private_state"].isNull());
     auto large = checkpoint;
-    const std::string publicText(11000, 'p');
-    const std::string privateText(7000, 's');
+    const std::string publicText(6000, 'p');
+    const std::string privateText(6000, 's');
     large.publicJson = "{ \"large\" : \"" + publicText + "\" }";
     large.privateJson = "{ \"secret\" : \"" + privateText + "\" }";
     OutboxItem largeMove;
@@ -344,6 +344,11 @@ int main() {
     assert(body["p_private_state"]["secret"].as<std::string>() == privateText);
     assert(largeMove.payloadJson.find("{\"large\":\"") != std::string::npos);
     assert(largeMove.payloadJson.size() < kMaxOutboxBytes);
+    auto parserLimited = large;
+    parserLimited.publicJson = "{\"large\":\"" + std::string(11000, 'p') + "\"}";
+    const auto previousBody = largeMove.payloadJson;
+    assert(makeH2MoveRequest(parserLimited, action, 7, 55, largeMove) == Status::TooLarge);
+    assert(largeMove.payloadJson == previousBody);
     std::cout << "H2_LARGE_MOVE_REQUEST_PASS\n";
 
     Files files;
