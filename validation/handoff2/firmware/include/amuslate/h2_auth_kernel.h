@@ -32,6 +32,10 @@ public:
     Status applyServerAck(const std::string& actor, const AckInfo& ack, Checkpoint& checkpoint);
     Status nextPendingMove(const std::string& actor, const std::string& matchId,
                            OutboxItem& out) const;
+    Status writeSdExportSlice(const std::string& actor, const std::string& name,
+                              const uint8_t* data, size_t length, uint64_t offset);
+    Status finishSdExport(const std::string& actor, const std::string& name,
+                          uint32_t size, uint32_t crc);
     Status prepareSleep(const std::string& actor, const Checkpoint* foreground,
                         uint64_t nowSec, RtcResume& outRtc);
     Status switchUser(const std::string& account, bool guest, const std::string& pin,

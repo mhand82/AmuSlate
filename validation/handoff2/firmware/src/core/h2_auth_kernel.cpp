@@ -128,6 +128,20 @@ Status H2Kernel::nextPendingMove(const std::string& actor, const std::string& ma
     return repo_.nextPendingMove(actor, matchId, out);
 }
 
+Status H2Kernel::writeSdExportSlice(const std::string& actor, const std::string& name,
+                                   const uint8_t* data, size_t length, uint64_t offset) {
+    const auto status = accessStatus(actor);
+    if (status != Status::Ok) return status;
+    return repo_.writeSdSlice(actor, true, name, data, length, offset);
+}
+
+Status H2Kernel::finishSdExport(const std::string& actor, const std::string& name,
+                               uint32_t size, uint32_t crc) {
+    const auto status = accessStatus(actor);
+    if (status != Status::Ok) return status;
+    return repo_.finishSdExport(actor, name, size, crc);
+}
+
 Status H2Kernel::prepareSleep(const std::string& actor, const Checkpoint* foreground,
                               uint64_t nowSec, RtcResume& outRtc) {
     outRtc = RtcResume{};

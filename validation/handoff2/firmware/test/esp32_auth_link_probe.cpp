@@ -1,5 +1,7 @@
 #include "amuslate/h2_esp32_auth_transport.h"
 #include "amuslate/h2_esp32_pin_store.h"
+#include "amuslate/h2_esp32_sd.h"
+#include "amuslate/amuslate_config.h"
 #include "amuslate/h2_littlefs_files.h"
 #include "amuslate/h2_persistent_storage.h"
 
@@ -8,7 +10,10 @@
 namespace {
 amuslate::H2LittleFsFiles files;
 amuslate::H2Esp32PinStore pinStore;
-amuslate::H2PersistentStorage storage(files, &pinStore);
+amuslate::core::ResourceCoordinator resources;
+amuslate::H2Esp32Sd card(SPI, amuslate::config::kPinSdCs);
+amuslate::H2SdFiles sd(card, resources, 1);
+amuslate::H2PersistentStorage storage(files, &pinStore, &sd);
 amuslate::H2Esp32AuthTransport transport(nullptr);
 amuslate::H2SupabaseAuth auth(transport, {}, {});
 amuslate::H2PlayerSession session(storage, auth);

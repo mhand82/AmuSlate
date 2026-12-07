@@ -30,5 +30,8 @@ virtual Status rebuildOutbox(const std::string&)=0;
 virtual Status saveCloudRecord(const std::string&,const CloudSyncRecord&)=0;
 virtual Status loadCloudRecord(const std::string&,const std::string&,const std::string&,CloudSyncRecord&) const=0;
 virtual Status writeSdSlice(const std::string&,bool,const std::string&,const uint8_t*,size_t,uint64_t)=0;
+virtual Status finishSdExport(const std::string&, const std::string&, uint32_t, uint32_t) {
+ return Status::NoMedia;
+}
 virtual Status runLifecycleOp(const std::string&,const std::string&,CleanupOp,bool=false)=0;
 };}

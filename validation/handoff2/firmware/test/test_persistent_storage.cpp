@@ -507,4 +507,126 @@ static void testImmutableMoveReplay() {
     std::cout << "H2_IMMUTABLE_MOVE_REPLAY_PASS\n";
 }
 
-int main(){testKernelGates();testVerifiedPlayerSession();testPinRetryDurability();testProtectedPinLifecycle();testImmutableMoveReplay();std::map<std::string,std::string> disk;Fake f(disk);H2PersistentStorage r(f);Checkpoint c;c.ownerAccountId="alice";c.matchId="match";c.publicJson="state";assert(r.saveCheckpoint("alice",c)==Status::NotMounted);assert(r.mount()==Status::Ok);assert(r.saveCheckpoint("alice",c)==Status::Ok);OutboxItem x;x.ownerAccountId="alice";x.matchId="match";x.actionId="a";x.payloadJson="move";f.failCommitRemove=true;assert(r.commitAtomic("alice",c,&x)==Status::IoFail);assert(!r.isMounted());Checkpoint got;assert(r.loadCheckpoint("alice","match",got)==Status::IoFail);Fake reboot(disk);H2PersistentStorage next(reboot);assert(next.mount()==Status::Ok);assert(next.loadCheckpoint("alice","match",got)==Status::Ok);std::vector<OutboxItem> v;assert(next.listOutbox("alice",v)==Status::Ok&&v.size()==1);assert(next.listOutbox("bob",v)==Status::Ok&&v.empty());next.setOtaFreeze(true);assert(next.saveCheckpoint("alice",c)==Status::OtaFreeze);next.setOtaFreeze(false);AckInfo ack;ack.ownerAccountId="alice";ack.matchId="match";ack.actionId="a";ack.accepted=true;ack.serverVersion=1;assert(next.applyAck("alice",ack,&got)==Status::Ok);assert(next.saveCheckpoint("alice",c)==Status::BadVersion);c.ackedCloudVersion=1;assert(next.saveCheckpoint("alice",c)==Status::Ok);assert(next.listOutbox("alice",v)==Status::Ok&&v.empty());CloudSyncRecord cloud;cloud.ownerAccountId="alice";cloud.gameId="game";cloud.saveId="save";cloud.localRev=UINT64_MAX;cloud.cloudRev=42;cloud.conflict=true;cloud.hasPrivate=true;assert(next.saveCloudRecord("alice",cloud)==Status::Ok);assert(next.saveCloudRecord("bob",cloud)==Status::AccountMismatch);CloudSyncRecord gotCloud;H2PersistentStorage again(reboot);assert(again.mount()==Status::Ok);assert(again.loadCloudRecord("alice","game","save",gotCloud)==Status::Ok&&gotCloud.localRev==UINT64_MAX&&gotCloud.cloudRev==42&&gotCloud.conflict&&gotCloud.hasPrivate);assert(again.loadCloudRecord("bob","game","save",gotCloud)==Status::NotFound);assert(again.loadCloudRecord("alice","../game","save",gotCloud)==Status::BadArg);reboot.fail=3;cloud.cloudRev=43;assert(again.saveCloudRecord("alice",cloud)==Status::IoFail);reboot.fail=0;assert(again.loadCloudRecord("alice","game","save",gotCloud)==Status::Ok&&gotCloud.cloudRev==42);again.setOtaFreeze(true);assert(again.saveCloudRecord("alice",cloud)==Status::OtaFreeze);again.setOtaFreeze(false);reboot.cap=131072;assert(again.saveCloudRecord("alice",cloud)==Status::NoSpace);reboot.cap=1048576;disk["/h2s_5_alice_4_game_save"].back()^=1;assert(again.loadCloudRecord("alice","game","save",gotCloud)==Status::BadCrc);std::cout<<"H2_DURABLE_CLOUD_METADATA_PASS\n";for(int i=0;i<7;++i){c.matchId="extra"+std::to_string(i);assert(again.saveCheckpoint("alice",c)==Status::Ok);}c.matchId="ninth";assert(again.saveCheckpoint("alice",c)==Status::NoSpace);x.matchId=c.matchId;assert(again.commitAtomic("alice",c,&x)==Status::NoSpace);c.matchId="match";assert(again.saveCheckpoint("alice",c)==Status::Ok);H2PersistentStorage full(reboot);assert(full.mount()==Status::Ok);c.matchId="ninth";assert(full.saveCheckpoint("alice",c)==Status::NoSpace);std::cout<<"H2_PERSISTENT_SLOT_CAP_PASS\n";c.matchId="match.bak";assert(full.saveCheckpoint("alice",c)==Status::BadArg);assert(full.runLifecycleOp("bob","alice",CleanupOp::RemoveAccountFromConsole)==Status::AccountMismatch);c.matchId="match";x.matchId=c.matchId;assert(full.enqueueOutbox("alice",x)==Status::Ok);assert(full.runLifecycleOp("alice","alice",CleanupOp::RemoveAccountFromConsole)==Status::AuthRequired);assert(full.applyAck("alice",ack,nullptr)==Status::Ok);reboot.failCleanup=true;assert(full.runLifecycleOp("alice","alice",CleanupOp::RemoveAccountFromConsole)==Status::IoFail);assert(!full.isMounted());reboot.failCleanup=false;H2PersistentStorage cleaned(reboot);assert(cleaned.mount()==Status::Ok);assert(cleaned.loadCheckpoint("alice","match",got)==Status::NotFound);assert(cleaned.loadCloudRecord("alice","game","save",gotCloud)==Status::NotFound);c.ownerAccountId="bob";assert(cleaned.saveCheckpoint("bob",c)==Status::Ok);assert(cleaned.runLifecycleOp("alice","alice",CleanupOp::RemoveAccountFromConsole)==Status::Ok);assert(cleaned.loadCheckpoint("bob","match",got)==Status::Ok);std::cout<<"H2_DURABLE_CLEANUP_PASS\n";disk["/h2txn"]="bad";H2PersistentStorage broken(reboot);assert(broken.mount()==Status::Corrupted&&!broken.isMounted());std::cout<<"H2_PERSISTENT_INTERFACE_RECOVERY_PASS\n";}
+class TestSdBackend final : public IH2SdBackend {
+public:
+    std::map<std::string, std::string> files;
+    bool present = false;
+    bool tear = false;
+    bool failPublish = false;
+    Status mount() override { return present ? Status::Ok : Status::NoMedia; }
+    Status size(const std::string& path, uint32_t& bytes) override {
+        if (!present) return Status::NoMedia;
+        const auto found = files.find(path);
+        if (found == files.end()) return Status::NotFound;
+        bytes = found->second.size();
+        return Status::Ok;
+    }
+    Status read(const std::string& path, uint32_t offset, uint8_t* data, size_t length) override {
+        uint32_t bytes = 0;
+        const auto status = size(path, bytes);
+        if (status != Status::Ok) return status;
+        if (offset > bytes || length > bytes - offset) return Status::BadArg;
+        std::memcpy(data, files.at(path).data() + offset, length);
+        return Status::Ok;
+    }
+    Status append(const std::string& path, const uint8_t* data, size_t length) override {
+        if (!present) return Status::NoMedia;
+        files[path].append(reinterpret_cast<const char*>(data), tear ? length / 2 : length);
+        if (!tear) return Status::Ok;
+        present = false;
+        return Status::IoFail;
+    }
+    Status remove(const std::string& path) override {
+        if (!present) return Status::NoMedia;
+        return files.erase(path) ? Status::Ok : Status::NotFound;
+    }
+    Status makeDirectory(const std::string&) override { return present ? Status::Ok : Status::NoMedia; }
+    Status publishNew(const std::string& stage, const std::string& path) override {
+        if (!present) return Status::NoMedia;
+        if (failPublish) return Status::IoFail;
+        if (!files.count(stage) || files.count(path)) return Status::BadArg;
+        files[path] = files.at(stage);
+        files.erase(stage);
+        return Status::Ok;
+    }
+};
+
+static void testSdIsolationAndRecovery() {
+    std::map<std::string, std::string> disk;
+    Fake littlefs(disk);
+    TestSdBackend card;
+    core::ResourceCoordinator bus;
+    H2SdFiles sd(card, bus, 1);
+    H2PersistentStorage repo(littlefs, nullptr, &sd);
+    TestSession session;
+    H2Kernel kernel(repo, session);
+    assert(sd.mount() == Status::NoMedia);
+    assert(kernel.boot("alice", nullptr, 1).canPlay);
+    Checkpoint checkpoint;
+    checkpoint.ownerAccountId = "alice";
+    checkpoint.matchId = "match";
+    checkpoint.publicJson = "{}";
+    OutboxItem move;
+    move.ownerAccountId = "alice";
+    move.matchId = "match";
+    move.actionId = "action";
+    move.payloadJson = "{}";
+    assert(kernel.saveMoveAndCheckpoint("alice", checkpoint, &move, 1) == Status::Ok);
+    const auto critical = disk;
+
+    const uint8_t data[] = {'g', 'a', 'm', 'e', 'd', 'a', 't', 'a'};
+    const uint32_t crc = computeCrc32(data, sizeof(data));
+    assert(kernel.writeSdExportSlice("alice", "archive.bin", data, 4, 0) == Status::NoMedia);
+    card.present = true;
+    assert(sd.mount() == Status::Ok);
+    assert(kernel.writeSdExportSlice("bob", "archive.bin", data, 4, 0) == Status::AccountMismatch);
+    assert(kernel.writeSdExportSlice("alice", "../archive.bin", data, 4, 0) == Status::PathTraversal);
+    assert(kernel.writeSdExportSlice("alice", "archive.part", data, 4, 0) == Status::PathTraversal);
+    assert(kernel.writeSdExportSlice("alice", "ARCHIVE.BIN", data, 4, 0) == Status::PathTraversal);
+    assert(kernel.writeSdExportSlice("alice", "archive.bin", data, 4, UINT64_MAX) == Status::TooLarge);
+    {
+        core::ScopedResourceGuard display(bus, 1, ResourceId::DisplaySpi);
+        assert(display.ok());
+        assert(kernel.writeSdExportSlice("alice", "archive.bin", data, 4, 0) == Status::IoFail);
+    }
+    repo.setOtaFreeze(true);
+    assert(kernel.writeSdExportSlice("alice", "archive.bin", data, 4, 0) == Status::OtaFreeze);
+    repo.setOtaFreeze(false);
+    assert(kernel.writeSdExportSlice("alice", "archive.bin", data, 4, 0) == Status::Ok);
+    card.tear = true;
+    assert(kernel.writeSdExportSlice("alice", "archive.bin", data + 4, 4, 4) == Status::IoFail);
+    assert(kernel.finishSdExport("alice", "archive.bin", 8, crc) == Status::NoMedia);
+    assert(disk == critical);
+    Checkpoint found;
+    assert(kernel.loadMatch("alice", "match", found) == Status::Ok);
+    std::vector<OutboxItem> queued;
+    assert(repo.listOutbox("alice", queued) == Status::Ok && queued.size() == 1);
+
+    card.present = true;
+    card.tear = false;
+    assert(sd.mount() == Status::Ok);
+    assert(kernel.writeSdExportSlice("alice", "archive.bin", data + 4, 4, 4) == Status::BadVersion);
+    assert(kernel.finishSdExport("alice", "archive.bin", 8, crc) == Status::BadVersion);
+    assert(kernel.writeSdExportSlice("alice", "archive.bin", data, 8, 0) == Status::Ok);
+    assert(kernel.finishSdExport("alice", "archive.bin", 8, crc ^ 1) == Status::BadCrc);
+    card.failPublish = true;
+    assert(kernel.finishSdExport("alice", "archive.bin", 8, crc) == Status::IoFail);
+    assert(card.files.count("/amuslate/exports/alice/archive.bin.part") == 1);
+    card.failPublish = false;
+    H2PersistentStorage restarted(littlefs, nullptr, &sd);
+    H2Kernel restored(restarted, session);
+    assert(restored.boot("alice", nullptr, 2).canPlay);
+    assert(restored.finishSdExport("alice", "archive.bin", 8, crc) == Status::Ok);
+    assert(restored.finishSdExport("alice", "archive.bin", 8, crc) == Status::Ok);
+    assert(restored.writeSdExportSlice("alice", "archive.bin", data, 8, 0) == Status::BadArg);
+    assert(card.files.at("/amuslate/exports/alice/archive.bin") == "gamedata");
+    assert(disk == critical);
+
+    card.files["/amuslate/content/test.dat"] = "abcdef";
+    uint8_t slice[3]{};
+    assert(sd.readContent("test.dat", 2, slice, sizeof(slice)) == Status::Ok);
+    assert(std::memcmp(slice, "cde", sizeof(slice)) == 0);
+    assert(sd.readContent("../test.dat", 0, slice, sizeof(slice)) == Status::PathTraversal);
+    std::cout << "H2_SD_ISOLATION_AND_RECOVERY_PASS\n";
+}
+int main(){testSdIsolationAndRecovery();testKernelGates();testVerifiedPlayerSession();testPinRetryDurability();testProtectedPinLifecycle();testImmutableMoveReplay();std::map<std::string,std::string> disk;Fake f(disk);H2PersistentStorage r(f);Checkpoint c;c.ownerAccountId="alice";c.matchId="match";c.publicJson="state";assert(r.saveCheckpoint("alice",c)==Status::NotMounted);assert(r.mount()==Status::Ok);assert(r.saveCheckpoint("alice",c)==Status::Ok);OutboxItem x;x.ownerAccountId="alice";x.matchId="match";x.actionId="a";x.payloadJson="move";f.failCommitRemove=true;assert(r.commitAtomic("alice",c,&x)==Status::IoFail);assert(!r.isMounted());Checkpoint got;assert(r.loadCheckpoint("alice","match",got)==Status::IoFail);Fake reboot(disk);H2PersistentStorage next(reboot);assert(next.mount()==Status::Ok);assert(next.loadCheckpoint("alice","match",got)==Status::Ok);std::vector<OutboxItem> v;assert(next.listOutbox("alice",v)==Status::Ok&&v.size()==1);assert(next.listOutbox("bob",v)==Status::Ok&&v.empty());next.setOtaFreeze(true);assert(next.saveCheckpoint("alice",c)==Status::OtaFreeze);next.setOtaFreeze(false);AckInfo ack;ack.ownerAccountId="alice";ack.matchId="match";ack.actionId="a";ack.accepted=true;ack.serverVersion=1;assert(next.applyAck("alice",ack,&got)==Status::Ok);assert(next.saveCheckpoint("alice",c)==Status::BadVersion);c.ackedCloudVersion=1;assert(next.saveCheckpoint("alice",c)==Status::Ok);assert(next.listOutbox("alice",v)==Status::Ok&&v.empty());CloudSyncRecord cloud;cloud.ownerAccountId="alice";cloud.gameId="game";cloud.saveId="save";cloud.localRev=UINT64_MAX;cloud.cloudRev=42;cloud.conflict=true;cloud.hasPrivate=true;assert(next.saveCloudRecord("alice",cloud)==Status::Ok);assert(next.saveCloudRecord("bob",cloud)==Status::AccountMismatch);CloudSyncRecord gotCloud;H2PersistentStorage again(reboot);assert(again.mount()==Status::Ok);assert(again.loadCloudRecord("alice","game","save",gotCloud)==Status::Ok&&gotCloud.localRev==UINT64_MAX&&gotCloud.cloudRev==42&&gotCloud.conflict&&gotCloud.hasPrivate);assert(again.loadCloudRecord("bob","game","save",gotCloud)==Status::NotFound);assert(again.loadCloudRecord("alice","../game","save",gotCloud)==Status::BadArg);reboot.fail=3;cloud.cloudRev=43;assert(again.saveCloudRecord("alice",cloud)==Status::IoFail);reboot.fail=0;assert(again.loadCloudRecord("alice","game","save",gotCloud)==Status::Ok&&gotCloud.cloudRev==42);again.setOtaFreeze(true);assert(again.saveCloudRecord("alice",cloud)==Status::OtaFreeze);again.setOtaFreeze(false);reboot.cap=131072;assert(again.saveCloudRecord("alice",cloud)==Status::NoSpace);reboot.cap=1048576;disk["/h2s_5_alice_4_game_save"].back()^=1;assert(again.loadCloudRecord("alice","game","save",gotCloud)==Status::BadCrc);std::cout<<"H2_DURABLE_CLOUD_METADATA_PASS\n";for(int i=0;i<7;++i){c.matchId="extra"+std::to_string(i);assert(again.saveCheckpoint("alice",c)==Status::Ok);}c.matchId="ninth";assert(again.saveCheckpoint("alice",c)==Status::NoSpace);x.matchId=c.matchId;assert(again.commitAtomic("alice",c,&x)==Status::NoSpace);c.matchId="match";assert(again.saveCheckpoint("alice",c)==Status::Ok);H2PersistentStorage full(reboot);assert(full.mount()==Status::Ok);c.matchId="ninth";assert(full.saveCheckpoint("alice",c)==Status::NoSpace);std::cout<<"H2_PERSISTENT_SLOT_CAP_PASS\n";c.matchId="match.bak";assert(full.saveCheckpoint("alice",c)==Status::BadArg);assert(full.runLifecycleOp("bob","alice",CleanupOp::RemoveAccountFromConsole)==Status::AccountMismatch);c.matchId="match";x.matchId=c.matchId;assert(full.enqueueOutbox("alice",x)==Status::Ok);assert(full.runLifecycleOp("alice","alice",CleanupOp::RemoveAccountFromConsole)==Status::AuthRequired);assert(full.applyAck("alice",ack,nullptr)==Status::Ok);reboot.failCleanup=true;assert(full.runLifecycleOp("alice","alice",CleanupOp::RemoveAccountFromConsole)==Status::IoFail);assert(!full.isMounted());reboot.failCleanup=false;H2PersistentStorage cleaned(reboot);assert(cleaned.mount()==Status::Ok);assert(cleaned.loadCheckpoint("alice","match",got)==Status::NotFound);assert(cleaned.loadCloudRecord("alice","game","save",gotCloud)==Status::NotFound);c.ownerAccountId="bob";assert(cleaned.saveCheckpoint("bob",c)==Status::Ok);assert(cleaned.runLifecycleOp("alice","alice",CleanupOp::RemoveAccountFromConsole)==Status::Ok);assert(cleaned.loadCheckpoint("bob","match",got)==Status::Ok);std::cout<<"H2_DURABLE_CLEANUP_PASS\n";disk["/h2txn"]="bad";H2PersistentStorage broken(reboot);assert(broken.mount()==Status::Corrupted&&!broken.isMounted());std::cout<<"H2_PERSISTENT_INTERFACE_RECOVERY_PASS\n";}

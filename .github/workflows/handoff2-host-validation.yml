@@ -27,7 +27,7 @@ jobs:
           "$RUNNER_TEMP/test_supabase_auth"
           g++ -std=c++17 -Wall -Wextra -Werror -Iinclude -isystem "$RUNNER_TEMP/ArduinoJson/src" \
             test/test_move_request.cpp src/core/h2_move_request.cpp src/core/h2_move_sync.cpp src/core/h2_device_ownership.cpp src/core/h2_auth_kernel.cpp src/core/h2_player_session.cpp \
-            src/core/h2_record.cpp src/core/checkpoint_serialization.cpp -o "$RUNNER_TEMP/test_move_request"
+            src/core/h2_record.cpp src/core/checkpoint_serialization.cpp src/core/h2_sd_files.cpp src/core/resource_coordinator.cpp -o "$RUNNER_TEMP/test_move_request"
           "$RUNNER_TEMP/test_move_request"
   esp32-auth-link-probe:
     runs-on: ubuntu-24.04

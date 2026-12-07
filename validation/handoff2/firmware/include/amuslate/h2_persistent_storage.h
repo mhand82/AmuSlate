@@ -1,11 +1,13 @@
 #pragma once
 #include "h2_storage.h"
 #include "h2_transaction_files.h"
+#include "h2_sd_files.h"
 namespace amuslate {
 // Single writer; no volatile persistence fallback. Unsupported operations fail closed.
 class H2PersistentStorage final : public IH2Storage {
  H2DurableFiles& fs; H2CheckpointFiles saves; mutable H2TransactionFiles tx;
  IH2AccountCredentialsCleanup* credentialCleanup;
+ H2SdFiles* sdFiles;
  bool mounted=false, frozen=false;
  static bool cloudId(const std::string& s,size_t max){if(s.empty()||s.size()>max||s=="."||s=="..")return false;for(char c:s)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='-'||c=='.'))return false;return true;}
  static std::string cloudPath(const std::string& a,const std::string& g,const std::string& i){return "/h2s_"+std::to_string(a.size())+"_"+a+"_"+std::to_string(g.size())+"_"+g+"_"+i;}
@@ -35,8 +37,9 @@ class H2PersistentStorage final : public IH2Storage {
  }
  Status gate(bool write=false) const {if(!mounted)return Status::NotMounted;if(journalState()!=JournalState::None)return Status::IoFail;if(write&&frozen)return Status::OtaFreeze;return Status::Ok;}
 public:
- explicit H2PersistentStorage(H2DurableFiles& f, IH2AccountCredentialsCleanup* cleanup=nullptr)
-     :fs(f),saves(f),tx(f),credentialCleanup(cleanup){}
+ explicit H2PersistentStorage(H2DurableFiles& f, IH2AccountCredentialsCleanup* cleanup=nullptr,
+                              H2SdFiles* sd=nullptr)
+     :fs(f),saves(f),tx(f),credentialCleanup(cleanup),sdFiles(sd){}
  Status mount() override {mounted=false;if(!fs.mount())return Status::IoFail;auto s=tx.recover();if(s==Status::Ok)s=recoverCleanup();mounted=s==Status::Ok;return s;}
  bool isMounted() const override{return gate()==Status::Ok;}
  void setOtaFreeze(bool f) override{frozen=f;}
@@ -115,7 +118,18 @@ public:
   auto st=gate();if(st!=Status::Ok)return st;if(!cloudIds(a,g,i))return Status::BadArg;auto path=cloudPath(a,g,i);if(!fs.exists(path))return Status::NotFound;std::string s;if(!fs.read(path,s,cloudLimit))return Status::IoFail;if(s.size()<32||s.compare(0,4,"H2S1"))return Status::Corrupted;
   size_t p=s.size()-4;if(getCloud(s,p,4)!=cloudCrc(s,s.size()-4))return Status::BadCrc;p=4;auto al=getCloud(s,p,1),gl=getCloud(s,p,1),il=getCloud(s,p,1);CloudSyncRecord r;r.schemaVer=getCloud(s,p,4);r.localRev=getCloud(s,p,8);r.cloudRev=getCloud(s,p,8);auto flags=getCloud(s,p,1);if(r.schemaVer!=1)return Status::BadVersion;if(flags>3||p+al+gl+il+4!=s.size())return Status::Corrupted;r.ownerAccountId=s.substr(p,al);p+=al;r.gameId=s.substr(p,gl);p+=gl;r.saveId=s.substr(p,il);if(r.ownerAccountId!=a||r.gameId!=g||r.saveId!=i)return Status::AccountMismatch;r.conflict=flags&1;r.hasPrivate=flags&2;out=std::move(r);return Status::Ok;
  }
- Status writeSdSlice(const std::string&,bool,const std::string&,const uint8_t*,size_t,uint64_t) override{return Status::NoMedia;}
+ Status writeSdSlice(const std::string& account, bool mediaPresent, const std::string& name,
+                     const uint8_t* data, size_t length, uint64_t offset) override {
+  const auto status=gate(true);
+  if(status!=Status::Ok)return status;
+  return sdFiles&&mediaPresent?sdFiles->writeExport(account,name,offset,data,length):Status::NoMedia;
+ }
+ Status finishSdExport(const std::string& account, const std::string& name,
+                       uint32_t size, uint32_t crc) override {
+  const auto status=gate(true);
+  if(status!=Status::Ok)return status;
+  return sdFiles?sdFiles->finishExport(account,name,size,crc):Status::NoMedia;
+ }
  Status runLifecycleOp(const std::string& a,const std::string& b,CleanupOp op,bool fail=false) override {auto s=gate(true);if(s!=Status::Ok)return s;if(a!=b)return Status::AccountMismatch;if(!cloudId(a,kMaxAcctLen))return Status::BadArg;if(fail)return Status::IoFail;if(op==CleanupOp::LogoutKeepSaves)return Status::Ok;if(op!=CleanupOp::RemoveAccountFromConsole)return Status::AuthRequired;
   for(size_t i=0;i<kMaxOutboxEntries;i++){OutboxItem x;s=tx.read(a,i,x);if(s==Status::Ok)return Status::AuthRequired;if(s!=Status::NotFound&&s!=Status::AccountMismatch)return s;}
   auto admission=checkAdmission(a,0,0,false,false);if(!admission.ok)return admission.code;std::string raw=(credentialCleanup?"H2L2":"H2L1")+a;putCloud(raw,cloudCrc(raw,raw.size()),4);if(!durableReplace(fs,"/h2cleanup",raw,80))return Status::IoFail;return recoverCleanup();}
