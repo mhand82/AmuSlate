@@ -71,7 +71,8 @@ jobs:
           normal = Path(".pio/build/esp32dev/firmware.bin").read_bytes()
           diagnostic = Path(".pio/build/esp32dev-memory/firmware.bin").read_bytes()
           assert b"H2MEM" not in normal
-          assert all(label in diagnostic for label in labels)
+          missing = [label.decode() for label in labels if label not in diagnostic]
+          assert not missing, f"Missing diagnostic labels: {missing}"
           print("H2_MEMORY_DIAGNOSTICS_LINK_PASS")
           PY
       - name: Build the ESP32 LittleFS memory bench

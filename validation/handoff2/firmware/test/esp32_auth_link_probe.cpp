@@ -49,6 +49,11 @@ void setup() {
 #ifdef AMUSLATE_H2_MEMORY_DIAGNOSTICS
     amuslate::Checkpoint checkpoint;
     kernel.queueMultiplayerMove("guest", checkpoint, {}, 0, 0);
+    const std::array<uint8_t, amuslate::kH2PinSaltBytes> salt{};
+    std::array<uint8_t, amuslate::kH2PinDigestBytes> digest{};
+    pinStore.derivePin("000000", salt.data(), digest.data());
+    protectedPin.enroll("00000000-0000-0000-0000-000000000001", "000000", session);
+    protectedPin.verify("00000000-0000-0000-0000-000000000001", "000000");
 #endif
     moveSync.sendNext("guest", "00000000-0000-0000-0000-000000000001");
     ownership.setTracking("guest", false);
