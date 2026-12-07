@@ -48,3 +48,7 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -f validation/handoff2/supabase/review-drafts/handoff2_device_credential_revocation.sql
           psql -v ON_ERROR_STOP=1 -f validation/handoff2/supabase/tests/handoff2_device_ownership_runtime.sql
+      - name: Verify targeted device transfer and historical location isolation
+        run: |
+          psql -v ON_ERROR_STOP=1 -f validation/handoff2/supabase/review-drafts/handoff2_device_transfer.sql
+          psql -v ON_ERROR_STOP=1 -f validation/handoff2/supabase/tests/handoff2_device_transfer_runtime.sql
