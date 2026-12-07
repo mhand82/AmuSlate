@@ -87,5 +87,30 @@ jobs:
           assert b"H2BENCH_LITTLEFS_WORKLOAD_PASS" not in diagnostic
           print("H2_LITTLEFS_BENCH_LINK_PASS")
           PY
+      - name: Verify the HTTPS fixture and build the ESP32 TLS bench
+        working-directory: validation/handoff2/firmware
+        run: |
+          fixture_dir="$(mktemp -d)"
+          trap 'rm -f include/h2_tls_bench.local.h' EXIT
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+            -addext subjectAltName=DNS:localhost \
+            -keyout "$fixture_dir/key.pem" -out "$fixture_dir/cert.pem"
+          python test/h2_tls_fixture.py --self-test --port 0 \
+            --cert "$fixture_dir/cert.pem" --key "$fixture_dir/key.pem"
+          cat > include/h2_tls_bench.local.h <<'CPP'
+          constexpr char kBenchSsid[] = "compile-only-fixture";
+          constexpr char kBenchPassword[] = "";
+          constexpr char kBenchBaseUrl[] = "https://localhost:3443";
+          constexpr char kBenchWrongHostUrl[] = "https://127.0.0.1:3443";
+          constexpr char kBenchCaPem[] = "compile-only-fixture";
+          constexpr uint64_t kBenchUtc = 1800000000;
+          CPP
+          "$RUNNER_TEMP/amuslate-platformio/bin/pio" run -e esp32dev-tls-bench
+          python - <<'PY'
+          from pathlib import Path
+          image = Path(".pio/build/esp32dev-tls-bench/firmware.bin").read_bytes()
+          assert b"H2TLS_BENCH_PASS" in image and b"auth_http" in image
+          print("H2_TLS_BENCH_LINK_PASS")
+          PY
   backend-receipts:
     uses: ./.github/workflows/backend-sql-runtime.yml
