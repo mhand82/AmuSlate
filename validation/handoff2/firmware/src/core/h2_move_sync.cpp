@@ -6,6 +6,11 @@
 
 namespace amuslate {
 
+Status H2MoveSync::sendNext(const std::string& match) {
+    const auto account = session_.verifiedAccount();
+    return account.empty() ? Status::AuthRequired : sendNext(account, match);
+}
+
 Status H2MoveSync::sendNext(const std::string& actor, const std::string& match) {
     if (&kernel_.session_ != &session_ || !session_.canAccess(actor) ||
         session_.isGuestSession() || session_.credentialSize_ == 0) return Status::AuthRequired;

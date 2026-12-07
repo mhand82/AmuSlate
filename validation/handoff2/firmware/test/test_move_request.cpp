@@ -212,9 +212,13 @@ void testMoveTransport() {
     MoveTransport wire;
     H2MoveSync sync(kernel, session, wire);
     assert(sync.sendNext(account, match) == Status::AuthRequired && wire.calls == 0);
+    assert(sync.sendNext(match) == Status::AuthRequired && wire.calls == 0);
+    assert(kernel.switchUser("guest", true, "", 99) == Status::Ok);
+    assert(kernel.boot("guest", nullptr, 99).canPlay);
+    assert(sync.sendNext(match) == Status::AuthRequired && wire.calls == 0);
+    assert(kernel.logoutUser() == Status::Ok);
     assert(session.signIn("fixture-player") == Status::Ok);
     assert(sync.sendNext(account, match) == Status::AuthRequired && wire.calls == 0);
-    assert(!storage.isMounted());
     assert(kernel.boot(account, nullptr, 100).canPlay);
     Checkpoint checkpoint;
     checkpoint.ownerAccountId = account;
@@ -229,7 +233,7 @@ void testMoveTransport() {
     storage.setOtaFreeze(true);
     assert(sync.sendNext(account, match) == Status::OtaFreeze && wire.calls == 0);
     storage.setOtaFreeze(false);
-    assert(sync.sendNext(account, match) == Status::IoFail);
+    assert(sync.sendNext(match) == Status::IoFail);
     assert(kernel.nextPendingMove(account, match, pending) == Status::Ok);
     wire.http = 200;
     const auto ackStart = "{\"match_id\":\"" + std::string(match) + "\",\"action_id\":\"";
@@ -249,7 +253,7 @@ void testMoveTransport() {
     assert(sync.sendNext(account, match) == Status::OtaFreeze && wire.calls == 4);
     assert(files.exists("/h2ack") && files.exists("/h2o_0"));
     storage.setOtaFreeze(false);
-    assert(sync.sendNext(account, match) == Status::NotFound && wire.calls == 4);
+    assert(sync.sendNext(match) == Status::NotFound && wire.calls == 4);
     assert(!files.exists("/h2ack") && !files.exists("/h2o_0"));
     assert(kernel.playable());
     assert(kernel.nextPendingMove(account, match, pending) == Status::NotFound);

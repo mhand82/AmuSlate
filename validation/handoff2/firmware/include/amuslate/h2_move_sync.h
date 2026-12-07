@@ -15,6 +15,7 @@ class H2MoveSync final {
 public:
     H2MoveSync(H2Kernel& kernel, H2PlayerSession& session, IH2MoveTransport& transport)
         : kernel_(kernel), session_(session), transport_(transport) {}
+    Status sendNext(const std::string& match);
     Status sendNext(const std::string& actor, const std::string& match);
     static constexpr size_t kResponseLimit = 1024;
 

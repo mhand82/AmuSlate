@@ -11,9 +11,11 @@ namespace amuslate {
 class H2Esp32Console {
 public:
     H2Esp32Console(IH2Storage& storage, const char* trustedCaPem,
-                   std::string_view projectRef, std::string_view publishableKey)
-        : transport_(trustedCaPem), auth_(transport_, projectRef, publishableKey),
-          session_(storage, auth_), kernel_(storage, session_), startup_(kernel_, session_) {}
+                   std::string_view projectRef, std::string_view publishableKey,
+                   bool enableReviewedMoveRpc = false)
+        : transport_(trustedCaPem), auth_(transport_, projectRef, publishableKey, enableReviewedMoveRpc),
+          session_(storage, auth_), kernel_(storage, session_), startup_(kernel_, session_),
+          moveSync_(kernel_, session_, auth_) {}
 
     bool installTrustedTime(uint64_t epochSec) {
         return transport_.installTrustedTime(epochSec);
@@ -41,6 +43,8 @@ public:
     }
     H2Kernel& kernel() { return kernel_; }
     H2ConsoleStartup& sessionControls() { return startup_; }
+    // Call once per scheduled attempt on the storage owner task.
+    Status sendNextMove(const std::string& match) { return moveSync_.sendNext(match); }
 
 private:
     H2Esp32AuthTransport transport_;
@@ -48,6 +52,7 @@ private:
     H2PlayerSession session_;
     H2Kernel kernel_;
     H2ConsoleStartup startup_;
+    H2MoveSync moveSync_;
 };
 
 }  // namespace amuslate

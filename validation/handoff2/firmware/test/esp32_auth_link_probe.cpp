@@ -31,6 +31,7 @@ void setup() {
     console.submitEmailCode("fixture@example.com", credential);
     console.sessionControls().submitPlayerCredential(credential);
     console.sessionControls().signOut();
+    console.sendNextMove("00000000-0000-0000-0000-000000000001");
     const auto pinStatus = pinStore.begin();
     kernel.switchUser("guest", true, "", 0);
     kernel.boot("guest", nullptr, 0);
