@@ -55,30 +55,23 @@ DisplayResult drawPage(hal::DisplayHal& display, uint8_t page, size_t digitCount
 
 template <typename Draw>
 DisplayResult renderFrame(hal::DisplayHal& display, Draw draw) {
-    auto result = display.beginGrayscaleFrame();
-    if (result != DisplayResult::Ok) return result;
-    for (uint8_t page = 0; page < config::kExpectedGrayscalePages; ++page) {
-        result = draw(page);
-        if (result == DisplayResult::Ok) result = display.submitCanvasPage(page);
-        if (result != DisplayResult::Ok) {
-            display.cancelGrayscaleFrame();
-            return result;
-        }
-    }
-    result = display.commitGrayscaleFrame();
-    if (result != DisplayResult::Ok) display.cancelGrayscaleFrame();
-    return result;
+    return display.renderGrayscaleFrame(
+        [](hal::DisplayHal& canvas, uint8_t page, const void* context) {
+            return (*static_cast<const Draw*>(context))(canvas, page);
+        }, &draw);
 }
 
 }  // namespace
 
 DisplayResult renderH2SignInKeypad(hal::DisplayHal& display, size_t digitCount) {
     if (digitCount > kMaxDigits) return DisplayResult::InvalidArgument;
-    return renderFrame(display, [&](uint8_t page) { return drawPage(display, page, digitCount); });
+    return renderFrame(display, [digitCount](hal::DisplayHal& canvas, uint8_t page) {
+        return drawPage(canvas, page, digitCount);
+    });
 }
 
 DisplayResult renderH2EmailKeypad(hal::DisplayHal& display, std::string_view email) {
-    return renderFrame(display, [&](uint8_t page) {
+    return renderFrame(display, [email](hal::DisplayHal& display, uint8_t page) {
         auto result = display.clearCanvas(GrayLevel::White);
         if (result != DisplayResult::Ok) return result;
         if (page == 0) {

@@ -5,6 +5,9 @@
 
 namespace amuslate::hal {
 
+class DisplayHal;
+using DrawGrayscalePage = DisplayResult (*)(DisplayHal&, uint8_t, const void*);
+
 struct AdcConfig {
     int pin{config::kPinBatteryAdc};
     uint8_t attenuationDb{11U};
@@ -32,6 +35,9 @@ public:
                                            size_t len) = 0;
     virtual DisplayResult drawText(uint16_t x, uint16_t y, const char* text, GrayLevel fg, uint8_t scale = 1U) = 0;
     virtual DisplayResult beginGrayscaleFrame() = 0;
+    // The callback must repaint the requested canvas deterministically, including
+    // when a transport needs the same page once for each plane.
+    virtual DisplayResult renderGrayscaleFrame(DrawGrayscalePage draw, const void* context) = 0;
     virtual DisplayResult submitCanvasPage(uint8_t pageIndex) = 0;
     virtual DisplayResult submitGrayscalePage(uint8_t pageIndex, const uint8_t* pageData2Bpp, size_t len) = 0;
     virtual DisplayResult commitGrayscaleFrame() = 0;

@@ -272,26 +272,66 @@ DisplayResult Gdey075T7DisplayHal::beginGrayscaleFrame() {
 
 bool Gdey075T7DisplayHal::streamPageToPanel(uint8_t pageIndex, const uint8_t* pageData2Bpp) {
     if (!spi_) return false;
+    for (uint8_t plane = 0; plane < 2; ++plane) {
+        if (!spi_->beginGrayscalePlanePage(pageIndex, plane) ||
+            !streamPlaneRows(plane, pageData2Bpp)) return false;
+    }
+    return true;
+}
+
+bool Gdey075T7DisplayHal::streamPlaneRows(uint8_t plane, const uint8_t* pageData2Bpp) {
     // Logical bitplanes: MSB and LSB of each 2-bit pixel. Transport owns
     // controller-specific polarity, plane order, addressing and waveform setup.
     constexpr size_t kChunkBytes = 100U; // one 800-pixel monochrome row
     uint8_t chunk[kChunkBytes]{};
-    for (uint8_t plane = 0; plane < 2; ++plane) {
-        if (!spi_->beginGrayscalePlanePage(pageIndex, plane)) return false;
-        for (size_t row = 0; row < config::kPageRows; ++row) {
-            for (size_t j = 0; j < kChunkBytes; ++j) {
-                uint8_t packed = 0;
-                for (unsigned pixel = 0; pixel < 8; ++pixel) {
-                    const size_t src = row * kChunkBytes * 2U + j * 2U + pixel / 4U;
-                    const unsigned code = (pageData2Bpp[src] >> (6U - 2U * (pixel % 4U))) & 3U;
-                    packed |= static_cast<uint8_t>(((code >> (1U-plane)) & 1U) << (7U-pixel));
-                }
-                chunk[j] = packed;
+    for (size_t row = 0; row < config::kPageRows; ++row) {
+        for (size_t j = 0; j < kChunkBytes; ++j) {
+            uint8_t packed = 0;
+            for (unsigned pixel = 0; pixel < 8; ++pixel) {
+                const size_t src = row * kChunkBytes * 2U + j * 2U + pixel / 4U;
+                const unsigned code = (pageData2Bpp[src] >> (6U - 2U * (pixel % 4U))) & 3U;
+                packed |= static_cast<uint8_t>(((code >> (1U - plane)) & 1U) << (7U - pixel));
             }
-            if (!spi_->writeData(chunk, sizeof(chunk))) return false;
+            chunk[j] = packed;
         }
+        if (!spi_->writeData(chunk, sizeof(chunk))) return false;
     }
     return true;
+}
+
+DisplayResult Gdey075T7DisplayHal::renderGrayscaleFrame(DrawGrayscalePage draw,
+                                                        const void* context) {
+    if (!draw) return DisplayResult::InvalidArgument;
+    auto result = beginGrayscaleFrame();
+    if (result != DisplayResult::Ok) return result;
+
+    if (spi_->usesSequentialGrayscalePlanes()) {
+        for (uint8_t plane = 0; plane < 2 && result == DisplayResult::Ok; ++plane) {
+            if (!spi_->beginSequentialGrayscalePlane(plane)) {
+                result = DisplayResult::HardwareError;
+                break;
+            }
+            for (uint8_t page = 0; page < config::kExpectedGrayscalePages; ++page) {
+                result = draw(*this, page, context);
+                if (result != DisplayResult::Ok) break;
+                if (!streamPlaneRows(plane, stageBuf_.data())) {
+                    result = DisplayResult::HardwareError;
+                    break;
+                }
+            }
+        }
+        if (result == DisplayResult::Ok) {
+            pageMask_ = static_cast<uint8_t>((1U << config::kExpectedGrayscalePages) - 1U);
+        }
+    } else {
+        for (uint8_t page = 0; page < config::kExpectedGrayscalePages && result == DisplayResult::Ok; ++page) {
+            result = draw(*this, page, context);
+            if (result == DisplayResult::Ok) result = submitCanvasPage(page);
+        }
+    }
+    if (result == DisplayResult::Ok) result = commitGrayscaleFrame();
+    if (result != DisplayResult::Ok) cancelGrayscaleFrame();
+    return result;
 }
 
 bool Gdey075T7DisplayHal::triggerPanelRefresh(bool fullGrayscale) {

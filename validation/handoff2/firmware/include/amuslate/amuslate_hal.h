@@ -14,6 +14,8 @@ struct SpiTransport {
     // Must select the verified panel RAM window and plane for this page.
     // No generic command sequence is assumed for unverified hardware.
     virtual bool beginGrayscalePlanePage(uint8_t, uint8_t) { return false; }
+    virtual bool usesSequentialGrayscalePlanes() const { return false; }
+    virtual bool beginSequentialGrayscalePlane(uint8_t) { return false; }
     virtual bool waitBusy(uint32_t timeoutMs) = 0;
     virtual void hardwareReset(int rstPin) = 0;
 };
@@ -59,6 +61,7 @@ public:
                                    size_t len) override;
     DisplayResult drawText(uint16_t x, uint16_t y, const char* text, GrayLevel fg, uint8_t scale = 1U) override;
     DisplayResult beginGrayscaleFrame() override;
+    DisplayResult renderGrayscaleFrame(DrawGrayscalePage draw, const void* context) override;
     DisplayResult submitCanvasPage(uint8_t pageIndex) override;
     DisplayResult submitGrayscalePage(uint8_t pageIndex, const uint8_t* pageData2Bpp, size_t len) override;
     DisplayResult commitGrayscaleFrame() override;
@@ -74,6 +77,7 @@ public:
 private:
     DisplayResult submitPage(uint8_t pageIndex, const uint8_t* data, size_t len);
     bool streamPageToPanel(uint8_t pageIndex, const uint8_t* pageData2Bpp);
+    bool streamPlaneRows(uint8_t plane, const uint8_t* pageData2Bpp);
     bool triggerPanelRefresh(bool fullGrayscale);
     static uint8_t grayTo2Bit(GrayLevel level) noexcept;
 

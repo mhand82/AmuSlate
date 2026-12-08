@@ -22,6 +22,15 @@ struct MockSpi final : SpiTransport {
     std::vector<uint8_t> planes[2];
     int activePlane{-1};
     int failPage{-1};
+    bool sequential = false;
+    int failPlane{-1};
+    std::vector<uint8_t> sequentialStarts;
+    bool usesSequentialGrayscalePlanes() const override { return sequential; }
+    bool beginSequentialGrayscalePlane(uint8_t plane) override {
+        sequentialStarts.push_back(plane);
+        activePlane = plane;
+        return plane != failPlane;
+    }
     bool beginGrayscalePlanePage(uint8_t page, uint8_t plane) override {
         activePlane = plane;
         return page != failPage;
@@ -113,6 +122,8 @@ int main() {
     }
     assert(spi.planes[0][168 * 100 + 10] == 0xFFU);
     assert(spi.planes[1][168 * 100 + 10] == 0x00U);
+    const std::vector<uint8_t> expectedMsb = spi.planes[0];
+    const std::vector<uint8_t> expectedLsb = spi.planes[1];
     spi.failPage = 3;
     assert(renderH2SignInKeypad(disp, 0) == DisplayResult::HardwareError);
     assert(!disp.isFrameInProgress() && disp.submittedPageMask() == 0U);
@@ -132,6 +143,20 @@ int main() {
     assert(h2SignInKey({TouchEvent::Kind::Press, {224, 168, 0}}) == H2SignInKey::None);
     assert(h2SignInKey({TouchEvent::Kind::Press, {80, 232, 0}}) == H2SignInKey::None);
     std::puts("H2_SIGN_IN_KEYPAD_PASS");
+
+    spi.sequential = true;
+    spi.failPlane = 1;
+    spi.planes[0].clear(); spi.planes[1].clear();
+    assert(renderH2SignInKeypad(disp, 2) == DisplayResult::HardwareError);
+    assert(disp.fullRefreshCounter() == 3U && !disp.isFrameInProgress());
+    assert(spi.planes[0] == expectedMsb && spi.planes[1].empty());
+    spi.failPlane = -1;
+    spi.planes[0].clear(); spi.planes[1].clear();
+    assert(renderH2SignInKeypad(disp, 2) == DisplayResult::Ok);
+    assert((spi.sequentialStarts == std::vector<uint8_t>{0, 1, 0, 1}));
+    assert(spi.planes[0] == expectedMsb && spi.planes[1] == expectedLsb);
+    assert(disp.fullRefreshCounter() == 4U && !disp.isFrameInProgress());
+    std::puts("H2_SEQUENTIAL_GRAYSCALE_PASS");
 
     // 2. Invalid battery must NOT allow wake/radio sync
     ResourceCoordinator coord;
