@@ -235,7 +235,22 @@ public:
   return count >= kMaxOutboxEntries || bytes > kMaxOutboxBytes || total > kMaxOutboxBytes - bytes
       ? Status::NoSpace : Status::Ok;
  }
- Status enqueue(const std::string& actor,const OutboxItem& x){if(fs.exists("/h2txn")||fs.exists("/h2ack"))return Status::IoFail;if(actor!=x.ownerAccountId)return Status::AccountMismatch;if(x.state!=OutboxState::Pending||x.lastError)return Status::BadArg;std::string raw;if(!encode(x,raw))return Status::BadArg;size_t i;auto s=locate(x,raw,x.payloadJson.size(),i);if(s!=Status::Ok)return s;s=admission(raw.size()+4096);if(s!=Status::Ok)return s;return durableReplace(fs,slot(i),raw,limit)?Status::Ok:Status::IoFail;}
+ Status enqueue(const std::string& actor, const OutboxItem& action) {
+  if (fs.exists("/h2txn") || fs.exists("/h2ack")) return Status::IoFail;
+  if (actor != action.ownerAccountId) return Status::AccountMismatch;
+  if (action.state != OutboxState::Pending || action.lastError) return Status::BadArg;
+  std::string record;
+  if (!encode(action, record)) return Status::BadArg;
+  size_t target;
+  const auto located = locate(action, record, action.payloadJson.size(), target);
+  if (located != Status::Ok) return located;
+  const auto path = slot(target);
+  // Under the single-writer contract, an occupied result is an exact match.
+  if (fs.exists(path)) return Status::Ok;
+  const auto admitted = admission(record.size() + 4096);
+  if (admitted != Status::Ok) return admitted;
+  return durableReplace(fs, path, record, limit) ? Status::Ok : Status::IoFail;
+ }
  Status checkCapacity(uint64_t bytes){return admission(bytes);}
  Status acknowledge(const std::string& actor, const AckInfo& ack) {
   if (fs.exists("/h2txn") || fs.exists("/h2ack")) return Status::IoFail;
