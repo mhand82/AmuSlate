@@ -1,5 +1,6 @@
 #include "amuslate/h2_transaction_files.h"
 #include "amuslate/h2_checkpoint_files.h"
+#include "h2_mutation_cut.h"
 #include <cassert>
 #include <map>
 #include <iostream>
@@ -17,36 +18,6 @@ struct Fake: H2DurableFiles {
 };
 
 namespace {
-struct SimulatedPowerCut {};
-
-class CutFiles final : public Fake {
-public:
-    explicit CutFiles(std::map<std::string, std::string>& disk, size_t stopBefore = 0)
-        : Fake(disk), stopBefore_(stopBefore) {}
-
-    size_t mutations() const { return mutations_; }
-    bool write(const std::string& path, const std::string& data) override {
-        beforeMutation();
-        return Fake::write(path, data);
-    }
-    bool replace(const std::string& from, const std::string& to) override {
-        beforeMutation();
-        return Fake::replace(from, to);
-    }
-    bool remove(const std::string& path) override {
-        beforeMutation();
-        return Fake::remove(path);
-    }
-
-private:
-    void beforeMutation() {
-        if (++mutations_ == stopBefore_) throw SimulatedPowerCut{};
-    }
-
-    size_t stopBefore_;
-    size_t mutations_ = 0;
-};
-
 Status recoverAckAndStaging(H2TransactionFiles& transaction) {
     const auto recovered = transaction.recover();
     return recovered == Status::Ok ? transaction.discardInactiveStaging() : recovered;
@@ -106,7 +77,7 @@ void testAckPowerCutMatrix() {
     const AckInfo ack{"alice", original.matchId, action.actionId, 2, 3, true, false};
 
     auto complete = initial;
-    CutFiles counted(complete);
+    CutFiles<Fake> counted(complete);
     H2TransactionFiles normal(counted);
     assert(normal.acknowledge("alice", ack) == Status::Ok);
     assert(counted.mutations() > 0);
@@ -115,7 +86,7 @@ void testAckPowerCutMatrix() {
     size_t recoveryCuts = 0;
     for (size_t cut = 1; cut <= counted.mutations(); ++cut) {
         auto interrupted = initial;
-        CutFiles cutFiles(interrupted, cut);
+        CutFiles<Fake> cutFiles(interrupted, cut);
         H2TransactionFiles inFlight(cutFiles);
         try {
             inFlight.acknowledge("alice", ack);
@@ -124,12 +95,12 @@ void testAckPowerCutMatrix() {
 
         const bool published = interrupted.count("/h2ack") || !interrupted.count("/h2o_0");
         auto recovered = interrupted;
-        CutFiles countRecovery(recovered);
+        CutFiles<Fake> countRecovery(recovered);
         H2TransactionFiles firstBoot(countRecovery);
         assert(recoverAckAndStaging(firstBoot) == Status::Ok);
         for (size_t again = 1; again <= countRecovery.mutations(); ++again) {
             auto twiceInterrupted = interrupted;
-            CutFiles cutRecovery(twiceInterrupted, again);
+            CutFiles<Fake> cutRecovery(twiceInterrupted, again);
             H2TransactionFiles interruptedBoot(cutRecovery);
             try {
                 recoverAckAndStaging(interruptedBoot);
