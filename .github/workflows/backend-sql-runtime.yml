@@ -41,5 +41,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205000001_amuslate_initial_schema.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205000002_device_security_location_and_match_rpcs.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/multiplayer_release_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/match_seat_invariants.sql
       - name: Execute runtime assertions
-        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/match_receipts_runtime.sql
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/match_receipts_runtime.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/match_seat_invariants_runtime.sql
