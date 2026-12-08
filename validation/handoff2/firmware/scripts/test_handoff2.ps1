@@ -11,7 +11,7 @@ $outputPath = (Resolve-Path -LiteralPath $OutputDirectory).Path
 Push-Location (Join-Path $PSScriptRoot '..')
 try {
     $recordSources = @('src/core/h2_record.cpp', 'src/core/checkpoint_serialization.cpp')
-    $diagnosticSources = @('src/core/checkpoint_serialization.cpp', 'src/core/resource_coordinator.cpp', 'src/hal/amuslate_hal.cpp')
+    $diagnosticSources = @('src/core/checkpoint_serialization.cpp', 'src/core/h2_sign_in_keypad.cpp', 'src/core/resource_coordinator.cpp', 'src/hal/amuslate_hal.cpp')
     $suites = [ordered]@{
         test_rev3_diagnostics_and_contracts = $diagnosticSources
         test_amc2 = $recordSources

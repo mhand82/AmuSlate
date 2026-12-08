@@ -32,6 +32,7 @@ public:
                                            size_t len) = 0;
     virtual DisplayResult drawText(uint16_t x, uint16_t y, const char* text, GrayLevel fg, uint8_t scale = 1U) = 0;
     virtual DisplayResult beginGrayscaleFrame() = 0;
+    virtual DisplayResult submitCanvasPage(uint8_t pageIndex) = 0;
     virtual DisplayResult submitGrayscalePage(uint8_t pageIndex, const uint8_t* pageData2Bpp, size_t len) = 0;
     virtual DisplayResult commitGrayscaleFrame() = 0;
     virtual DisplayResult cancelGrayscaleFrame() = 0;

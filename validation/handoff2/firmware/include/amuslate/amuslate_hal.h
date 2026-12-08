@@ -58,6 +58,7 @@ public:
                                    size_t len) override;
     DisplayResult drawText(uint16_t x, uint16_t y, const char* text, GrayLevel fg, uint8_t scale = 1U) override;
     DisplayResult beginGrayscaleFrame() override;
+    DisplayResult submitCanvasPage(uint8_t pageIndex) override;
     DisplayResult submitGrayscalePage(uint8_t pageIndex, const uint8_t* pageData2Bpp, size_t len) override;
     DisplayResult commitGrayscaleFrame() override;
     DisplayResult cancelGrayscaleFrame() override;
@@ -70,6 +71,7 @@ public:
     uint32_t fullRefreshCounter() const noexcept { return fullRefreshCount_; }
 
 private:
+    DisplayResult submitPage(uint8_t pageIndex, const uint8_t* data, size_t len);
     bool streamPageToPanel(uint8_t pageIndex, const uint8_t* pageData2Bpp);
     bool triggerPanelRefresh(bool fullGrayscale);
     static uint8_t grayTo2Bit(GrayLevel level) noexcept;

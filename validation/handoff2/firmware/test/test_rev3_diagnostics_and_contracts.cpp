@@ -4,6 +4,7 @@
 #include <cstring>
 #include <vector>
 #include "amuslate/amuslate_hal.h"
+#include "amuslate/h2_sign_in_keypad.h"
 #include "amuslate/resource_coordinator.h"
 #include "amuslate/scratch_buffer_arena.h"
 #include "amuslate/amuslate_types.h"
@@ -20,7 +21,11 @@ struct MockSpi final : SpiTransport {
     bool writeCommand(uint8_t) override { return true; }
     std::vector<uint8_t> planes[2];
     int activePlane{-1};
-    bool beginGrayscalePlanePage(uint8_t, uint8_t plane) override { activePlane = plane; return true; }
+    int failPage{-1};
+    bool beginGrayscalePlanePage(uint8_t page, uint8_t plane) override {
+        activePlane = plane;
+        return page != failPage;
+    }
     bool writeData(const uint8_t* data, size_t len) override {
         if (activePlane >= 0) planes[activePlane].insert(planes[activePlane].end(), data, data+len);
         return true;
@@ -80,6 +85,36 @@ int main() {
     std::puts("REV5_GRAYSCALE_LOGICAL_PLANES_PASSED");
     assert(!disp.isFrameInProgress());
     assert(disp.submittedPageMask() == 0U);
+
+    spi.planes[0].clear(); spi.planes[1].clear();
+    assert(renderH2SignInKeypad(disp, 11) == DisplayResult::InvalidArgument);
+    assert(renderH2SignInKeypad(disp, 2) == DisplayResult::Ok);
+    assert(spi.planes[0].size() == 48000U && spi.planes[1].size() == 48000U);
+    for (const auto& plane : spi.planes) {
+        assert(plane[106 * 100 + 10] == 0x00U);  // First masked digit.
+        assert(plane[106 * 100 + 16] == 0xFFU);  // Third digit is absent.
+    }
+    assert(spi.planes[0][168 * 100 + 10] == 0xFFU);
+    assert(spi.planes[1][168 * 100 + 10] == 0x00U);
+    spi.failPage = 3;
+    assert(renderH2SignInKeypad(disp, 0) == DisplayResult::HardwareError);
+    assert(!disp.isFrameInProgress() && disp.submittedPageMask() == 0U);
+    assert(disp.fullRefreshCounter() == 2U);
+    spi.failPage = -1;
+    assert(renderH2SignInKeypad(disp, 0) == DisplayResult::Ok);
+    constexpr char keys[] = "1234567890\b\r";
+    for (uint16_t row = 0; row < 3; ++row) {
+        for (uint16_t col = 0; col < 4; ++col) {
+            const TouchPoint point{static_cast<uint16_t>(80 + col * 160),
+                                   static_cast<uint16_t>(168 + row * 80), 0};
+            assert(static_cast<char>(h2SignInKey({TouchEvent::Kind::Press, point})) == keys[row * 4 + col]);
+            assert(h2SignInKey({TouchEvent::Kind::Move, point}) == H2SignInKey::None);
+            assert(h2SignInKey({TouchEvent::Kind::Release, point}) == H2SignInKey::None);
+        }
+    }
+    assert(h2SignInKey({TouchEvent::Kind::Press, {224, 168, 0}}) == H2SignInKey::None);
+    assert(h2SignInKey({TouchEvent::Kind::Press, {80, 232, 0}}) == H2SignInKey::None);
+    std::puts("H2_SIGN_IN_KEYPAD_PASS");
 
     // 2. Invalid battery must NOT allow wake/radio sync
     ResourceCoordinator coord;

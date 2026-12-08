@@ -32,6 +32,7 @@ void getGlyph5x7(char ch, uint8_t rows[7]) noexcept {
         case 'G': { const uint8_t g[7] = {0x0E,0x11,0x10,0x17,0x11,0x11,0x0F}; std::memcpy(rows, g, 7); break; }
         case 'H': { const uint8_t g[7] = {0x11,0x11,0x11,0x1F,0x11,0x11,0x11}; std::memcpy(rows, g, 7); break; }
         case 'I': { const uint8_t g[7] = {0x0E,0x04,0x04,0x04,0x04,0x04,0x0E}; std::memcpy(rows, g, 7); break; }
+        case 'K': { const uint8_t g[7] = {0x11,0x12,0x14,0x18,0x14,0x12,0x11}; std::memcpy(rows, g, 7); break; }
         case 'L': { const uint8_t g[7] = {0x10,0x10,0x10,0x10,0x10,0x10,0x1F}; std::memcpy(rows, g, 7); break; }
         case 'M': { const uint8_t g[7] = {0x11,0x1B,0x15,0x15,0x11,0x11,0x11}; std::memcpy(rows, g, 7); break; }
         case 'N': { const uint8_t g[7] = {0x11,0x19,0x15,0x13,0x11,0x11,0x11}; std::memcpy(rows, g, 7); break; }
@@ -274,17 +275,25 @@ bool Gdey075T7DisplayHal::triggerPanelRefresh(bool fullGrayscale) {
 }
 
 DisplayResult Gdey075T7DisplayHal::submitGrayscalePage(uint8_t pageIndex, const uint8_t* pageData2Bpp, size_t len) {
+    return submitPage(pageIndex, pageData2Bpp, len);
+}
+
+DisplayResult Gdey075T7DisplayHal::submitCanvasPage(uint8_t pageIndex) {
+    return submitPage(pageIndex, stageBuf_.data(), stageBuf_.size());
+}
+
+DisplayResult Gdey075T7DisplayHal::submitPage(uint8_t pageIndex, const uint8_t* data, size_t len) {
     if (!initialized_) return DisplayResult::NotInitialized;
     if (!frameActive_) return DisplayResult::InvalidState;
     if (pageIndex >= config::kExpectedGrayscalePages) return DisplayResult::OutOfBounds;
-    if (!pageData2Bpp || len != config::kPageGrayscaleBytes) return DisplayResult::InvalidArgument;
+    if (!data || len != stageBuf_.size()) return DisplayResult::InvalidArgument;
 
     const uint8_t bit = static_cast<uint8_t>(1U << pageIndex);
     if ((pageMask_ & bit) != 0U) {
         return DisplayResult::DuplicatePage;
     }
 
-    std::memcpy(stageBuf_.data(), pageData2Bpp, config::kPageGrayscaleBytes);
+    if (data != stageBuf_.data()) std::memcpy(stageBuf_.data(), data, len);
     if (!streamPageToPanel(pageIndex, stageBuf_.data())) {
         frameActive_ = false;
         pageMask_ = 0U;
