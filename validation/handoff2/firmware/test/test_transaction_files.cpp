@@ -18,7 +18,7 @@ struct Fake: H2DurableFiles {
 };
 
 namespace {
-Status recoverAckAndStaging(H2TransactionFiles& transaction) {
+Status recoverAndDiscardStaging(H2TransactionFiles& transaction) {
     const auto recovered = transaction.recover();
     return recovered == Status::Ok ? transaction.discardInactiveStaging() : recovered;
 }
@@ -27,8 +27,8 @@ void assertAckAfterReboot(std::map<std::string, std::string>& disk, const Checkp
                          const OutboxItem& action, const AckInfo& ack, bool published) {
     Fake reboot(disk);
     H2TransactionFiles recovered(reboot);
-    assert(recoverAckAndStaging(recovered) == Status::Ok);
-    assert(recoverAckAndStaging(recovered) == Status::Ok);
+    assert(recoverAndDiscardStaging(recovered) == Status::Ok);
+    assert(recoverAndDiscardStaging(recovered) == Status::Ok);
     assert(disk.count("/h2ack") == 0);
     assert(disk.count("/h2ack_c") == 0 && disk.count("/h2ack_o") == 0);
     assert(disk.count("/h2ack.stage") == 0);
@@ -48,7 +48,7 @@ void assertAckAfterReboot(std::map<std::string, std::string>& disk, const Checkp
         assert(pending.actionId == action.actionId && pending.payloadJson == action.payloadJson);
         assert(pending.expectedVersion == action.expectedVersion && pending.state == OutboxState::Pending);
         assert(recovered.acknowledge(action.ownerAccountId, ack) == Status::Ok);
-        assert(recoverAckAndStaging(recovered) == Status::Ok);
+        assert(recoverAndDiscardStaging(recovered) == Status::Ok);
         assert(recovered.read(action.ownerAccountId, 0, pending) == Status::NotFound);
     }
 }
@@ -97,13 +97,13 @@ void testAckPowerCutMatrix() {
         auto recovered = interrupted;
         CutFiles<Fake> countRecovery(recovered);
         H2TransactionFiles firstBoot(countRecovery);
-        assert(recoverAckAndStaging(firstBoot) == Status::Ok);
+        assert(recoverAndDiscardStaging(firstBoot) == Status::Ok);
         for (size_t again = 1; again <= countRecovery.mutations(); ++again) {
             auto twiceInterrupted = interrupted;
             CutFiles<Fake> cutRecovery(twiceInterrupted, again);
             H2TransactionFiles interruptedBoot(cutRecovery);
             try {
-                recoverAckAndStaging(interruptedBoot);
+                recoverAndDiscardStaging(interruptedBoot);
                 assert(false && "expected simulated recovery power cut");
             } catch (const SimulatedPowerCut&) {}
             assertAckAfterReboot(twiceInterrupted, original, action, ack, published);
@@ -114,6 +114,90 @@ void testAckPowerCutMatrix() {
     assert(recoveryCuts > 0);
     std::cout << "H2_ACK_POWER_CUT_MATRIX_PASS " << counted.mutations()
               << " initial cuts, " << recoveryCuts << " recovery cuts\n";
+}
+
+void testOutboxPublicationAndRetry() {
+    std::map<std::string, std::string> initial;
+    Fake files(initial);
+    H2TransactionFiles setup(files);
+    OutboxItem existing;
+    existing.ownerAccountId = "alice";
+    existing.matchId = "match";
+    existing.actionId = "same-id";
+    existing.payloadJson = "{\"owner\":\"alice\"}";
+    assert(setup.enqueue("alice", existing) == Status::Ok);
+    const auto originalBytes = initial.at("/h2o_0");
+    OutboxItem action = existing;
+    action.ownerAccountId = "bob";
+    action.expectedVersion = 7;
+    action.payloadJson = "{\"owner\":\"bob\",\"action\":42}";
+
+    auto complete = initial;
+    CutFiles<Fake> counted(complete);
+    H2TransactionFiles normal(counted);
+    assert(normal.enqueue("bob", action) == Status::Ok);
+    const auto actionBytes = complete.at("/h2o_1");
+    size_t recoveryCuts = 0;
+    for (size_t cut = 1; cut <= counted.mutations(); ++cut) {
+        auto interrupted = initial;
+        CutFiles<Fake> cutFiles(interrupted, cut);
+        H2TransactionFiles publishing(cutFiles);
+        try {
+            publishing.enqueue("bob", action);
+            assert(false && "expected simulated outbox interruption");
+        } catch (const SimulatedPowerCut&) {}
+
+        assert(!interrupted.count("/h2o_1") && interrupted.at("/h2o_0") == originalBytes);
+        if (interrupted.count("/h2o_1.stage")) {
+            CutFiles<Fake> recoveryFiles(interrupted, 1);
+            H2TransactionFiles interruptedBoot(recoveryFiles);
+            try {
+                recoverAndDiscardStaging(interruptedBoot);
+                assert(false && "expected simulated stage cleanup interruption");
+            } catch (const SimulatedPowerCut&) {}
+            ++recoveryCuts;
+        }
+        Fake reboot(interrupted);
+        H2TransactionFiles restored(reboot);
+        assert(recoverAndDiscardStaging(restored) == Status::Ok);
+        assert(recoverAndDiscardStaging(restored) == Status::Ok);
+        assert(!interrupted.count("/h2o_1.stage"));
+        OutboxItem loaded;
+        assert(restored.read("bob", 1, loaded) == Status::NotFound);
+        assert(restored.enqueue("bob", action) == Status::Ok);
+        assert(interrupted.at("/h2o_1") == actionBytes);
+        assert(interrupted.at("/h2o_0") == originalBytes);
+    }
+
+    auto torn = initial;
+    Fake shortWrite(torn);
+    H2TransactionFiles writing(shortWrite);
+    shortWrite.fail = 1;
+    assert(writing.enqueue("bob", action) == Status::IoFail);
+    assert(torn.at("/h2o_1.stage").size() == 1 && !torn.count("/h2o_1"));
+    Fake tornReboot(torn);
+    H2TransactionFiles tornRecovery(tornReboot);
+    assert(recoverAndDiscardStaging(tornRecovery) == Status::Ok);
+    assert(torn == initial);
+    assert(tornRecovery.enqueue("bob", action) == Status::Ok);
+    assert(torn == complete);
+
+    CutFiles<Fake> fullReboot(complete);
+    fullReboot.cap = kLittleFsReserveBytes;
+    H2TransactionFiles full(fullReboot);
+    assert(full.enqueue("bob", action) == Status::Ok);
+    auto changed = action;
+    ++changed.expectedVersion;
+    assert(full.enqueue("bob", changed) == Status::BadArg);
+    assert(full.enqueue("alice", action) == Status::AccountMismatch);
+    changed = action;
+    changed.actionId = "new-id";
+    assert(full.enqueue("bob", changed) == Status::NoSpace);
+    assert(fullReboot.mutations() == 0);
+    assert(complete.at("/h2o_1") == actionBytes && complete.at("/h2o_0") == originalBytes);
+    assert(!complete.count("/h2o_1.stage") && !complete.count("/h2o_2"));
+    std::cout << "H2_OUTBOX_POWER_CUT_MATRIX_PASS " << counted.mutations()
+              << " initial cuts, " << recoveryCuts << " recovery cuts, 1 torn write\n";
 }
 }  // namespace
 static void testCommitPublicationBoundaries() {
@@ -242,4 +326,4 @@ static void testLargeAckRecovery() {
     std::cout << "H2_LARGE_ACK_RECOVERY_PASS\n";
 }
 
-int main(){testAckPowerCutMatrix();testCommitPublicationBoundaries();testLargeAckRecovery();std::map<std::string,std::string> disk;Fake f(disk);H2TransactionFiles t(f);Checkpoint c;c.ownerAccountId="alice";c.matchId="match";c.publicJson="new";OutboxItem x;x.ownerAccountId="alice";x.matchId="match";x.actionId="action";x.payloadJson="move";assert(t.commit("bob",c,x)==Status::AccountMismatch);assert(t.commit("alice",c,x)==Status::Ok);Fake reboot(disk);H2TransactionFiles r(reboot);OutboxItem got;assert(r.read("alice",0,got)==Status::Ok&&got.payloadJson=="move");assert(r.read("bob",0,got)==Status::AccountMismatch);assert(r.commit("alice",c,x)==Status::Ok);assert(r.read("alice",1,got)==Status::NotFound);reboot.failCommitRemove=true;assert(r.commit("alice",c,x)==Status::IoFail);auto marker=disk.at("/h2txn");disk["/h2txn"].back()^=1;assert(r.recover()==Status::Corrupted);disk["/h2txn"]=marker;auto staged=disk.at("/h2txn_c");disk["/h2txn_c"].back()^=1;assert(r.recover()==Status::Corrupted);disk["/h2txn_c"]=staged;reboot.failCommitRemove=false;assert(r.recover()==Status::Ok);std::cout<<"H2_COMMIT_BINDING_PASS\n";assert(r.read("alice",1,got)==Status::NotFound);disk["/h2o_0"].back()^=1;assert(r.read("alice",0,got)==Status::Corrupted);disk["/h2o_0"].back()^=1;AckInfo ack;ack.ownerAccountId="alice";ack.matchId="match";ack.actionId="action";ack.serverVersion=1;ack.accepted=true;assert(r.acknowledge("bob",ack)==Status::AccountMismatch);reboot.cap=131072;assert(r.acknowledge("alice",ack)==Status::NoSpace);reboot.cap=1048576;reboot.failRemove=true;assert(r.acknowledge("alice",ack)==Status::IoFail);assert(r.read("alice",0,got)==Status::IoFail);Fake again(disk);H2TransactionFiles recovered(again);assert(recovered.recover()==Status::Ok);assert(recovered.read("alice",0,got)==Status::NotFound);H2CheckpointFiles saves(again);Checkpoint saved;assert(saves.load("alice","match",saved)==Status::Ok&&saved.ackedCloudVersion==1);assert(recovered.recover()==Status::Ok);assert(recovered.commit("alice",c,x)==Status::BadVersion);assert(!disk.count("/h2txn"));c=saved;assert(recovered.commit("alice",c,x)==Status::Ok);AckInfo stale=ack;stale.accepted=false;stale.stale40001=true;assert(recovered.acknowledge("bob",stale)==Status::AccountMismatch);again.fail=3;assert(recovered.acknowledge("alice",stale)==Status::IoFail);again.fail=0;assert(recovered.read("alice",0,got)==Status::Ok&&got.state==OutboxState::Pending);assert(recovered.acknowledge("alice",stale)==Status::Ok);Fake finalBoot(disk);H2TransactionFiles finalRepo(finalBoot);assert(finalRepo.read("alice",0,got)==Status::Ok&&got.state==OutboxState::StaleConflict&&got.lastError==40001&&got.payloadJson=="move");assert(finalRepo.commit("alice",c,x)==Status::BadArg);assert(finalRepo.markConflict("alice","match","action",42501)==Status::Ok);assert(finalRepo.read("alice",0,got)==Status::Ok&&got.lastError==42501);std::cout<<"H2_PERSISTENT_CONFLICT_PASS\n";std::cout<<"H2_DURABLE_ACK_CAPACITY_PASS\n";std::cout<<"H2_TRANSACTION_COMPONENT_PASS\n";}
+int main(){testOutboxPublicationAndRetry();testAckPowerCutMatrix();testCommitPublicationBoundaries();testLargeAckRecovery();std::map<std::string,std::string> disk;Fake f(disk);H2TransactionFiles t(f);Checkpoint c;c.ownerAccountId="alice";c.matchId="match";c.publicJson="new";OutboxItem x;x.ownerAccountId="alice";x.matchId="match";x.actionId="action";x.payloadJson="move";assert(t.commit("bob",c,x)==Status::AccountMismatch);assert(t.commit("alice",c,x)==Status::Ok);Fake reboot(disk);H2TransactionFiles r(reboot);OutboxItem got;assert(r.read("alice",0,got)==Status::Ok&&got.payloadJson=="move");assert(r.read("bob",0,got)==Status::AccountMismatch);assert(r.commit("alice",c,x)==Status::Ok);assert(r.read("alice",1,got)==Status::NotFound);reboot.failCommitRemove=true;assert(r.commit("alice",c,x)==Status::IoFail);auto marker=disk.at("/h2txn");disk["/h2txn"].back()^=1;assert(r.recover()==Status::Corrupted);disk["/h2txn"]=marker;auto staged=disk.at("/h2txn_c");disk["/h2txn_c"].back()^=1;assert(r.recover()==Status::Corrupted);disk["/h2txn_c"]=staged;reboot.failCommitRemove=false;assert(r.recover()==Status::Ok);std::cout<<"H2_COMMIT_BINDING_PASS\n";assert(r.read("alice",1,got)==Status::NotFound);disk["/h2o_0"].back()^=1;assert(r.read("alice",0,got)==Status::Corrupted);disk["/h2o_0"].back()^=1;AckInfo ack;ack.ownerAccountId="alice";ack.matchId="match";ack.actionId="action";ack.serverVersion=1;ack.accepted=true;assert(r.acknowledge("bob",ack)==Status::AccountMismatch);reboot.cap=131072;assert(r.acknowledge("alice",ack)==Status::NoSpace);reboot.cap=1048576;reboot.failRemove=true;assert(r.acknowledge("alice",ack)==Status::IoFail);assert(r.read("alice",0,got)==Status::IoFail);Fake again(disk);H2TransactionFiles recovered(again);assert(recovered.recover()==Status::Ok);assert(recovered.read("alice",0,got)==Status::NotFound);H2CheckpointFiles saves(again);Checkpoint saved;assert(saves.load("alice","match",saved)==Status::Ok&&saved.ackedCloudVersion==1);assert(recovered.recover()==Status::Ok);assert(recovered.commit("alice",c,x)==Status::BadVersion);assert(!disk.count("/h2txn"));c=saved;assert(recovered.commit("alice",c,x)==Status::Ok);AckInfo stale=ack;stale.accepted=false;stale.stale40001=true;assert(recovered.acknowledge("bob",stale)==Status::AccountMismatch);again.fail=3;assert(recovered.acknowledge("alice",stale)==Status::IoFail);again.fail=0;assert(recovered.read("alice",0,got)==Status::Ok&&got.state==OutboxState::Pending);assert(recovered.acknowledge("alice",stale)==Status::Ok);Fake finalBoot(disk);H2TransactionFiles finalRepo(finalBoot);assert(finalRepo.read("alice",0,got)==Status::Ok&&got.state==OutboxState::StaleConflict&&got.lastError==40001&&got.payloadJson=="move");assert(finalRepo.commit("alice",c,x)==Status::BadArg);assert(finalRepo.markConflict("alice","match","action",42501)==Status::Ok);assert(finalRepo.read("alice",0,got)==Status::Ok&&got.lastError==42501);std::cout<<"H2_PERSISTENT_CONFLICT_PASS\n";std::cout<<"H2_DURABLE_ACK_CAPACITY_PASS\n";std::cout<<"H2_TRANSACTION_COMPONENT_PASS\n";}
