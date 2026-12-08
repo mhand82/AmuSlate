@@ -2,11 +2,15 @@
 
 #ifdef ARDUINO_ARCH_ESP32
 #include <SD.h>
+#include <driver/gpio.h>
 
 namespace amuslate {
 
 Status H2Esp32Sd::mount() {
-    if (chipSelect_ < 0) return Status::BadArg;
+    mounted_ = false;
+    if (chipSelect_ < 0 || !GPIO_IS_VALID_OUTPUT_GPIO(chipSelect_)) return Status::BadArg;
+    // Arduino SD.begin() calls SPI.begin() with default pins on an idle bus.
+    if (!spi_.bus()) return Status::NotMounted;
     SD.end();
     mounted_ = SD.begin(chipSelect_, spi_) && SD.cardType() != CARD_NONE;
     if (!mounted_) SD.end();
@@ -14,7 +18,7 @@ Status H2Esp32Sd::mount() {
 }
 
 Status H2Esp32Sd::size(const std::string& path, uint32_t& bytes) {
-    if (!mounted_) return Status::NoMedia;
+    if (!ready()) return Status::NoMedia;
     auto file = SD.open(path.c_str(), FILE_READ);
     if (!file) return Status::NotFound;
     if (file.isDirectory()) return Status::BadArg;
@@ -23,7 +27,7 @@ Status H2Esp32Sd::size(const std::string& path, uint32_t& bytes) {
 }
 
 Status H2Esp32Sd::read(const std::string& path, uint32_t offset, uint8_t* data, size_t length) {
-    if (!mounted_) return Status::NoMedia;
+    if (!ready()) return Status::NoMedia;
     auto file = SD.open(path.c_str(), FILE_READ);
     if (!file) return Status::NotFound;
     if (file.isDirectory() || offset > file.size() || length > file.size() - offset) {
@@ -34,7 +38,7 @@ Status H2Esp32Sd::read(const std::string& path, uint32_t offset, uint8_t* data, 
 }
 
 Status H2Esp32Sd::append(const std::string& path, const uint8_t* data, size_t length) {
-    if (!mounted_) return Status::NoMedia;
+    if (!ready()) return Status::NoMedia;
     auto file = SD.open(path.c_str(), FILE_APPEND);
     if (!file || file.isDirectory()) return Status::IoFail;
     const auto written = file.write(data, length);
@@ -44,20 +48,20 @@ Status H2Esp32Sd::append(const std::string& path, const uint8_t* data, size_t le
 }
 
 Status H2Esp32Sd::remove(const std::string& path) {
-    if (!mounted_) return Status::NoMedia;
+    if (!ready()) return Status::NoMedia;
     if (!SD.exists(path.c_str())) return Status::NotFound;
     return SD.remove(path.c_str()) ? Status::Ok : Status::IoFail;
 }
 
 Status H2Esp32Sd::makeDirectory(const std::string& path) {
-    if (!mounted_) return Status::NoMedia;
+    if (!ready()) return Status::NoMedia;
     auto existing = SD.open(path.c_str(), FILE_READ);
     if (existing) return existing.isDirectory() ? Status::Ok : Status::BadArg;
     return SD.mkdir(path.c_str()) ? Status::Ok : Status::IoFail;
 }
 
 Status H2Esp32Sd::publishNew(const std::string& stage, const std::string& path) {
-    if (!mounted_) return Status::NoMedia;
+    if (!ready()) return Status::NoMedia;
     if (SD.exists(path.c_str())) return Status::BadArg;
     return SD.rename(stage.c_str(), path.c_str()) ? Status::Ok : Status::IoFail;
 }

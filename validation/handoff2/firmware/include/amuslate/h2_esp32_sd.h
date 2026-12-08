@@ -20,6 +20,7 @@ public:
     Status publishNew(const std::string& stage, const std::string& path) override;
 
 private:
+    bool ready() const { return mounted_ && spi_.bus(); }
     SPIClass& spi_;
     int chipSelect_;
     bool mounted_ = false;
