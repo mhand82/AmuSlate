@@ -19,6 +19,7 @@ try {
         test_durable_files = @()
         test_checkpoint_files = $recordSources
         test_transaction_files = $recordSources
+        test_esp32_sd_mount = @('-DARDUINO_ARCH_ESP32=1', '-Itest/esp32_sd_stubs', 'src/core/h2_esp32_sd.cpp')
         test_persistent_storage = $recordSources + @('src/core/h2_auth_kernel.cpp', 'src/core/h2_console_startup.cpp', 'src/core/h2_player_session.cpp', 'src/core/h2_pin_retry.cpp', 'src/core/h2_protected_pin.cpp', 'src/core/h2_sd_files.cpp', 'src/core/h2_sign_in_keypad.cpp', 'src/core/h2_sign_in_screen.cpp', 'src/core/resource_coordinator.cpp', 'src/hal/amuslate_hal.cpp')
     }
 
