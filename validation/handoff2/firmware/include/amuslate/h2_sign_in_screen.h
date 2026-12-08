@@ -8,6 +8,11 @@
 
 namespace amuslate {
 
+struct H2SignInPollResult {
+    DisplayResult display = DisplayResult::Ok;
+    std::optional<BootReport> boot;
+};
+
 // Drive from the console owner task. The controller owns all entered digits.
 class H2SignInScreen {
 public:
@@ -23,6 +28,9 @@ public:
     size_t digitCount() const { return digitCount_; }
     DisplayResult render(hal::DisplayHal& display) const;
     std::optional<BootReport> onTouch(const TouchEvent& event, const RtcResume* rtc = nullptr);
+    // Poll once per owner-task iteration. Touch coordinates must use display orientation.
+    H2SignInPollResult poll(hal::DisplayHal& display, hal::TouchHal& touch,
+                           const RtcResume* rtc = nullptr);
 
 private:
     void clearCode();
@@ -32,6 +40,7 @@ private:
     std::string email_;
     std::array<char, 10> code_{};
     size_t digitCount_ = 0;
+    std::optional<size_t> renderedCount_;
 };
 
 }  // namespace amuslate

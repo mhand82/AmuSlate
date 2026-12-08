@@ -1,6 +1,7 @@
 #include "amuslate/h2_transaction_files.h"
 #include "amuslate/h2_checkpoint_files.h"
 #include "amuslate/h2_sign_in_screen.h"
+#include "amuslate/amuslate_hal.h"
 #include <cassert>
 #include <cstring>
 #include <map>
@@ -209,6 +210,30 @@ struct TestPlayerAuth final : IH2PlayerAuth, IH2EmailCodeAuth {
     uint64_t trustedEpochSec() const override { return now; }
 };
 
+struct SignInSpi final : hal::SpiTransport {
+    bool failPage = false;
+    bool begin(int, int, int, int) override { return true; }
+    bool writeCommand(uint8_t) override { return true; }
+    bool writeData(const uint8_t*, size_t) override { return true; }
+    bool beginGrayscalePlanePage(uint8_t, uint8_t) override { return !failPage; }
+    bool waitBusy(uint32_t) override { return true; }
+    void hardwareReset(int) override {}
+};
+
+struct SignInTouch final : hal::TouchHal {
+    std::optional<TouchEvent> next;
+    unsigned polls = 0;
+    bool init(int, int) override { return true; }
+    bool prepareWake(int) override { return true; }
+    bool poll(TouchEvent& event) override {
+        ++polls;
+        if (!next) return false;
+        event = *next;
+        next.reset();
+        return true;
+    }
+};
+
 static void testVerifiedPlayerSession() {
     std::map<std::string, std::string> disk;
     Fake files(disk);
@@ -306,6 +331,35 @@ static void testVerifiedPlayerSession() {
     assert(success && success->canPlay && session.canAccess(account));
     assert(!screen.active() && screen.digitCount() == 0 && auth.exchanges == 6);
     std::cout << "H2_SIGN_IN_SCREEN_PASS\n";
+
+    assert(startup.signOut() == Status::Ok);
+    SignInSpi spi;
+    hal::Gdey075T7DisplayHal display(&spi);
+    SignInTouch touch;
+    assert(display.init() == DisplayResult::Ok);
+    assert(!screen.poll(display, touch).boot && touch.polls == 0);
+    assert(screen.begin(email) == Status::Ok);
+    touch.next = TouchEvent{TouchEvent::Kind::Press, {240, 328, 0}};
+    spi.failPage = true;
+    assert(screen.poll(display, touch).display == DisplayResult::HardwareError);
+    assert(touch.polls == 0 && display.fullRefreshCounter() == 0);
+    spi.failPage = false;
+    assert(screen.poll(display, touch).display == DisplayResult::Ok);
+    assert(touch.polls == 0 && display.fullRefreshCounter() == 1);
+    assert(!screen.poll(display, touch).boot && screen.digitCount() == 1);
+    assert(display.fullRefreshCounter() == 2);
+    assert(!screen.poll(display, touch).boot && display.fullRefreshCounter() == 2);
+    for (const uint16_t index : {0, 1, 2, 3, 4}) {
+        touch.next = TouchEvent{TouchEvent::Kind::Press,
+                               {static_cast<uint16_t>(80 + index % 4 * 160),
+                                static_cast<uint16_t>(168 + index / 4 * 80), 0}};
+        assert(!screen.poll(display, touch).boot);
+    }
+    touch.next = TouchEvent{TouchEvent::Kind::Press, {560, 328, 0}};
+    const auto polled = screen.poll(display, touch);
+    assert(polled.boot && polled.boot->canPlay && !screen.active());
+    assert(display.fullRefreshCounter() == 7);
+    std::cout << "H2_SIGN_IN_POLL_PASS\n";
     // Use a fresh session for the independent lower-level clock and logout cases.
     std::cout << "H2_CONSOLE_STARTUP_GATE_PASS\n";
 }

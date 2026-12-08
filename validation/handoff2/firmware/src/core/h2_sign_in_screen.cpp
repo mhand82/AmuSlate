@@ -22,6 +22,7 @@ void H2SignInScreen::clearCode() {
 void H2SignInScreen::cancel() {
     clearCode();
     email_.clear();
+    renderedCount_.reset();
 }
 
 DisplayResult H2SignInScreen::render(hal::DisplayHal& display) const {
@@ -50,6 +51,23 @@ std::optional<BootReport> H2SignInScreen::onTouch(const TouchEvent& event, const
         return report;
     }
     return std::nullopt;
+}
+
+H2SignInPollResult H2SignInScreen::poll(hal::DisplayHal& display, hal::TouchHal& touch,
+                                       const RtcResume* rtc) {
+    H2SignInPollResult result;
+    if (!active()) return result;
+
+    if (renderedCount_ == digitCount_) {
+        TouchEvent event;
+        if (touch.poll(event)) result.boot = onTouch(event, rtc);
+    }
+    if (active() && renderedCount_ != digitCount_) {
+        result.display = render(display);
+        if (result.display == DisplayResult::Ok) renderedCount_ = digitCount_;
+        else renderedCount_.reset();
+    }
+    return result;
 }
 
 }  // namespace amuslate
