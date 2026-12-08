@@ -13,6 +13,36 @@ Status H2SignInScreen::begin(std::string_view email) {
     return result;
 }
 
+Status H2SignInScreen::beginEmailEntry() {
+    if (active()) return Status::BadArg;
+    if (startup_.state() == H2ConsoleSessionState::Player) return Status::AuthRequired;
+    editingEmail_ = true;
+    return Status::Ok;
+}
+
+std::optional<Status> H2SignInScreen::onEmailTouch(const TouchEvent& event) {
+    const char key = h2EmailKey(event);
+    if (key == '\r') {
+        const auto at = email_.find('@');
+        if (at == email_.npos || at == 0 || at + 1 == email_.size() ||
+            email_.find('@', at + 1) != email_.npos) return Status::BadArg;
+        const auto status = startup_.requestEmailCode(auth_, email_);
+        if (status == Status::Ok) {
+            editingEmail_ = false;
+            renderedCount_.reset();
+        }
+        return status;
+    }
+    if (key == '\b' && !email_.empty()) {
+        email_.pop_back();
+        renderedCount_.reset();
+    } else if (key >= '!' && email_.size() < 254) {
+        email_.push_back(key);
+        renderedCount_.reset();
+    }
+    return std::nullopt;
+}
+
 void H2SignInScreen::clearCode() {
     volatile char* bytes = code_.data();
     for (size_t i = 0; i < code_.size(); ++i) bytes[i] = 0;
@@ -22,16 +52,18 @@ void H2SignInScreen::clearCode() {
 void H2SignInScreen::cancel() {
     clearCode();
     email_.clear();
+    editingEmail_ = false;
     renderedCount_.reset();
 }
 
 DisplayResult H2SignInScreen::render(hal::DisplayHal& display) const {
     if (!active()) return DisplayResult::InvalidState;
+    if (editingEmail_) return renderH2EmailKeypad(display, email_);
     return renderH2SignInKeypad(display, digitCount_);
 }
 
 std::optional<BootReport> H2SignInScreen::onTouch(const TouchEvent& event, const RtcResume* rtc) {
-    if (!active()) return std::nullopt;
+    if (!active() || editingEmail_) return std::nullopt;
     const char key = static_cast<char>(h2SignInKey(event));
     if (key >= '0' && key <= '9' && digitCount_ < code_.size()) {
         code_[digitCount_++] = key;
@@ -60,7 +92,10 @@ H2SignInPollResult H2SignInScreen::poll(hal::DisplayHal& display, hal::TouchHal&
 
     if (renderedCount_ == digitCount_) {
         TouchEvent event;
-        if (touch.poll(event)) result.boot = onTouch(event, rtc);
+        if (touch.poll(event)) {
+            if (editingEmail_) result.codeRequest = onEmailTouch(event);
+            else result.boot = onTouch(event, rtc);
+        }
     }
     if (active() && renderedCount_ != digitCount_) {
         result.display = render(display);

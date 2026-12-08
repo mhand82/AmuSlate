@@ -360,6 +360,38 @@ static void testVerifiedPlayerSession() {
     assert(polled.boot && polled.boot->canPlay && !screen.active());
     assert(display.fullRefreshCounter() == 7);
     std::cout << "H2_SIGN_IN_POLL_PASS\n";
+
+    assert(startup.signOut() == Status::Ok);
+    assert(screen.beginEmailEntry() == Status::Ok);
+    assert(screen.poll(display, touch).display == DisplayResult::Ok);
+    const auto enterEmailKey = [&](uint16_t row, uint16_t col) {
+        touch.next = TouchEvent{TouchEvent::Kind::Press,
+                               {static_cast<uint16_t>(20 + col * 76),
+                                static_cast<uint16_t>(88 + row * 80), 0}};
+        return screen.poll(display, touch);
+    };
+    const auto requestsBefore = auth.requests;
+    assert(enterEmailKey(4, 6).codeRequest == Status::BadArg);
+    assert(auth.requests == requestsBefore && screen.active());
+    assert(!enterEmailKey(1, 0).codeRequest);  // q
+    assert(!enterEmailKey(4, 5).codeRequest);  // Back
+    constexpr std::string_view keyboard[] = {
+        "1234567890", "qwertyuiop", "asdfghjkl@", "zxcvbnm._-"
+    };
+    for (const char letter : email) {
+        uint16_t row = 0;
+        while (row < 4 && keyboard[row].find(letter) == std::string_view::npos) ++row;
+        assert(row < 4);
+        assert(!enterEmailKey(row, keyboard[row].find(letter)).codeRequest);
+    }
+    const auto requested = enterEmailKey(4, 6);
+    assert(requested.codeRequest == Status::Ok && requested.display == DisplayResult::Ok);
+    assert(auth.requests == requestsBefore + 1 && screen.active() && screen.digitCount() == 0);
+    touch.next = TouchEvent{TouchEvent::Kind::Press, {240, 328, 0}};  // OTP zero
+    assert(!screen.poll(display, touch).boot && screen.digitCount() == 1);
+    screen.cancel();
+    assert(!screen.active() && screen.digitCount() == 0);
+    std::cout << "H2_EMAIL_ENTRY_PASS\n";
     // Use a fresh session for the independent lower-level clock and logout cases.
     std::cout << "H2_CONSOLE_STARTUP_GATE_PASS\n";
 }

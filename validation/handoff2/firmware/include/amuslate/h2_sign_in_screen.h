@@ -11,6 +11,7 @@ namespace amuslate {
 struct H2SignInPollResult {
     DisplayResult display = DisplayResult::Ok;
     std::optional<BootReport> boot;
+    std::optional<Status> codeRequest;
 };
 
 // Drive from the console owner task. The controller owns all entered digits.
@@ -23,8 +24,9 @@ public:
     H2SignInScreen& operator=(const H2SignInScreen&) = delete;
 
     Status begin(std::string_view email);
+    Status beginEmailEntry();
     void cancel();
-    bool active() const { return !email_.empty(); }
+    bool active() const { return editingEmail_ || !email_.empty(); }
     size_t digitCount() const { return digitCount_; }
     DisplayResult render(hal::DisplayHal& display) const;
     std::optional<BootReport> onTouch(const TouchEvent& event, const RtcResume* rtc = nullptr);
@@ -34,6 +36,7 @@ public:
 
 private:
     void clearCode();
+    std::optional<Status> onEmailTouch(const TouchEvent& event);
 
     H2ConsoleStartup& startup_;
     IH2EmailCodeAuth& auth_;
@@ -41,6 +44,7 @@ private:
     std::array<char, 10> code_{};
     size_t digitCount_ = 0;
     std::optional<size_t> renderedCount_;
+    bool editingEmail_ = false;
 };
 
 }  // namespace amuslate
