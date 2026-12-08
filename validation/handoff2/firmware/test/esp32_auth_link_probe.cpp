@@ -29,6 +29,10 @@ void setup() {
     std::string credential;
     console.requestEmailCode("fixture@example.com");
     console.submitEmailCode("fixture@example.com", credential);
+    auto signIn = console.createSignInScreen();
+    signIn.begin("fixture@example.com");
+    signIn.onTouch({amuslate::TouchEvent::Kind::Press, {80, 168, 0}});
+    signIn.cancel();
     console.sessionControls().submitPlayerCredential(credential);
     console.enrollPin(credential);
     console.removePin();

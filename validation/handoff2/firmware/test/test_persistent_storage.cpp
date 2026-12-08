@@ -1,5 +1,6 @@
 #include "amuslate/h2_transaction_files.h"
 #include "amuslate/h2_checkpoint_files.h"
+#include "amuslate/h2_sign_in_screen.h"
 #include <cassert>
 #include <cstring>
 #include <map>
@@ -275,6 +276,36 @@ static void testVerifiedPlayerSession() {
     code = "012345";
     assert(startup.submitEmailCode(auth, email, code).code == Status::AuthRequired);
     assert(code.empty() && auth.exchanges == 4 && session.canAccess(account));
+
+    H2SignInScreen screen(startup, auth);
+    const auto press = [&](size_t index) {
+        const TouchPoint point{static_cast<uint16_t>(80 + index % 4 * 160),
+                               static_cast<uint16_t>(168 + index / 4 * 80), 0};
+        return screen.onTouch({TouchEvent::Kind::Press, point});
+    };
+    assert(screen.begin(email) == Status::AuthRequired && !screen.active());
+    assert(startup.signOut() == Status::Ok);
+    assert(startup.startGuest().canPlay);
+    assert(screen.begin(email) == Status::Ok && screen.active());
+    assert(screen.begin(email) == Status::BadArg);
+    assert(!press(0) && screen.digitCount() == 1);
+    const auto shortCode = press(11);
+    assert(shortCode && shortCode->code == Status::BadArg && auth.exchanges == 4);
+    assert(!press(10) && screen.digitCount() == 0);
+    for (unsigned i = 0; i < 12; ++i) assert(!press(9));
+    assert(screen.digitCount() == 10);
+    const auto wrongCode = press(11);
+    assert(wrongCode && wrongCode->code == Status::AuthRequired);
+    assert(screen.active() && screen.digitCount() == 0 && auth.exchanges == 5);
+    assert(!press(0));
+    screen.cancel();
+    assert(!screen.active() && screen.digitCount() == 0 && !press(11));
+    assert(screen.begin(email) == Status::Ok);
+    for (const size_t key : {9, 0, 1, 2, 3, 4}) assert(!press(key));
+    const auto success = press(11);
+    assert(success && success->canPlay && session.canAccess(account));
+    assert(!screen.active() && screen.digitCount() == 0 && auth.exchanges == 6);
+    std::cout << "H2_SIGN_IN_SCREEN_PASS\n";
     // Use a fresh session for the independent lower-level clock and logout cases.
     std::cout << "H2_CONSOLE_STARTUP_GATE_PASS\n";
 }

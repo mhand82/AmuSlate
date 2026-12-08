@@ -4,6 +4,7 @@
 #include "amuslate/h2_console_startup.h"
 #include "amuslate/h2_esp32_auth_transport.h"
 #include "amuslate/h2_protected_pin.h"
+#include "amuslate/h2_sign_in_screen.h"
 
 namespace amuslate {
 
@@ -55,6 +56,7 @@ public:
     }
     H2Kernel& kernel() { return kernel_; }
     H2ConsoleStartup& sessionControls() { return startup_; }
+    H2SignInScreen createSignInScreen() { return H2SignInScreen(startup_, auth_); }
     Status enrollPin(std::string& pin) {
         return startup_.enrollPin(protectedPin_ ? &*protectedPin_ : nullptr, pin);
     }

@@ -1,0 +1,37 @@
+#pragma once
+
+#include "h2_console_startup.h"
+#include "h2_sign_in_keypad.h"
+
+#include <array>
+#include <optional>
+
+namespace amuslate {
+
+// Drive from the console owner task. The controller owns all entered digits.
+class H2SignInScreen {
+public:
+    H2SignInScreen(H2ConsoleStartup& startup, IH2EmailCodeAuth& auth)
+        : startup_(startup), auth_(auth) {}
+    ~H2SignInScreen();
+    H2SignInScreen(const H2SignInScreen&) = delete;
+    H2SignInScreen& operator=(const H2SignInScreen&) = delete;
+
+    Status begin(std::string_view email);
+    void cancel();
+    bool active() const { return !email_.empty(); }
+    size_t digitCount() const { return digitCount_; }
+    DisplayResult render(hal::DisplayHal& display) const;
+    std::optional<BootReport> onTouch(const TouchEvent& event, const RtcResume* rtc = nullptr);
+
+private:
+    void clearCode();
+
+    H2ConsoleStartup& startup_;
+    IH2EmailCodeAuth& auth_;
+    std::string email_;
+    std::array<char, 10> code_{};
+    size_t digitCount_ = 0;
+};
+
+}  // namespace amuslate
