@@ -4,6 +4,7 @@
 #include <cstring>
 #include <vector>
 #include "amuslate/amuslate_hal.h"
+#include "amuslate/uc8179_grayscale_transport.h"
 #include "amuslate/h2_sign_in_keypad.h"
 #include "amuslate/resource_coordinator.h"
 #include "amuslate/scratch_buffer_arena.h"
@@ -86,7 +87,63 @@ struct MockSleep final : SleepDriver {
 
 } // namespace
 
+namespace {
+struct Uc8179TestBus final : SpiTransport {
+    std::vector<uint8_t> commands;
+    std::vector<size_t> bytes;
+    unsigned starts = 0;
+    bool failLsb = false;
+    bool ready = true;
+    bool begin(int, int, int, int) override { ++starts; return true; }
+    bool writeCommand(uint8_t command) override {
+        commands.push_back(command);
+        bytes.push_back(0);
+        return true;
+    }
+    bool writeData(const uint8_t*, size_t len) override {
+        if (failLsb && commands.back() == 0x13) return false;
+        bytes.back() += len;
+        return true;
+    }
+    bool waitBusy(uint32_t) override { return ready; }
+    void hardwareReset(int) override {}
+};
+
+void testUc8179Planes() {
+    Uc8179TestBus raw;
+    Uc8179GrayscaleTransport absent(raw, nullptr);
+    Gdey075T7DisplayHal missingSetup(&absent);
+    assert(missingSetup.init() == DisplayResult::HardwareError && raw.starts == 0);
+    Uc8179GrayscaleTransport panel(raw, [](SpiTransport& bus) {
+        // Sentinel stands in for panel-specific setup in this test.
+        return bus.writeCommand(0xAA);
+    });
+    Gdey075T7DisplayHal screen(&panel);
+    assert(screen.init() == DisplayResult::Ok);
+    assert((raw.commands == std::vector<uint8_t>{0xAA}));
+    assert(!panel.beginSequentialGrayscalePlane(1) && !panel.writeCommand(0x12));
+    raw.failLsb = true;
+    assert(renderH2SignInKeypad(screen, 2) == DisplayResult::HardwareError);
+    assert((raw.commands == std::vector<uint8_t>{0xAA, 0x10, 0x13}));
+    assert(!panel.writeCommand(0x12) && screen.fullRefreshCounter() == 0);
+    raw.failLsb = false;
+    assert(renderH2SignInKeypad(screen, 2) == DisplayResult::Ok);
+    assert((raw.commands == std::vector<uint8_t>{0xAA, 0x10, 0x13, 0x10, 0x13, 0x12}));
+    assert((raw.bytes == std::vector<size_t>{0, 48000, 0, 48000, 48000, 0}));
+    raw.ready = false;
+    assert(renderH2SignInKeypad(screen, 0) == DisplayResult::HardwareError);
+    const size_t beforeRetry = raw.commands.size();
+    assert(renderH2SignInKeypad(screen, 0) == DisplayResult::HardwareError);
+    assert(raw.commands.size() == beforeRetry);
+    raw.ready = true;
+    assert(panel.waitBusy(1));
+    assert(renderH2SignInKeypad(screen, 0) == DisplayResult::Ok);
+    std::puts("H2_UC8179_PLANE_COMMANDS_PASS");
+}
+} // namespace
+
 int main() {
+    testUc8179Planes();
     MockI2c i2c;
     Gt911TouchHal touchReset(&i2c);
     assert(!touchReset.init(25, 25) && i2c.steps.empty());

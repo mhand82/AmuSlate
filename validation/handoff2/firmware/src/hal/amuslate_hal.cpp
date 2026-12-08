@@ -139,6 +139,10 @@ DisplayResult Gdey075T7DisplayHal::init() {
     if (!spi_->waitBusy(config::kDisplayInitTimeoutMs)) {
         return DisplayResult::Timeout;
     }
+    if (spi_->usesSequentialGrayscalePlanes()) {
+        initialized_ = spi_->initializeSequentialGrayscalePanel();
+        return initialized_ ? DisplayResult::Ok : DisplayResult::HardwareError;
+    }
 
     const uint8_t psr[2]  = {0x1FU, 0x0DU};
     const uint8_t pwr[4]  = {0x07U, 0x07U, 0x3FU, 0x3FU};
@@ -395,6 +399,9 @@ DisplayResult Gdey075T7DisplayHal::commitGrayscaleFrame() {
 }
 
 DisplayResult Gdey075T7DisplayHal::cancelGrayscaleFrame() {
+    if (frameActive_ && spi_ && spi_->usesSequentialGrayscalePlanes()) {
+        spi_->abortSequentialGrayscaleFrame();
+    }
     frameActive_ = false;
     pageMask_ = 0U;
     return DisplayResult::Ok;

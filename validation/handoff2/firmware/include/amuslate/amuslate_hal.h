@@ -15,7 +15,9 @@ struct SpiTransport {
     // No generic command sequence is assumed for unverified hardware.
     virtual bool beginGrayscalePlanePage(uint8_t, uint8_t) { return false; }
     virtual bool usesSequentialGrayscalePlanes() const { return false; }
+    virtual bool initializeSequentialGrayscalePanel() { return false; }
     virtual bool beginSequentialGrayscalePlane(uint8_t) { return false; }
+    virtual void abortSequentialGrayscaleFrame() {}
     virtual bool waitBusy(uint32_t timeoutMs) = 0;
     virtual void hardwareReset(int rstPin) = 0;
 };
