@@ -69,7 +69,22 @@ Status H2SdFiles::writeExport(const std::string& account, const std::string& nam
         if (status != Status::Ok) return status;
         if (bytes != offset) return Status::BadVersion;
     }
-    return backend_.append(stage, data, length);
+    status = backend_.append(stage, data, length);
+    if (status != Status::Ok) return status;
+    status = backend_.size(stage, bytes);
+    if (status != Status::Ok) return status;
+    if (bytes != offset + length) return Status::BadVersion;
+
+    // The adapter's write count does not prove the staged bytes can be reopened.
+    std::array<uint8_t, 512> readback{};
+    for (size_t checked = 0; checked < length;) {
+        const auto count = std::min(readback.size(), length - checked);
+        status = backend_.read(stage, static_cast<uint32_t>(offset + checked), readback.data(), count);
+        if (status != Status::Ok) return status;
+        if (!std::equal(readback.data(), readback.data() + count, data + checked)) return Status::BadCrc;
+        checked += count;
+    }
+    return Status::Ok;
 }
 
 Status H2SdFiles::verify(const std::string& path, uint32_t length, uint32_t expectedCrc) {
