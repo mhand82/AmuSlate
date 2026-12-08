@@ -29,6 +29,7 @@ struct I2cTransport {
     virtual void setPinLevel(int pin, bool high) = 0;
     virtual void setPinInput(int pin) = 0;
     virtual bool readPinLevel(int pin) const = 0;
+    virtual void delayMs(uint32_t ms) = 0;
 };
 
 struct AdcDriver {

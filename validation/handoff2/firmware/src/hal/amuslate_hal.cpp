@@ -405,13 +405,16 @@ bool Gt911TouchHal::init(int intPin, int rstPin) {
     initialized_ = false;
     addr_ = 0U;
     wasDown_ = false;
-    if (!i2c_ || intPin < 0 || rstPin < 0) return false;
+    if (!i2c_ || intPin < 0 || rstPin < 0 || intPin == rstPin) return false;
     intPin_ = intPin;
     rstPin_ = rstPin;
 
     i2c_->setPinLevel(rstPin_, false);
+    i2c_->delayMs(20);
     i2c_->setPinLevel(intPin_, false);
+    i2c_->delayMs(2);
     i2c_->setPinLevel(rstPin_, true);
+    i2c_->delayMs(60);
     i2c_->setPinInput(intPin_);
 
     if (i2c_->probeAddress(kGt911AddrLow)) {

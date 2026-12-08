@@ -35,15 +35,26 @@ struct MockSpi final : SpiTransport {
 };
 
 struct MockI2c final : I2cTransport {
-    bool probeAddress(uint8_t addr) override { return addr == 0x5D || addr == 0x5A; }
+    std::vector<int> steps;
+    bool probeAddress(uint8_t addr) override {
+        steps.push_back(addr);
+        return addr == 0x5D || addr == 0x5A;
+    }
     bool writeReg(uint8_t, uint8_t, const uint8_t*, size_t) override { return true; }
     bool readReg(uint8_t, uint8_t, uint8_t* out, size_t len) override {
         std::memset(out, 0, len);
         return true;
     }
-    void setPinLevel(int, bool) override {}
-    void setPinInput(int) override {}
+    bool readReg16(uint8_t addr, uint16_t reg, uint8_t* out, size_t len) override {
+        assert(addr == 0x5D && reg == 0x814e && len == 1);
+        steps.push_back(reg);
+        *out = 0;
+        return true;
+    }
+    void setPinLevel(int pin, bool high) override { steps.push_back(pin * 2 + high); }
+    void setPinInput(int pin) override { steps.push_back(-pin); }
     bool readPinLevel(int) const override { return false; }
+    void delayMs(uint32_t ms) override { steps.push_back(1000 + ms); }
 };
 
 struct MockAdc final : AdcDriver {
@@ -62,6 +73,12 @@ struct MockSleep final : SleepDriver {
 } // namespace
 
 int main() {
+    MockI2c i2c;
+    Gt911TouchHal touchReset(&i2c);
+    assert(!touchReset.init(25, 25) && i2c.steps.empty());
+    assert(touchReset.init(33, 25));
+    assert((i2c.steps == std::vector<int>{50, 1020, 66, 1002, 51, 1060, -33, 0x5D, 0x814e}));
+    std::puts("H2_GT911_RESET_SEQUENCE_PASS");
     // 1. Incomplete grayscale frame must NOT commit
     MockSpi spi;
     Gdey075T7DisplayHal disp(&spi);
