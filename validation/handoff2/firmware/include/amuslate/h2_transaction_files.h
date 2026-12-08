@@ -312,7 +312,9 @@ public:
    size_t target;
    const auto status = locate(action, outboxRecord, payload.size(), target);
    if (status != Status::Ok) return status;
-   if (!durableReplace(fs, slot(target), outboxRecord, limit)) return Status::IoFail;
+   const auto path = slot(target);
+   // Recovery may resume after this exact record was published.
+   if (!fs.exists(path) && !durableReplace(fs, path, outboxRecord, limit)) return Status::IoFail;
   }
 
   if (!alreadySaved) {
