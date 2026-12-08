@@ -18,7 +18,13 @@ class H2PersistentStorage final : public IH2Storage {
  static bool cloudIds(const std::string& a,const std::string& g,const std::string& i){return cloudId(a,kMaxAcctLen)&&cloudId(g,kMaxSlugLen)&&cloudId(i,kMaxMatchLen);}
 
  Status recoverCleanup(){
-  if(!fs.exists("/h2cleanup"))return tx.discardInactiveStaging();
+  if (!fs.exists("/h2cleanup")) {
+   constexpr const char* unpublished = "/h2cleanup.stage";
+   if (fs.exists(unpublished) && (!fs.remove(unpublished) || fs.exists(unpublished))) {
+    return Status::IoFail;
+   }
+   return tx.discardInactiveStaging();
+  }
   std::string raw;if(!fs.read("/h2cleanup",raw,80))return Status::IoFail;
   if(raw.size()<9)return Status::Corrupted;
   const bool requiresCredentials=raw.compare(0,4,"H2L2")==0;
