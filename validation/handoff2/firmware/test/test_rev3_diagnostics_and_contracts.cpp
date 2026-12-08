@@ -17,7 +17,12 @@ using namespace amuslate::mem;
 namespace {
 
 struct MockSpi final : SpiTransport {
-    bool begin(int, int, int, int) override { return true; }
+    std::array<int, 4> controls{};
+    int reset = -1;
+    bool begin(int cs, int dc, int rst, int busy) override {
+        controls = {cs, dc, rst, busy};
+        return true;
+    }
     bool writeCommand(uint8_t) override { return true; }
     std::vector<uint8_t> planes[2];
     int activePlane{-1};
@@ -40,7 +45,7 @@ struct MockSpi final : SpiTransport {
         return true;
     }
     bool waitBusy(uint32_t) override { return true; }
-    void hardwareReset(int) override {}
+    void hardwareReset(int pin) override { reset = pin; }
 };
 
 struct MockI2c final : I2cTransport {
@@ -90,8 +95,11 @@ int main() {
     std::puts("H2_GT911_RESET_SEQUENCE_PASS");
     // 1. Incomplete grayscale frame must NOT commit
     MockSpi spi;
-    Gdey075T7DisplayHal disp(&spi);
+    Gdey075T7DisplayHal disp(&spi, {101, 102, 103, 104});
     assert(disp.init() == DisplayResult::Ok);
+    assert((spi.controls == std::array<int, 4>{101, 102, 103, 104}));
+    assert(spi.reset == 103);
+    std::puts("H2_EXPLICIT_DISPLAY_PINS_PASS");
     assert(disp.beginGrayscaleFrame() == DisplayResult::Ok);
     std::vector<uint8_t> page(config::kPageGrayscaleBytes, 0xAAU);
     assert(disp.submitGrayscalePage(0U, page.data(), page.size()) == DisplayResult::Ok);

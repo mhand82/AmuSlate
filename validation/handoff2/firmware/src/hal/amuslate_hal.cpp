@@ -121,8 +121,8 @@ uint8_t Gdey075T7DisplayHal::grayTo2Bit(GrayLevel level) noexcept {
     }
 }
 
-Gdey075T7DisplayHal::Gdey075T7DisplayHal(SpiTransport* spi) noexcept
-    : spi_(spi) {
+Gdey075T7DisplayHal::Gdey075T7DisplayHal(SpiTransport* spi, DisplayPins pins) noexcept
+    : spi_(spi), pins_(pins) {
     stageBuf_.fill(0xFFU);
 }
 
@@ -132,11 +132,10 @@ DisplayResult Gdey075T7DisplayHal::init() {
     pageMask_ = 0U;
 
     if (!spi_) return DisplayResult::NotInitialized;
-    if (!spi_->begin(config::kPinDisplayCs, config::kPinDisplayDc,
-                     config::kPinDisplayRst, config::kPinDisplayBusy)) {
+    if (!spi_->begin(pins_.cs, pins_.dc, pins_.rst, pins_.busy)) {
         return DisplayResult::HardwareError;
     }
-    spi_->hardwareReset(config::kPinDisplayRst);
+    spi_->hardwareReset(pins_.rst);
     if (!spi_->waitBusy(config::kDisplayInitTimeoutMs)) {
         return DisplayResult::Timeout;
     }

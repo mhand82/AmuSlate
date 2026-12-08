@@ -46,11 +46,18 @@ struct SleepDriver {
     virtual bool deepSleepNow() = 0;
 };
 
+struct DisplayPins {
+    int cs = config::kPinDisplayCs;
+    int dc = config::kPinDisplayDc;
+    int rst = config::kPinDisplayRst;
+    int busy = config::kPinDisplayBusy;
+};
+
 // Bounded 16,000-byte single-page staging buffer (80 rows x 800 px x 2 bpp / 8).
 // Preserves non-PSRAM ESP32-WROOM-32D memory limits without allocating 96,000 bytes at once.
 class Gdey075T7DisplayHal final : public DisplayHal {
 public:
-    explicit Gdey075T7DisplayHal(SpiTransport* spi = nullptr) noexcept;
+    explicit Gdey075T7DisplayHal(SpiTransport* spi = nullptr, DisplayPins pins = {}) noexcept;
 
     DisplayResult init() override;
     bool isInitialized() const noexcept override { return initialized_; }
@@ -82,6 +89,7 @@ private:
     static uint8_t grayTo2Bit(GrayLevel level) noexcept;
 
     SpiTransport* spi_{nullptr};
+    DisplayPins pins_;
     bool initialized_{false};
     bool frameActive_{false};
     uint8_t pageMask_{0U};

@@ -1,5 +1,6 @@
 #include "amuslate/h2_esp32_auth_transport.h"
 #include "amuslate/esp32_i2c_transport.h"
+#include "amuslate/esp32_display_spi.h"
 #include "amuslate/h2_esp32_console.h"
 #include "amuslate/h2_esp32_pin_store.h"
 #include "amuslate/h2_esp32_sd.h"
@@ -26,6 +27,9 @@ amuslate::H2ProtectedPin protectedPin(storage, pinStore);
 }
 
 void setup() {
+    amuslate::hal::Esp32DisplaySpi displayBus(SPI, {-1, -1, -1, 0, false, 0, 0});
+    displayBus.begin(-1, -1, -1, -1);  // The probe configures no physical pins.
+    displayBus.writeCommand(0);
     amuslate::hal::Esp32I2cTransport touchBus(Wire);
     touchBus.begin(-1, -1);  // Deliberately refuse default pins on this compile/link probe.
     touchBus.probeAddress(0x5D);
