@@ -231,18 +231,19 @@ def main():
         "and action_id='10000000-0000-0000-0000-000000000034')=1 "
         f"and (select count(*) from public.matches where game_id='{GAME}')=4"
     )
-    # Administrator policy writes use actual authenticated RLS, not a superuser RPC.
+    # Administrator writes use scoped RPCs under the authenticated role.
     admin = "00000000-0000-0000-0000-000000000034"
     sql(f"insert into auth.users(id) values ('{admin}');"
         f"insert into public.profiles(id,display_name,role) values "
-        f"('{admin}','concurrency-admin','admin');")
+        f"('{admin}','concurrency-admin','admin');"
+        f"select private.set_admin_permission('{admin}','groups.manage',true);"
+        f"select private.set_admin_permission('{admin}','restrictions.manage',true);")
     restrict = (
-        "insert into public.game_restrictions(game_id,target_user_id,created_by) "
-        f"values ('{GAME}','{B}','{admin}')"
+        f"select public.admin_create_game_restriction('{GAME}','{B}',null)"
     )
     unrestrict = (
-        f"delete from public.game_restrictions where game_id='{GAME}' "
-        f"and target_user_id='{B}'"
+        f"select public.admin_delete_game_restriction(id) from public.game_restrictions "
+        f"where game_id='{GAME}' and target_user_id='{B}'"
     )
     # Policy wins: first acceptance observes committed restriction, no mutation.
     match = json.loads(sql(as_user(A, create(35))))["match_id"]
@@ -349,13 +350,10 @@ def main():
 
     # Group restriction already exists; actual admin membership insertion
     # changes eligibility without touching the match version.
-    group = "20000000-0000-0000-0000-000000000039"
-    sql(as_user(admin, f"insert into public.groups(id,name) values ('{group}','start-concurrency')"))
-    sql(as_user(admin,
-        "insert into public.game_restrictions(game_id,target_group_id,created_by) "
-        f"values ('{GAME}','{group}','{admin}')"))
-    join = f"insert into public.group_members(group_id,user_id) values ('{group}','{B}')"
-    leave = f"delete from public.group_members where group_id='{group}' and user_id='{B}'"
+    group = sql(as_user(admin, "select public.admin_create_group('start-concurrency')"))
+    sql(as_user(admin, f"select public.admin_create_game_restriction('{GAME}',null,'{group}')"))
+    join = f"select public.admin_set_group_member('{group}','{B}',true)"
+    leave = f"select public.admin_set_group_member('{group}','{B}',false)"
     match = ready(40)
     race(admin, join, A, expect_error(gate(match, 2), "42501"), trusted2=True)
     empty_pending(match, 2)
@@ -904,6 +902,35 @@ def main():
           f"and not exists(select 1 from public.device_alert_outbox where device_id='{device}')")
 
     print("DEVICE_LOCATION_CONSENT_CONCURRENCY_PASSED: 2 races")
+
+
+    # Revocation waits for an in-flight command, and a queued command behind
+    # a committed revoke cannot rely on its original session claims.
+    grant_group = f"select private.set_admin_permission('{admin}','groups.manage',true)"
+    revoke_group = f"select private.set_admin_permission('{admin}','groups.manage',false)"
+    create_group = "select public.admin_create_group('revocation-fixture')"
+    race("", revoke_group, admin, expect_error(create_group, "42501"), trusted1=True)
+    check("not exists(select 1 from public.groups where name='revocation-fixture')")
+    sql(grant_group)
+    raced_group, _ = race(admin, create_group, "", revoke_group, trusted2=True)
+    check(f"exists(select 1 from private.admin_audit_events where actor_id='{admin}' "
+          f"and resource='groups' and after_state->>'group_id'='{raced_group}') "
+          f"and not exists(select 1 from private.admin_permissions where account_id='{admin}' "
+          "and permission='groups.manage')")
+    sql(grant_group)
+
+    # A restriction and deletion of its target group serialize on the group.
+    raced_group = sql(as_user(admin, "select public.admin_create_group('target-race')"))
+    add_rule = f"select public.admin_create_game_restriction('connect_four',null,'{raced_group}')"
+    remove_group = f"select public.admin_delete_group('{raced_group}')"
+    rule, _ = race(admin, add_rule, admin, expect_error(remove_group, "55000"))
+    check(f"exists(select 1 from public.game_restrictions where id='{rule}' and target_group_id='{raced_group}')")
+    sql(as_user(admin, f"select public.admin_delete_game_restriction('{rule}')"))
+    race(admin, remove_group, admin, expect_error(add_rule, "23503"))
+    check(f"not exists(select 1 from public.groups where id='{raced_group}') "
+          f"and not exists(select 1 from public.game_restrictions where target_group_id='{raced_group}')")
+
+    print("SCOPED_ADMIN_POLICY_CONCURRENCY_PASSED: 4 races")
 
 
 if __name__ == "__main__":

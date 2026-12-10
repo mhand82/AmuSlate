@@ -79,6 +79,38 @@ def wait_for_postgrest():
     raise AssertionError("Isolated PostgREST server did not become ready")
 
 
+def check_scoped_admin():
+    operator = uuid4()
+    ordinary = uuid4()
+    values = f"('{operator}'),('{ordinary}')"
+    sql(f"insert into auth.users(id) values {values}; "
+        "insert into public.profiles(id,display_name,role) values "
+        f"('{operator}','http-admin-{operator}','admin'),('{ordinary}','http-user-{ordinary}','user'); "
+        f"select private.set_admin_permission('{operator}','groups.manage',true); "
+        f"select private.set_admin_permission('{operator}','restrictions.manage',true); "
+        f"select private.set_admin_permission('{operator}','audit.read',true)")
+    admin = token(operator)
+    player = token(ordinary)
+    name = {"p_name": "HTTP scoped group"}
+    rpc("admin_create_group", name, player, status=403, code="42501")
+    group = rpc("admin_create_group", name, admin)
+    assert rpc("admin_set_group_member", {"p_group_id": group, "p_account_id": str(ordinary),
+        "p_is_member": True}, admin) is True
+    rule = rpc("admin_create_game_restriction", {"p_game_id": "connect_four", "p_account_id": None,
+        "p_group_id": group, "p_reason": "data-minimization-marker"}, admin)
+    page = rpc("admin_audit_page", {"p_limit": 1}, admin)
+    assert page[0]["actor_id"] == str(operator) and page[0]["after_state"]["restriction_id"] == rule
+    assert "data-minimization-marker" not in json.dumps(page)
+    older = rpc("admin_audit_page", {"p_before_id": page[0]["id"], "p_limit": 1}, admin)
+    assert older[0]["resource"] == "group_members"
+    rpc("admin_audit_page", {}, player, status=403, code="42501")
+    status, body = request("/groups", {"name": "bypass"}, admin)
+    assert status == 403 and body["code"] == "42501", body
+    assert rpc("admin_delete_game_restriction", {"p_restriction_id": rule}, admin) is True
+    assert rpc("admin_delete_group", {"p_group_id": group}, admin) is True
+    print("SCOPED_ADMIN_HTTP_PASSED: scopes, private audit cursor, denied direct writes")
+
+
 def main():
     wait_for_postgrest()
     creator, guest, outsider = uuid4(), uuid4(), uuid4()
@@ -165,6 +197,7 @@ def main():
 
     rpc("list_authoritative_matches", {}, second_device_a, status=403, code="42501")
     print("AUTHORITATIVE_API_HTTP_PASSED: independent authenticated clients, raw RLS, AI, erasure and disabled grants")
+    check_scoped_admin()
 
 
 if __name__ == "__main__":
