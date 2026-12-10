@@ -589,5 +589,96 @@ def main():
     print("AUTHORITATIVE_CANCEL_CONCURRENCY_PASSED: 8 races")
 
 
+    def quit_match(m, n, v):
+        return f"select private.quit_authoritative_match('{m}','{key(n)}',{v})"
+
+    def ai(m, v):
+        return f"select private.execute_authoritative_ai_turn('{m}',{v})"
+
+    def ai_fixture(n, *, ready=True):
+        m = new_match(n)
+        trusted(A, start(m, n + 1))
+        trusted(B, quit_match(m, n + 2, 3))
+        if ready:
+            trusted(A, move(m, n + 3, 4, 0))
+        return m
+
+    def ai_state(m, version, history, human_receipts, ai_receipts, humans, status="active"):
+        turn = f"active_seat={len(history)%2}" if status == "active" else "active_seat is null"
+        check(
+            f"exists(select 1 from public.matches where id='{m}' and version={version} "
+            f"and status='{status}' and {turn} and creator_id='{A}' "
+            f"and public_state=private.connect_four_v1_replay('{json.dumps(history)}'::jsonb)) "
+            f"and (select count(*) from private.authoritative_action_receipts where match_id='{m}')={human_receipts} "
+            f"and (select count(*) from private.authoritative_ai_receipts where match_id='{m}')={ai_receipts} "
+            f"and (select count(*) from public.match_players where match_id='{m}' and status='active' and not is_ai)={humans} "
+            f"and not exists(select 1 from private.authoritative_ai_jobs where match_id='{m}')"
+        )
+
+    # Both workers see the same committed receipt; the board advances once.
+    m = ai_fixture(501)
+    a1, a2 = txrace("", ai(m, 5), "", ai(m, 5))
+    ack = json.loads(a1)
+    assert ack == json.loads(a2) and ack["version"] == 6
+    ai_state(m, 6, [0, ack["command"]["column"]], 3, 1, 1)
+
+    # A human move commits the AI job before the worker can acquire the match lock.
+    m = ai_fixture(511, ready=False)
+    _, a2 = txrace(A, move(m, 514, 4, 0), "", ai(m, 5))
+    ack = json.loads(a2)
+    ai_state(m, 6, [0, ack["command"]["column"]], 3, 1, 1)
+
+    # An AI move rotates the turn back to the human under the same lock.
+    m = ai_fixture(521)
+    a1, a2 = txrace("", ai(m, 5), A, move(m, 525, 6, 1))
+    ack = json.loads(a1)
+    assert json.loads(a2)["version"] == 7
+    check(
+        f"exists(select 1 from public.matches m join private.authoritative_ai_jobs j on j.match_id=m.id "
+        f"where m.id='{m}' and m.version=7 and j.expected_version=7 "
+        f"and m.public_state=private.connect_four_v1_replay('[0,{ack['command']['column']},1]'::jsonb))"
+    )
+    trusted(A, end_all(m, 526, 7))
+
+    # Cancellation removes a pending AI job. If AI wins the lock first,
+    # the old cancellation version is stale and a fresh request can proceed.
+    m = ai_fixture(531)
+    _, a2 = txrace(A, end_all(m, 535, 5), "", f"select ({ai(m, 5)}) is null")
+    assert a2 == "t"
+    ai_state(m, 6, [0], 4, 0, 1, "cancelled")
+
+    m = ai_fixture(541)
+    a1, _ = txrace("", ai(m, 5), A, expect_error(end_all(m, 545, 5), "40001"))
+    ack = json.loads(a1)
+    trusted(A, end_all(m, 545, 6))
+    assert json.loads(trusted("", ai(m, 5))) == ack
+    ai_state(m, 7, [0, ack["command"]["column"]], 4, 1, 1, "cancelled")
+
+    # The last human can terminate before AI runs, or after a committed move.
+    m = ai_fixture(551)
+    _, a2 = txrace(A, quit_match(m, 555, 5), "", f"select ({ai(m, 5)}) is null")
+    assert a2 == "t"
+    ai_state(m, 6, [0], 4, 0, 0, "cancelled")
+
+    m = ai_fixture(561)
+    a1, _ = txrace("", ai(m, 5), A, expect_error(quit_match(m, 565, 5), "40001"))
+    ack = json.loads(a1)
+    trusted(A, quit_match(m, 565, 6))
+    ai_state(m, 7, [0, ack["command"]["column"]], 4, 1, 0, "cancelled")
+
+    # The creator permanently loses cancellation authority after self-quit.
+    m = new_match(571)
+    trusted(A, start(m, 572))
+    txrace(A, quit_match(m, 573, 3), A, expect_error(end_all(m, 574, 4), "42501"))
+    result = subprocess.run(
+        ["bash", "supabase/review-drafts/run_authoritative_ai_worker.sh", "--once"],
+        env=ENV, text=True, capture_output=True, check=True, timeout=35,
+    )
+    ack = json.loads(result.stdout)
+    assert ack["match_id"] == m and ack["expected_version"] == 4
+    ai_state(m, 5, [ack["command"]["column"]], 2, 1, 1)
+    print("AUTHORITATIVE_AI_CONCURRENCY_PASSED: 8 races")
+
+
 if __name__ == "__main__":
     main()

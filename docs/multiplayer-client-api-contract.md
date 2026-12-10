@@ -5,3 +5,13 @@ Authenticated human session required; device check-in token is not sufficient. B
 Legacy five-argument submit_move execution revoked for public, anon, authenticated by release candidate. Six-argument submit_move_idempotent remains transitional alias.
 No client credentials or service keys committed. Browser admin uses authenticated role and explicit authorization; no privileged bypass of player move rules.
 Open gates: firmware UUID representation and durable outbox mapping, browser session integration, simultaneous requests, receipt retention and private payload minimization, account deletion, AI progression, server game rules, secure device delegation. Do not deploy until migration and hosted authorization review.
+
+## Authoritative Connect Four v1 (provisional, private runtime)
+
+Browser and firmware use the same proposed command shape. Start, self-quit, and creator cancellation take a match UUID, a durable action UUID, and the expected match version. A move also takes a command object with exactly one integer `column` from 0 through 6. The server derives the acting seat from the authenticated human account. The legacy client-state submit RPC cannot modify a pinned match.
+
+An action acknowledgement reports the version at which that action committed. Store the action UUID and exact payload before transmission. On an ambiguous failure, retry the same UUID and payload. On a stale version (40001), fetch authorized current state and decide whether a new action is still appropriate. Ignore older snapshots and acknowledgements when advancing local state. A creator who voluntarily quits can retrieve their exact quit receipt and loses current match access and cancellation authority.
+
+AI runs asynchronously. A human move or quit can be followed by another version before the original acknowledgement arrives. Refresh or subscribe to authorized snapshots and render the seat at the latest version. Treat a null active seat as terminal, and distinguish a cancelled board from a natural win or draw using match status and outcome. Clients never supply AI commands, start or retry AI jobs, or read AI acknowledgements.
+
+Public authoritative endpoints stay disabled pending an end-to-end audit of exposed match reads and legacy mutation paths, account deletion and receipt retention, least-privilege worker integration, hosted authorization tests, and browser and firmware session validation.
