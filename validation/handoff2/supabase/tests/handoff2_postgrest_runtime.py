@@ -18,6 +18,7 @@ OUTSIDER = "71000000-0000-0000-0000-000000000003"
 MATCH = "72000000-0000-0000-0000-000000000001"
 DEVICE = "73000000-0000-0000-0000-000000000001"
 ACTION = "74000000-0000-0000-0000-000000000001"
+TIC_TAC_TOE_MATCH = "72000000-0000-0000-0000-000000000002"
 SECRET = os.environ["PGRST_JWT_SECRET"].encode()
 
 
@@ -146,7 +147,43 @@ def test_devices(owner, recipient, outsider):
     print("H2_POSTGREST_DEVICE_LIFECYCLE_PASS")
 
 
+def test_tic_tac_toe_moves(owner, recipient, outsider):
+    def play(token, version, board, next_seat, action=710, status=200, code=None):
+        return expect(rpc("submit_move", token, {
+            "p_match_id": TIC_TAC_TOE_MATCH,
+            "p_action_id": f"75000000-0000-0000-0000-{action:012d}",
+            "p_expected_version": version,
+            "p_public_state": {"board": board},
+            "p_next_active_seat": next_seat,
+            "p_private_state": None,
+        }), status, code)
+
+    play(outsider, 1, "X--------", 1, status=403, code="42501")
+    play(owner, 1, "O--------", 1, status=400, code="22023")
+    play(owner, 1, "XX-------", 1, status=400, code="22023")
+    play(owner, 1, "X--------", 0, status=400, code="22023")
+    first = play(owner, 1, "X--------", 1)
+    assert first["version"] == 2 and first["active_seat"] == 1
+    play(owner, 1, "-X-------", 1, status=400, code="22023")
+    play(recipient, 2, "O--------", 0, 711, 400, "22023")
+    assert play(recipient, 2, "X--O-----", 0, 711)["version"] == 3
+    assert play(owner, 1, "X--------", 1) == first
+    play(owner, 1, "XX-O-----", 1, 712, 500, "40001")
+    assert play(owner, 3, "XX-O-----", 1, 712)["version"] == 4
+    assert play(recipient, 4, "XX-OO----", 0, 713)["version"] == 5
+    winner = play(owner, 5, "XXXOO----", 1, 714)
+    assert winner["version"] == 6
+    assert play(owner, 5, "XXXOO----", 1, 714) == winner
+    play(recipient, 6, "XXXOOO---", 0, 715, 400, "22023")
+
+    path = f"/matches?select=version,public_state&id=eq.{TIC_TAC_TOE_MATCH}"
+    assert expect(request(path, owner), 200) == [{"version": 6, "public_state": {"board": "XXXOO----"}}]
+    assert expect(request(path, outsider), 200) == []
+    print("H2_POSTGREST_TIC_TAC_TOE_RULES_PASS")
+
+
 if __name__ == "__main__":
     tokens = bearer(OWNER), bearer(RECIPIENT), bearer(OUTSIDER)
     test_moves(*tokens)
     test_devices(*tokens)
+    test_tic_tac_toe_moves(*tokens)
