@@ -208,6 +208,95 @@ def main():
     check(f"(select count(*) from private.match_acceptance_receipts where match_id='{match}')=1")
     # A historical acceptance receipt must not resurrect a quit seat.
     sql(as_user(B, denied_acceptance(match)))
+    # Same action ID, different ordered payload: first commit wins, no extra seats.
+    def expect_error(statement, code):
+        return (
+            "do $$ begin " + statement + "; "
+            "raise exception 'expected rejection did not occur'; "
+            f"exception when sqlstate '{code}' then null; end $$"
+        )
+
+    out1, _ = race(A, create(34, (B, C)), A,
+                   expect_error(create(34, (C, B)), "22023"))
+    match = json.loads(out1)["match_id"]
+    roster(match, 1, 3)
+    check(
+        f"exists(select 1 from public.match_players where match_id='{match}' "
+        f"and seat_index=1 and user_id='{B}' and status='invited') "
+        f"and exists(select 1 from public.match_players where match_id='{match}' "
+        f"and seat_index=2 and user_id='{C}' and status='invited') "
+        f"and (select count(*) from private.match_creation_receipts where actor_id='{A}' "
+        "and action_id='10000000-0000-0000-0000-000000000034')=1 "
+        f"and (select count(*) from public.matches where game_id='{GAME}')=4"
+    )
+    # Administrator policy writes use actual authenticated RLS, not a superuser RPC.
+    admin = "00000000-0000-0000-0000-000000000034"
+    sql(f"insert into auth.users(id) values ('{admin}');"
+        f"insert into public.profiles(id,display_name,role) values "
+        f"('{admin}','concurrency-admin','admin');")
+    restrict = (
+        "insert into public.game_restrictions(game_id,target_user_id,created_by) "
+        f"values ('{GAME}','{B}','{admin}')"
+    )
+    unrestrict = (
+        f"delete from public.game_restrictions where game_id='{GAME}' "
+        f"and target_user_id='{B}'"
+    )
+    # Policy wins: first acceptance observes committed restriction, no mutation.
+    match = json.loads(sql(as_user(A, create(35))))["match_id"]
+    race(admin, restrict, B, expect_error(accept(match), "42501"))
+    roster(match, 1, 2)
+    check(
+        f"exists(select 1 from public.game_restrictions where game_id='{GAME}' "
+        f"and target_user_id='{B}') "
+        f"and exists(select 1 from public.match_players where match_id='{match}' "
+        f"and seat_index=1 and user_id='{B}' and status='invited') "
+        f"and not exists(select 1 from private.match_acceptance_receipts where match_id='{match}')"
+    )
+    sql(as_user(admin, unrestrict))
+    # Acceptance wins: later policy write cannot retroactively alter the receipt.
+    out1, _ = race(B, accept(match), admin, restrict)
+    ack = json.loads(out1)
+    assert ack["version"] == 2
+    roster(match, 2, 2)
+    check(
+        f"exists(select 1 from public.game_restrictions where game_id='{GAME}' "
+        f"and target_user_id='{B}') "
+        f"and exists(select 1 from public.match_players where match_id='{match}' "
+        f"and seat_index=1 and user_id='{B}' and status='active' and not is_ai) "
+        f"and (select count(*) from private.match_acceptance_receipts where match_id='{match}')=1"
+    )
+    assert json.loads(sql(as_user(B, accept(match)))) == ack
+    sql(as_user(admin, unrestrict))
+    # Creator cancellation wins: a reserved invitee cannot activate a cancelled match.
+    def cancel(match):
+        return f"select public.quit_match('{match}','end')"
+
+    def cancelled(match, version, player_status, receipts):
+        check(
+            f"exists(select 1 from public.matches where id='{match}' "
+            f"and status='cancelled' and version={version} and active_seat=0) "
+            f"and (select count(*) from public.match_players where match_id='{match}')=2 "
+            f"and exists(select 1 from public.match_players where match_id='{match}' "
+            f"and seat_index=0 and user_id='{A}' and status='active' and not is_ai) "
+            f"and exists(select 1 from public.match_players where match_id='{match}' "
+            f"and seat_index=1 and user_id='{B}' and status='{player_status}' and not is_ai) "
+            f"and (select count(*) from private.match_acceptance_receipts where match_id='{match}')={receipts}"
+        )
+
+    match = json.loads(sql(as_user(A, create(36))))["match_id"]
+    out1, _ = race(A, cancel(match), B, expect_error(accept(match), "55000"))
+    assert json.loads(out1)["version"] == 2
+    cancelled(match, 2, "invited", 0)
+    # Acceptance wins: cancellation remains terminal, old ack is not current state.
+    match = json.loads(sql(as_user(A, create(37))))["match_id"]
+    out1, out2 = race(B, accept(match), A, cancel(match))
+    ack = json.loads(out1)
+    assert ack["version"] == 2 and json.loads(out2)["version"] == 3
+    cancelled(match, 3, "active", 1)
+    assert json.loads(sql(as_user(B, accept(match)))) == ack
+    cancelled(match, 3, "active", 1)
+    print("MATCH_BOOTSTRAP_POLICY_CONFLICT_CANCELLATION_PASSED")
     print("MATCH_BOOTSTRAP_CONCURRENCY_PASSED")
 
 
