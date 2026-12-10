@@ -144,7 +144,7 @@ def test_issued_code_token_moves(token, player_id):
             worker.start()
             connection = HTTPConnection("127.0.0.1", relay.server_port, timeout=7)
             try:
-                connection.request("POST", "/rest/v1/rpc/submit_move", json.dumps(payload).encode(), {
+                connection.request("POST", "/rpc/submit_move", json.dumps(payload).encode(), {
                     "Content-Type": "application/json",
                     "Authorization": "Bearer " + token,
                 })
