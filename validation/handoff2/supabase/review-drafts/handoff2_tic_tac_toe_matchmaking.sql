@@ -16,6 +16,25 @@ revoke all on private.tic_tac_toe_queue from public, anon, authenticated;
 create index tic_tac_toe_queue_waiting
   on private.tic_tac_toe_queue (joined_at, player_id) where match_id is null;
 
+-- Keep assignments after a player leaves the queue so the original creator
+-- cannot add a third seat to a completed or abandoned matchmaking game.
+create table private.tic_tac_toe_assignments (
+  match_id uuid primary key references public.matches(id) on delete cascade
+);
+alter table private.tic_tac_toe_assignments enable row level security;
+revoke all on private.tic_tac_toe_assignments from public, anon, authenticated;
+
+create function private.tic_tac_toe_seats_locked(p_match_id uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from private.tic_tac_toe_assignments where match_id = p_match_id)
+$$;
+revoke all on function private.tic_tac_toe_seats_locked(uuid) from public, anon;
+grant execute on function private.tic_tac_toe_seats_locked(uuid) to authenticated;
+create policy matchmaking_seats_locked on public.match_players
+  as restrictive for insert to authenticated
+  with check (not private.tic_tac_toe_seats_locked(match_id));
+
 create function private.tic_tac_toe_matchmaking(p_cancel boolean)
 returns jsonb
 language plpgsql security definer set search_path = ''
@@ -67,6 +86,7 @@ begin
   returning id into assigned_match;
   insert into public.match_players (match_id, seat_index, user_id, status)
   values (assigned_match, 0, opponent, 'active'), (assigned_match, 1, player, 'active');
+  insert into private.tic_tac_toe_assignments (match_id) values (assigned_match);
   update private.tic_tac_toe_queue set match_id = assigned_match
    where player_id in (opponent, player);
   return pg_catalog.jsonb_build_object('status', 'matched', 'match_id', assigned_match);

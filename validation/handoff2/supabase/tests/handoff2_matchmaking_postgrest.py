@@ -41,6 +41,9 @@ def main():
     assert [seat["seat_index"] for seat in seats] == [0, 1]
     assert {seat["user_id"] for seat in seats} == {OWNER, RECIPIENT}
     assert expect(request(seats_path, recipient), 200) == seats
+    expect(request("/match_players", bearer(seats[0]["user_id"]), {
+        "match_id": match, "seat_index": 2, "user_id": OUTSIDER, "status": "active",
+    }), 403, "42501")
     assert expect(request(seats_path, outsider), 200) == []
     assert queue(outsider) == {"status": "waiting"}
     print("H2_POSTGREST_SIMULTANEOUS_MATCHMAKING_PASS")
@@ -48,4 +51,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
