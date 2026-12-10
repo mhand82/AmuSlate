@@ -106,7 +106,7 @@ The initial schema contains the original device and check-in fields. The second 
 
 ## Versioned consent and one-shot requests (nondeployable review draft)
 
-The owner enables location consent through `set_device_location_tracking`. An authorized administrator may stop tracking or request location while owner consent exists. An administrator cannot grant consent for someone else's device. `request_device_location_once` creates a one-wake request without putting the device in lost mode. Repeating a pending request returns the existing generation.
+The owner enables location consent through `set_device_location_tracking`. An administrator with `devices.recover` may stop tracking or request location while owner consent exists. An administrator cannot grant consent for someone else's device. `request_device_location_once` creates a one-wake request without putting the device in lost mode. Repeating a pending request returns the existing generation.
 
 Firmware first sends a heartbeat without a Wi-Fi scan. The response carries `location_request_version` and the current directives. Begin a scan only if consent is on and a one-shot request or lost mode is active. Include the exact generation from those directives with the scan. An empty array supplied after an actual scan attempt means the attempt completed without observations. Omitting the scan field is a heartbeat and leaves a pending request in place.
 

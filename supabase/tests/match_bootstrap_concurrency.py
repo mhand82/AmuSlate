@@ -991,5 +991,28 @@ def main():
     print("DEVICE_PAIRING_CONCURRENCY_PASSED: 7 races")
 
 
+    device = key(995)
+    sql(f"insert into public.devices(id,hardware_uid,friendly_name,owner_id,location_tracking_enabled) "
+        f"values ('{device}','recovery-scope-fixture','Owner console','{A}',true)")
+    grant_recovery = f"select private.set_admin_permission('{admin}','devices.recover',true)"
+    revoke_recovery = f"select private.set_admin_permission('{admin}','devices.recover',false)"
+    request_location = f"select public.request_device_location_once('{device}')"
+
+    sql(grant_recovery)
+    race("", revoke_recovery, admin, expect_error(request_location, "42501"), trusted1=True)
+    check(f"exists(select 1 from public.devices where id='{device}' and not request_location_next_wake) "
+          f"and not exists(select 1 from public.device_audit_events where device_id='{device}')")
+
+    sql(grant_recovery)
+    race(admin, request_location, "", revoke_recovery, trusted2=True)
+    check(f"exists(select 1 from public.devices where id='{device}' and request_location_next_wake) "
+          f"and exists(select 1 from public.device_audit_events where device_id='{device}' "
+          f"and actor_id='{admin}' and owner_id='{A}' and action='location_requested') "
+          f"and not exists(select 1 from private.admin_permissions where account_id='{admin}' "
+          "and permission='devices.recover')")
+
+    print("DEVICE_RECOVERY_SCOPE_CONCURRENCY_PASSED: 2 races")
+
+
 if __name__ == "__main__":
     main()

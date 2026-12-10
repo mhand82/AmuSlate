@@ -26,3 +26,7 @@ The old `claim_device` RPC is closed by the draft. Existing paired credentials c
 The browser adapter exposes `confirmDevicePairing`, `listMyPairedDevices`, and `revokeDevicePairing` using the owner session. Pairing codes and setup secrets do not enter the browser game outbox.
 
 The ESP32 adapter uses a single protected record for the pending attempt. After a paired receipt, it atomically replaces that record with the active check-in credential and discards transient proofs. The NVS adapter requires an already encrypted flash key partition and a dedicated NVS data partition. It rejects the default storage partition and does not generate keys, burn eFuses, or erase storage. The unprovisioned baseline continues to boot without online pairing. The app must supply protected provisioning, TLS trust and time, and the pairing screen. Validate provisioning, NVS power-loss behavior, and TLS on a physical console before release.
+
+## Administrative recovery
+
+Use `admin_list_unpaired_devices` with `devices.provision` to review inventory with no owner. The distinct `devices.recover` scope can request or cancel recovery for a known device, subject to current owner consent. Owners keep exclusive access to their location history through the application. Recovery operators cannot enable consent or unpair someone else's console. The isolated test exercises the actual pairing and check-in Edge handlers against PostgREST with separate operator, owner and device proofs.

@@ -35,13 +35,13 @@ def sql(statement):
     ).stdout.strip()
 
 
-def token(account):
+def token(account, role="authenticated"):
     def encode(value):
         return urlsafe_b64encode(value).rstrip(b"=")
 
     header = encode(b'{"alg":"HS256","typ":"JWT"}')
     claims = {
-        "sub": str(account), "role": "authenticated",
+        "sub": str(account), "role": role,
         "exp": int(time.time()) + 180, "session_id": str(uuid4()),
     }
     message = header + b"." + encode(json.dumps(claims).encode())
@@ -112,6 +112,22 @@ def check_scoped_admin():
     print("SCOPED_ADMIN_HTTP_PASSED: scopes, private audit cursor, denied direct writes")
 
 
+def device_edge(endpoint, body, device_token=None, status=200):
+    environment = dict(
+        os.environ, SUPABASE_URL=BASE_URL, SUPABASE_SECRET_KEY=token(uuid4(), "service_role"),
+    )
+    process = subprocess.run(
+        ["deno", "run", "--allow-read=supabase/functions", "--allow-env",
+         "--allow-net=127.0.0.1:3106", "supabase/tests/postgrest_device_edge.ts"],
+        input=json.dumps({"endpoint": endpoint, "body": body, "deviceToken": device_token}),
+        env=environment, capture_output=True, text=True, timeout=20,
+    )
+    assert process.returncode == 0, process.stderr
+    response = json.loads(process.stdout)
+    assert response["status"] == status, response
+    return response["body"]
+
+
 def check_device_pairing():
     operator, owner, outsider, attempt = uuid4(), uuid4(), uuid4(), uuid4()
     users = ",".join(f"('{account}')" for account in (operator, owner, outsider))
@@ -133,9 +149,12 @@ def check_device_pairing():
         "p_checkin_token_hash": digest(checkin_token),
     }
     rpc("begin_device_pairing", begin, owner_bearer, status=403, code="42501")
-    sql("set local role service_role; "
-        f"select public.begin_device_pairing('{uid}','{setup_key}','{attempt}',"
-        f"'{digest(code)}','{digest(poll_secret)}','{digest(checkin_token)}')")
+    device_request = {"action": "begin", **{key.removeprefix("p_"): value for key, value in begin.items()}}
+    pending = device_edge("device-pairing", device_request)
+    assert pending["state"] == "pending" and pending["device_id"] == enrollment["device_id"]
+    assert device_edge("device-pairing", device_request) == pending
+    poll = {"action": "poll", "attempt_id": str(attempt), "poll_secret": poll_secret}
+    assert device_edge("device-pairing", poll) == pending
     confirm = {"p_hardware_uid": uid, "p_display_code": code}
     paired = rpc("confirm_device_pairing", confirm, owner_bearer)
     assert paired["state"] == "paired" and paired["device_id"] == enrollment["device_id"]
@@ -145,12 +164,18 @@ def check_device_pairing():
     assert rpc("list_my_paired_devices", {}, outsider_bearer) == []
     rpc("confirm_device_pairing", confirm, outsider_bearer, status=403, code="42501")
     rpc("revoke_device_pairing", {"p_device_id": paired["device_id"]}, outsider_bearer, status=403, code="42501")
-    polled = json.loads(sql("set local role service_role; "
-                           f"select public.poll_device_pairing('{attempt}','{poll_secret}')"))
-    assert polled == paired
+    assert device_edge("device-pairing", poll) == paired
+    heartbeat = {
+        "device_id": paired["device_id"], "battery_pct": 85,
+        "observed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    checkin = device_edge("device-check-in", heartbeat, checkin_token)
+    assert checkin["accepted"] and not checkin["directives"]["location_tracking_enabled"]
     assert rpc("revoke_device_pairing", {"p_device_id": paired["device_id"]}, owner_bearer) is True
     assert rpc("list_my_paired_devices", {}, owner_bearer) == []
-    print("DEVICE_PAIRING_HTTP_PASSED: separate operator, owner and console authorities")
+    device_edge("device-pairing", poll, status=403)
+    device_edge("device-check-in", heartbeat, checkin_token, status=401)
+    print("DEVICE_PAIRING_HTTP_PASSED: real Edge and PostgREST pairing, check-in and revoke")
 
 
 def main():
