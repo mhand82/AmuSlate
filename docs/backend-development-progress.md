@@ -132,3 +132,5 @@ Historical consolidated multiplayer runtime run 47635153143: postgres job succes
 
 ## 2026-12-10 — owner-approved creator authority and AGENTS repair
 Root AGENTS.md returned 404 while progress, engine contract and cancellation SQL reads succeeded. Created root instructions in commit 6a857a727431ce32af1f136f833c1bfe5f7802d7. Existing private cancellation SQL checks original creator and active human seat zero under match lock before receipts. Owner approved permanent loss of cancellation authority after voluntary quit, no automatic transfer, temporary disconnect preserves authority, last human departure ends match, separate audited admin intervention. Contract updated. Documentation only; no new runtime tests or CI verification in this batch. Next verify 48573917429 then implement substitution and regression tests enforcing approved policy. No hosted deployment or main changes.
+
+- Follow-up verification: run 48573917429/job 149249124397 completed success; schema, sequential and concurrent assertions all completed successfully. Next implement private AI substitution under owner-approved creator policy. No new runtime code in verification batch.
