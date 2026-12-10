@@ -1,0 +1,30 @@
+name: Build Amuslate website preview
+
+on:
+  push:
+    branches: [preview/amuslate-website]
+    paths:
+      - 'web-portal/**'
+      - '.github/workflows/build-website-preview.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build static pages
+        run: node web-portal/build.mjs
+      - name: Package Cloudflare Pages upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: amuslate-website-preview
+          path: web-portal/dist/
+          if-no-files-found: error
+          retention-days: 7
