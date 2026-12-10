@@ -1,4 +1,5 @@
 import json
+from http.client import HTTPConnection
 import os
 import re
 import secrets
@@ -112,11 +113,40 @@ def test_issued_code_token_moves(token, player_id):
                 return json.load(result)
 
         assert move("O--------", 400)["code"] == "22023"
+        # Send the legal request but close the socket without reading its receipt.
+        # Check the saved state independently before repeating the exact request.
+        connection = HTTPConnection("127.0.0.1", 3101, timeout=5)
+        try:
+            connection.request("POST", "/rest/v1/rpc/submit_move", json.dumps(payload).encode(), {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + token,
+            })
+        finally:
+            connection.close()
+
+        def saved_match():
+            req = Request(f"http://127.0.0.1:3101/matches?id=eq.{match_id}&select=version,public_state",
+                          headers={"Authorization": "Bearer " + token})
+            with urlopen(req, timeout=5) as response:
+                rows = json.load(response)
+            assert len(rows) == 1
+            return rows[0]
+
+        expected_state = {"version": 2, "public_state": {"board": "X--------"}}
+        for _ in range(20):
+            if saved_match() == expected_state:
+                break
+            time.sleep(0.25)
+        else:
+            raise AssertionError("Move did not commit before the receipt retry")
+
         receipt = move("X--------", 200)
         assert receipt["match_id"] == match_id and receipt["action_id"] == action_id
         assert receipt["version"] == 2 and receipt["active_seat"] == 1
         assert move("X--------", 200) == receipt
+        assert saved_match() == expected_state
         print("H2_DISPOSABLE_OTP_TO_POSTGREST_MOVE_PASS")
+        print("H2_POSTGREST_LOST_RECEIPT_RECOVERY_PASS")
     finally:
         subprocess.run(["docker", "rm", "-f", container], check=True, timeout=10,
                        stdout=subprocess.DEVNULL)
