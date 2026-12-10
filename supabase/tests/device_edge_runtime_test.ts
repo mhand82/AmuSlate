@@ -57,7 +57,10 @@ Deno.test("check-in forwards location only for a completed scan of the active di
     if (url.hostname === "location.invalid") {
       check(request.redirect === "error", "provider redirect could forward observations");
       providerCalls++;
-      return Response.json({ location: { lat: 12, lng: 13 }, accuracy: 90, confidence: 0.9 });
+      return Response.json({
+        location: { lat: providerCalls === 1 ? 12 : null, lng: providerCalls === 1 ? 13 : null },
+        accuracy: 90, confidence: 0.9,
+      });
     }
     if (url.pathname.endsWith("/device_checkin_authorize")) {
       return Response.json({
@@ -74,7 +77,7 @@ Deno.test("check-in forwards location only for a completed scan of the active di
     const base = { device_id: "00000000-0000-4000-8000-000000000001", observed_at: "2026-12-10T17:00:00Z" };
     const scan = { wifi_aps: [{ bssid: "02:11:22:33:44:55", rssi_dbm: -60 }], nearby_units: ["fixture"] };
     for (const body of [base, { ...base, ...scan, location_request_version: 6 },
-      { ...base, ...scan, location_request_version: 7 }]) {
+      { ...base, ...scan, location_request_version: 7 }, { ...base, ...scan, location_request_version: 7 }]) {
       const response = await handle(new Request("https://checkin.invalid", {
         method: "POST",
         headers: { "x-device-token": "isolated-device-token-0123456789abcdef" },
@@ -82,7 +85,7 @@ Deno.test("check-in forwards location only for a completed scan of the active di
       }));
       check(response.ok, "valid isolated check-in request was rejected");
     }
-    check(providerCalls === 1 && reports.length === 3, "stale or empty poll reached provider");
+    check(providerCalls === 2 && reports.length === 4, "stale or empty poll reached provider");
     for (const report of reports.slice(0, 2)) {
       check(report.p_scan_completed === false && report.p_nearby_units === null &&
         report.p_resolved_location === null && report.p_location_request_version === null,
@@ -90,6 +93,8 @@ Deno.test("check-in forwards location only for a completed scan of the active di
     }
     check(reports[2].p_scan_completed === true && reports[2].p_location_request_version === 7 &&
       reports[2].p_resolved_location, "eligible scan did not reach database");
+    check(reports[3].p_scan_completed === true && reports[3].p_resolved_location === null,
+      "null provider coordinates produced a location");
   });
 });
 
