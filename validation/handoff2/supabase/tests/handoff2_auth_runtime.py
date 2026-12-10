@@ -1,9 +1,11 @@
 import json
+import os
 import re
 import secrets
 import subprocess
 import sys
 import time
+import uuid
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -40,6 +42,84 @@ def delivered_code(address):
                 return match[1]
         time.sleep(0.25)
     raise AssertionError("No numeric sign-in code arrived in the disposable inbox")
+
+
+def test_issued_code_token_moves(token, player_id):
+    # The receiving database is the local CI fixture with an auth.users shim.
+    # The token itself is issued by disposable GoTrue in a separate local database.
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    if os.environ.get("PGHOST") != "localhost" or os.environ.get("PGPASSWORD") != "test-only":
+        raise AssertionError("Disposable PostgreSQL service configuration is missing")
+    env = {**os.environ, "PGRST_JWT_SECRET": os.environ["GOTRUE_JWT_SECRET"]}
+    player_id = str(uuid.UUID(player_id))
+    match_id = str(uuid.uuid4())
+    action_id = str(uuid.uuid4())
+    sql = """
+    begin;
+    insert into auth.users(id) values (:'player_id');
+    insert into public.profiles(id,display_name) values (:'player_id','Issued OTP player');
+    insert into public.matches(id,game_id,creator_id,status)
+    values (:'match_id','tic-tac-toe',:'player_id','active');
+    insert into public.match_players(match_id,seat_index,user_id,status) values
+      (:'match_id',0,:'player_id','active'),
+      (:'match_id',1,'71000000-0000-0000-0000-000000000002','active');
+    commit;
+    """
+    subprocess.run(
+        ["psql", "-h", "127.0.0.1", "-p", "5432", "-U", "postgres", "-d", "postgres",
+         "-v", "ON_ERROR_STOP=1", "-v", f"player_id={player_id}", "-v", f"match_id={match_id}"],
+        input=sql, text=True, check=True, timeout=12, stdout=subprocess.DEVNULL,
+    )
+    container = "handoff2-issued-token-postgrest"
+    subprocess.run(
+        ["docker", "run", "--detach", "--name", container, "--network", "host",
+         "-e", "PGRST_DB_URI=postgres://handoff2_authenticator:handoff2-fixture-only@127.0.0.1:5432/postgres",
+         "-e", "PGRST_DB_SCHEMAS=public", "-e", "PGRST_DB_ANON_ROLE=anon",
+         "-e", "PGRST_JWT_SECRET", "-e", "PGRST_JWT_AUD=authenticated",
+         "-e", "PGRST_SERVER_HOST=127.0.0.1", "-e", "PGRST_SERVER_PORT=3101",
+         "postgrest/postgrest:v16.7"],
+        env=env, check=True, timeout=25, stdout=subprocess.DEVNULL,
+    )
+    try:
+        payload = {
+            "p_match_id": match_id, "p_action_id": action_id, "p_expected_version": 1,
+            "p_public_state": {"board": "X--------"}, "p_next_active_seat": 1,
+            "p_private_state": None,
+        }
+        for _ in range(20):
+            try:
+                with urlopen("http://127.0.0.1:3101/", timeout=2) as response:
+                    if response.status == 200:
+                        break
+            except OSError:
+                time.sleep(0.5)
+        else:
+            raise AssertionError("PostgREST did not start for issued-token checks")
+
+        def move(board, expected):
+            req = Request(
+                "http://127.0.0.1:3101/rpc/submit_move",
+                json.dumps({**payload, "p_public_state": {"board": board}}).encode(),
+                headers={"Content-Type": "application/json", "Authorization": "Bearer " + token},
+            )
+            try:
+                result = urlopen(req, timeout=5)
+            except HTTPError as error:
+                result = error
+            with result:
+                assert result.status == expected, (result.status, expected)
+                return json.load(result)
+
+        assert move("O--------", 400)["code"] == "22023"
+        receipt = move("X--------", 200)
+        assert receipt["match_id"] == match_id and receipt["action_id"] == action_id
+        assert receipt["version"] == 2 and receipt["active_seat"] == 1
+        assert move("X--------", 200) == receipt
+        print("H2_DISPOSABLE_OTP_TO_POSTGREST_MOVE_PASS")
+    finally:
+        subprocess.run(["docker", "rm", "-f", container], check=True, timeout=10,
+                       stdout=subprocess.DEVNULL)
 
 
 def main():
@@ -91,6 +171,7 @@ def main():
         check=True,
     )
     print("H2_DISPOSABLE_AUTH_EMAIL_DELIVERY_PASS")
+    test_issued_code_token_moves(otp_access, otp_user["id"])
 
 
 if __name__ == "__main__":
