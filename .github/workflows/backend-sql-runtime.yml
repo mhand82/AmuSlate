@@ -50,6 +50,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/match_lifecycle.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/authoritative_actions.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/authoritative_cancel.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/authoritative_quit.sql
       - name: Execute runtime assertions
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/tests/match_receipts_runtime.sql
@@ -62,5 +63,6 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/match_lifecycle_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/authoritative_actions_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/authoritative_cancel_runtime.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/authoritative_quit_runtime.sql
       - name: Execute concurrent match bootstrap assertions
         run: python3 supabase/tests/match_bootstrap_concurrency.py
