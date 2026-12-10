@@ -32,3 +32,7 @@ The ESP32 adapter uses a single protected record for the pending attempt. After 
 Use `admin_list_unpaired_devices` with `devices.provision` to review inventory with no owner. The distinct `devices.recover` scope can request or cancel recovery for a known device, subject to current owner consent. Owners keep exclusive access to their location history through the application. Recovery operators cannot enable consent or unpair someone else's console. The isolated test exercises the actual pairing and check-in Edge handlers against PostgREST with separate operator, owner and device proofs.
 
 The console adapter can send an explicit heartbeat with the paired token. It sends device identity, trusted UTC time and optional battery percentage. The response gives a scan authorization flag and request version after validating the server response. Failures clear that local authorization. The heartbeat has no scanner and can run without location consent.
+
+### 4 MiB partition review
+
+The factory-provisioning candidate at `firmware/partitions/pairing-review.csv` preserves the stock Arduino system NVS, dual OTA slots, OTA metadata, and LittleFS offsets and capacities. It reserves 12 KiB for `pairing_nvs` and 4 KiB for flash-encrypted `pairing_keys` by reducing the coredump reservation from 64 KiB to 48 KiB. The default firmware build still uses its stock layout. The candidate targets new units and requires separate approval for key provisioning and physical validation. It is unsuitable for an in-place partition update over OTA.

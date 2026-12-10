@@ -1,0 +1,10 @@
+# Factory-provisioning review layout for 4 MiB ESP32 flash. No in-place upgrade.
+# Name,        Type, SubType,  Offset,   Size,     Flags
+nvs,           data, nvs,      0x9000,   0x5000,
+otadata,       data, ota,      0xe000,   0x2000,
+app0,          app,  ota_0,    0x10000,  0x140000,
+app1,          app,  ota_1,    0x150000, 0x140000,
+spiffs,        data, spiffs,   0x290000, 0x160000,
+coredump,      data, coredump, 0x3f0000, 0x0c000,
+pairing_nvs,   data, nvs,      0x3fc000, 0x03000,
+pairing_keys,  data, nvs_keys, 0x3ff000, 0x01000,  encrypted
