@@ -45,6 +45,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/match_bootstrap.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/match_start_admission.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/connect_four_v1_engine.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/connect_four_v1_ai.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/match_engine_pin.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/match_lifecycle.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/authoritative_actions.sql
@@ -55,6 +56,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/match_bootstrap_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/match_start_admission_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/connect_four_v1_engine_runtime.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/connect_four_v1_ai_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/match_engine_pin_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/match_lifecycle_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/authoritative_actions_runtime.sql
