@@ -6,7 +6,7 @@ const read = (path) => readFile(new URL(path, source), 'utf8');
 const layout = await read('layout.html');
 const pages = [
   { file: 'index.html', title: 'Make room for play', description: 'Meet Amuslate, a portable E-ink tabletop game console, and explore its browser companion.' },
-  { file: 'player.html', title: 'Player preview', description: 'Try the Amuslate player profile experience with fictional players.' },
+  { file: 'player.html', title: 'Player preview', description: 'Play a local game of Tic-tac-toe and try the Amuslate player name settings.' },
   { file: 'admin.html', title: 'Admin preview', description: 'Explore the planned Amuslate administration workspace.' },
 ];
 
