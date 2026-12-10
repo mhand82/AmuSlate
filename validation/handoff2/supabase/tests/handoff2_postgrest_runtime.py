@@ -166,6 +166,7 @@ def test_tic_tac_toe_moves(owner, recipient, outsider):
     play(owner, 1, "X--------", 0, status=400, code="22023")
     first = play(owner, 1, "X--------", 1)
     assert first["version"] == 2 and first["active_seat"] == 1
+    play(owner, 2, "X--O-----", 0, 719, 403, "42501")
     play(owner, 1, "-X-------", 1, status=400, code="22023")
     play(recipient, 2, "O--------", 0, 711, 400, "22023")
     assert play(recipient, 2, "X--O-----", 0, 711)["version"] == 3
@@ -182,7 +183,9 @@ def test_tic_tac_toe_moves(owner, recipient, outsider):
     assert expect(request(path, owner), 200) == [
         {"version": 6, "status": "completed", "public_state": {"board": "XXXOO----"}},
     ]
+    assert expect(request(path, recipient), 200) == expect(request(path, owner), 200)
     assert expect(request(path, outsider), 200) == []
+    print("H2_POSTGREST_TWO_ACCOUNT_TURNS_PASS")
     print("H2_POSTGREST_TIC_TAC_TOE_RULES_PASS")
 
     draw_boards = ("X--------", "XO-------", "XOX------", "XOX-O----",
