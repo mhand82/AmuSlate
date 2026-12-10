@@ -66,6 +66,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/account_erasure.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/authoritative_multiplayer_api.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/account_profiles.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/device_location_consent.sql
       - name: Execute runtime assertions
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/tests/match_receipts_runtime.sql
@@ -83,6 +84,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/account_erasure_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/authoritative_multiplayer_api_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/account_profiles_runtime.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/device_location_consent_runtime.sql
       - name: Execute concurrent match bootstrap assertions
         run: python3 supabase/tests/match_bootstrap_concurrency.py
       - name: Exercise authoritative API via isolated PostgREST
@@ -95,3 +97,8 @@ jobs:
             -e PGRST_JWT_SECRET="$AMUSLATE_TEST_POSTGREST_SECRET" postgrest/postgrest:v13.0.7@sha256:0a46780309a604cdc8b56c776c6e5e15788ce58174d709e40459ab5a2d44d228
           trap 'docker stop amuslate-postgrest-test >/dev/null' EXIT
           python3 supabase/tests/authoritative_api_http.py
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Exercise device consent at the Edge boundaries
+        run: deno test --allow-env --allow-read=supabase/functions supabase/tests/device_edge_runtime_test.ts

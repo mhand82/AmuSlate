@@ -25,6 +25,15 @@ Deno.serve(async (req: Request) => {
     let delivered = 0;
     let failed = 0;
     for (const event of events ?? []) {
+      const { data: authorized, error: authorizationError } = await supabase.rpc("location_alert_still_authorized", {
+        p_outbox_id: event.outbox_id,
+      });
+      if (authorizationError) {
+        failed++;
+        continue;
+      }
+      if (authorized !== true) continue;
+
       const payload = {
         event_id: event.event_id,
         device_id: event.device_id,
@@ -44,6 +53,7 @@ Deno.serve(async (req: Request) => {
       try {
         const response = await fetch(webhookUrl, {
           method: "POST",
+          redirect: "error",
           headers: {
             "Content-Type": "application/json",
             "Authorization": `Bearer ${webhookSecret}`,

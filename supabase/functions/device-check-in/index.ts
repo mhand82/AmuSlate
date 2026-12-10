@@ -37,6 +37,7 @@ async function resolveWifiLocation(scan: WifiAp[]): Promise<Record<string, unkno
   try {
     const response = await fetch(endpoint, {
       method: "POST",
+      redirect: "error",
       signal: controller.signal,
       headers: {
         "Content-Type": "application/json",
@@ -111,19 +112,24 @@ Deno.serve(async (req: Request) => {
     });
     if (authError || !authorization) return jsonResponse({ error: "device_auth_failed" }, 401);
 
-    const shouldScan = authorization.location_tracking_enabled === true &&
+    const requestVersion = body.location_request_version;
+    const completedAuthorizedScan = Array.isArray(body.wifi_aps) &&
+      Number.isSafeInteger(requestVersion) && requestVersion > 0 &&
+      requestVersion === authorization.location_request_version &&
+      Boolean(authorization.owner_id) && authorization.location_tracking_enabled === true &&
       (authorization.request_location_next_wake === true || authorization.is_lost === true);
-    const resolvedLocation = shouldScan ? await resolveWifiLocation(wifiAps) : null;
+    const resolvedLocation = completedAuthorizedScan ? await resolveWifiLocation(wifiAps) : null;
 
     const { data, error } = await supabase.rpc("record_device_checkin", {
       p_device_id: body.device_id,
       p_device_token: token,
       p_observed_at: observedAt.toISOString(),
       p_battery_pct: battery,
-      p_wifi_aps: shouldScan ? wifiAps : [],
-      p_nearby_units: nearbyUnits,
+      p_wifi_aps: completedAuthorizedScan ? wifiAps : [],
+      p_nearby_units: completedAuthorizedScan ? nearbyUnits : null,
       p_resolved_location: resolvedLocation,
-      p_scan_completed: shouldScan,
+      p_scan_completed: completedAuthorizedScan,
+      p_location_request_version: completedAuthorizedScan ? requestVersion : null,
     });
     if (error) {
       // Avoid returning SQL details or secrets to the device.

@@ -873,5 +873,38 @@ def main():
     print("ACCOUNT_PROFILE_CONCURRENCY_PASSED: 3 races")
 
 
+    def location_fixture(n):
+        device = key(n)
+        token = "isolated-location-race-token"
+        sql("insert into public.devices(id,hardware_uid,friendly_name,owner_id,credential_hash) "
+            f"values ('{device}','consent-race-{n}','Test console','{A}',"
+            f"encode(extensions.digest('{token}','sha256'),'hex'))")
+        sql(as_user(A, f"select public.set_device_location_tracking('{device}',true)"))
+        result = sql(as_user(A, f"select public.request_device_location_once('{device}')"))
+        generation = json.loads(result)["location_request_version"]
+        estimate = json.dumps({"lat": 14, "lon": 15, "accuracy_m": 100, "confidence": 0.9, "provider": "fixture"})
+        record = ("set local role service_role; "
+                  f"select public.record_device_checkin('{device}','{token}',now(),88,'[]',"
+                  f"'{json.dumps(['nearby'])}','{estimate}',true,{generation})")
+        found = f"select public.set_device_lost('{device}',false)"
+        return device, record, found
+
+    device, record, found = location_fixture(901)
+    _, out = race(A, found, "", record, trusted2=True)
+    checkin = json.loads(out)["checkin_id"]
+    check(f"exists(select 1 from public.device_checkins where id='{checkin}' "
+          "and nearby_units is null and resolved_location is null) "
+          f"and not exists(select 1 from public.device_location_events where device_id='{device}')")
+
+    device, record, found = location_fixture(911)
+    out, _ = race("", record, A, found, trusted1=True)
+    checkin = json.loads(out)["checkin_id"]
+    check(f"exists(select 1 from public.device_checkins where id='{checkin}' and resolved_location is not null) "
+          f"and exists(select 1 from public.device_location_events where device_id='{device}') "
+          f"and not exists(select 1 from public.device_alert_outbox where device_id='{device}')")
+
+    print("DEVICE_LOCATION_CONSENT_CONCURRENCY_PASSED: 2 races")
+
+
 if __name__ == "__main__":
     main()
