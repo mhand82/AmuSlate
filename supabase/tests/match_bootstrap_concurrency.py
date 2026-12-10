@@ -797,5 +797,41 @@ def main():
     print("ACCOUNT_ERASURE_CONCURRENCY_PASSED: 9 races")
 
 
+    # Test two authenticated clients with the API's future grants in this
+    # disposable database. The draft and fixture both close the grants.
+    client_functions = (
+        "public.start_authoritative_match(uuid,uuid,integer),"
+        "public.apply_authoritative_command(uuid,uuid,integer,jsonb),"
+        "public.quit_authoritative_match(uuid,uuid,integer),"
+        "public.get_authoritative_match(uuid)"
+    )
+    sql(f"grant execute on function {client_functions} to authenticated")
+    try:
+        m = new_match(701)
+        sql(as_user(A, start(m, 702).replace("private.", "public.", 1)))
+        first_move = move(m, 703, 3, 0).replace("private.", "public.", 1)
+        a1, a2 = race(A, first_move, A, first_move)
+        assert json.loads(a1) == json.loads(a2) and json.loads(a1)["version"] == 4
+        state(m, 4, [0], 2)
+
+        opponent_move = move(m, 704, 4, 1).replace("private.", "public.", 1)
+        conflicting = move(m, 705, 4, 2).replace("private.", "public.", 1)
+        race(B, opponent_move, B, expect_error(conflicting, "40001"))
+        state(m, 5, [0, 1], 3)
+
+        departure = quit_match(m, 706, 5).replace("private.", "public.", 1)
+        departing_move = move(m, 707, 5, 0).replace("private.", "public.", 1)
+        race(A, departure, A, expect_error(departing_move, "42501"))
+        sql(as_user(A, expect_error(f"select public.get_authoritative_match('{m}')", "42501")))
+        latest = json.loads(sql(as_user(B, f"select public.get_authoritative_match('{m}')")))
+        assert latest["version"] == 6 and latest["your_seat"] == 1 and not latest["can_cancel"]
+        assert latest["seats"][0]["is_ai"] and latest["active_seat"] == 0
+        sql(as_user(B, quit_match(m, 708, 6).replace("private.", "public.", 1)))
+    finally:
+        sql(f"revoke execute on function {client_functions} from authenticated")
+
+    print("AUTHORITATIVE_API_CONCURRENCY_PASSED: 3 races")
+
+
 if __name__ == "__main__":
     main()

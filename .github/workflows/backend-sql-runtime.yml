@@ -31,13 +31,18 @@ jobs:
           create role service_role nologin bypassrls;
           create role amuslate_ai_worker nologin noinherit;
           create role amuslate_auth_admin_test nologin;
+          create role amuslate_postgrest_test login noinherit password 'test-only';
+          grant anon, authenticated to amuslate_postgrest_test;
           create role amuslate_ai_worker_test login noinherit password 'test-only';
           grant amuslate_ai_worker to amuslate_ai_worker_test;
           create schema auth;
           create schema extensions;
           create extension pgcrypto with schema extensions;
           create table auth.users(id uuid primary key);
-          create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+          create function auth.uid() returns uuid language sql stable as $$
+            select coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),
+              nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub')::uuid
+          $$;
           grant usage on schema auth to authenticated, anon, amuslate_auth_admin_test;
           grant select, delete on auth.users to amuslate_auth_admin_test;
           SQL
@@ -59,6 +64,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/authoritative_ai_turns.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/authoritative_ai_worker_access.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/account_erasure.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/authoritative_multiplayer_api.sql
       - name: Execute runtime assertions
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/tests/match_receipts_runtime.sql
@@ -74,5 +80,16 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/authoritative_quit_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/authoritative_ai_turns_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/account_erasure_runtime.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/authoritative_multiplayer_api_runtime.sql
       - name: Execute concurrent match bootstrap assertions
         run: python3 supabase/tests/match_bootstrap_concurrency.py
+      - name: Exercise authoritative API via isolated PostgREST
+        run: |
+          export AMUSLATE_TEST_POSTGREST_URL=http://127.0.0.1:3106
+          export AMUSLATE_TEST_POSTGREST_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+          docker run --rm -d --name amuslate-postgrest-test --network host \
+            -e PGRST_DB_URI=postgresql://amuslate_postgrest_test:test-only@127.0.0.1:5432/postgres \
+            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_PORT=3106 \
+            -e PGRST_JWT_SECRET="$AMUSLATE_TEST_POSTGREST_SECRET" postgrest/postgrest:v13.0.7@sha256:0a46780309a604cdc8b56c776c6e5e15788ce58174d709e40459ab5a2d44d228
+          trap 'docker stop amuslate-postgrest-test >/dev/null' EXIT
+          python3 supabase/tests/authoritative_api_http.py

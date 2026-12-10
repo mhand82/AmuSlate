@@ -1,0 +1,147 @@
+"""Exercise the disabled-by-default RPCs through an isolated PostgREST process."""
+from base64 import urlsafe_b64encode
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import hmac
+import json
+import os
+import subprocess
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+from uuid import uuid4
+
+BASE_URL = os.environ["AMUSLATE_TEST_POSTGREST_URL"]
+SECRET = os.environ["AMUSLATE_TEST_POSTGREST_SECRET"].encode()
+CLIENT_FUNCTIONS = (
+    "public.start_authoritative_match(uuid,uuid,integer),"
+    "public.apply_authoritative_command(uuid,uuid,integer,jsonb),"
+    "public.quit_authoritative_match(uuid,uuid,integer),"
+    "public.cancel_authoritative_match(uuid,uuid,integer),"
+    "public.get_authoritative_match(uuid),"
+    "public.list_authoritative_matches(integer,timestamptz,uuid)"
+)
+
+
+def sql(statement):
+    return subprocess.run(
+        ["psql", "-X", "-qAt", "-v", "ON_ERROR_STOP=1", "-c", statement],
+        check=True, capture_output=True, text=True, timeout=15,
+    ).stdout.strip()
+
+
+def token(account):
+    def encode(value):
+        return urlsafe_b64encode(value).rstrip(b"=")
+
+    header = encode(b'{"alg":"HS256","typ":"JWT"}')
+    claims = {
+        "sub": str(account), "role": "authenticated",
+        "exp": int(time.time()) + 180, "session_id": str(uuid4()),
+    }
+    message = header + b"." + encode(json.dumps(claims).encode())
+    return (message + b"." + encode(hmac.digest(SECRET, message, hashlib.sha256))).decode()
+
+
+def request(path, payload=None, bearer=None, **extra_headers):
+    headers = {"Content-Type": "application/json", **extra_headers}
+    if bearer:
+        headers["Authorization"] = f"Bearer {bearer}"
+    req = Request(BASE_URL + path, headers=headers, data=None if payload is None else json.dumps(payload).encode())
+    try:
+        with urlopen(req, timeout=10) as response:
+            return response.status, json.load(response)
+    except HTTPError as exc:
+        return exc.code, json.load(exc)
+
+
+def rpc(name, payload, bearer=None, status=200, code=None):
+    got, body = request("/rpc/" + name, payload, bearer)
+    assert got == status, (name, got, body)
+    if code:
+        assert body["code"] == code, (name, body)
+    return body
+
+
+def wait_for_postgrest():
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        try:
+            if request("/")[0] == 200:
+                return
+        except URLError:
+            pass
+        time.sleep(0.2)
+    raise AssertionError("Isolated PostgREST server did not become ready")
+
+
+def main():
+    wait_for_postgrest()
+    creator, guest, outsider = uuid4(), uuid4(), uuid4()
+    actor_a, second_device_a, actor_b, actor_c = token(creator), token(creator), token(guest), token(outsider)
+    values = ",".join(f"('{account}')" for account in (creator, guest, outsider))
+    profiles = ",".join(f"('{account}','http-{account}')" for account in (creator, guest, outsider))
+    sql(f"insert into auth.users(id) values {values}; "
+        f"insert into public.profiles(id,display_name) values {profiles}; "
+        "insert into public.games(id,title,category,min_players,max_players,supported_modes) "
+        "values('connect_four','Connect Four','grid_strategy',2,2,array['online']) on conflict(id) do nothing")
+
+    rpc("list_authoritative_matches", {}, actor_a, status=403, code="42501")
+    sql(f"grant execute on function {CLIENT_FUNCTIONS} to authenticated")
+    try:
+        rpc("list_authoritative_matches", {}, status=401, code="42501")
+        rpc("list_authoritative_matches", {}, "isolated-device-token", status=401)
+        payload = {
+            "p_action_id": str(uuid4()), "p_game_id": "connect_four",
+            "p_game_mode": "online", "p_invited_users": [str(guest)],
+        }
+        match = rpc("create_match", payload, actor_a)["match_id"]
+        match_arg = {"p_match_id": match}
+        assert rpc("accept_match_invitation", match_arg, actor_b)["version"] == 2
+        start = {**match_arg, "p_action_id": str(uuid4()), "p_expected_version": 2}
+        assert rpc("start_authoritative_match", start, actor_a)["version"] == 3
+        assert request(f"/matches?id=eq.{match}", bearer=actor_a) == (200, [])
+        rpc("get_authoritative_match", match_arg, actor_c, status=403, code="42501")
+        status, body = request("/rpc/poll_authoritative_ai_worker", {}, actor_a, **{"Content-Profile": "private"})
+        assert status == 406 and body["code"] == "PGRST106", body
+
+        command = {
+            **match_arg, "p_action_id": str(uuid4()),
+            "p_expected_version": 3, "p_command": {"column": 0},
+        }
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            receipts = list(pool.map(
+                lambda bearer: rpc("apply_authoritative_command", command, bearer),
+                (actor_a, second_device_a),
+            ))
+        assert receipts[0] == receipts[1] and receipts[0]["version"] == 4
+        rpc("apply_authoritative_command", {**command, "p_command": {"column": 1}}, actor_a,
+            status=400, code="22023")
+
+        quit_request = {**match_arg, "p_action_id": str(uuid4()), "p_expected_version": 4}
+        quit_ack = rpc("quit_authoritative_match", quit_request, actor_b)
+        assert quit_ack["version"] == 5
+        assert rpc("quit_authoritative_match", quit_request, actor_b) == quit_ack
+        rpc("get_authoritative_match", match_arg, actor_b, status=403, code="42501")
+        assert rpc("list_authoritative_matches", {}, actor_b) == []
+
+        sql(f"select private.execute_authoritative_ai_turn('{match}',5)")
+        state = rpc("get_authoritative_match", match_arg, second_device_a)
+        assert state["version"] == 6 and state["seats"][1]["is_ai"]
+        assert len(state["public_state"]["history"]) == 2
+        page = rpc("list_authoritative_matches", {"p_limit": 1}, actor_a)
+        assert page[0]["match_id"] == match and page[0]["version"] == 6
+        cancel = {**match_arg, "p_action_id": str(uuid4()), "p_expected_version": 6}
+        assert rpc("cancel_authoritative_match", cancel, actor_a)["active_seat"] is None
+
+        sql(f"set local role amuslate_auth_admin_test; delete from auth.users where id='{guest}'")
+        rpc("quit_authoritative_match", quit_request, actor_b, status=403, code="42501")
+    finally:
+        sql(f"revoke execute on function {CLIENT_FUNCTIONS} from authenticated")
+
+    rpc("list_authoritative_matches", {}, second_device_a, status=403, code="42501")
+    print("AUTHORITATIVE_API_HTTP_PASSED: independent authenticated clients, raw RLS, AI, erasure and disabled grants")
+
+
+if __name__ == "__main__":
+    main()
