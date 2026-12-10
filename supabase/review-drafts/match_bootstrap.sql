@@ -113,6 +113,7 @@ declare
   v_player public.match_players%rowtype;
   v_game public.games%rowtype;
   v_ack jsonb;
+  v_roster_count integer;
 begin
   if v_actor is null then raise exception 'authentication_required' using errcode='28000'; end if;
   if p_match_id is null then raise exception 'invalid_match_id' using errcode='22023'; end if;
@@ -136,6 +137,14 @@ begin
   if not found or not v_game.is_active or v_match.game_mode='single_screen'
      or (v_match.game_mode = any(v_game.supported_modes)) is not true
      or not private.match_admission_allowed(v_match.game_id,v_actor) then
+    raise exception 'admission_denied' using errcode='42501';
+  end if;
+  -- A catalog change can invalidate a previously valid reservation count.
+  -- Count all reserved/occupied seats, including intermediate AI replacements.
+  -- Parent match lock serializes existing roster mutations.
+  select count(*) into v_roster_count from public.match_players
+    where match_id=p_match_id;
+  if v_roster_count < v_game.min_players or v_roster_count > v_game.max_players then
     raise exception 'admission_denied' using errcode='42501';
   end if;
   update public.match_players set status='active'

@@ -89,5 +89,96 @@ do $$ begin
  or (select count(*) from private.match_creation_receipts where actor_id='00000000-0000-0000-0000-000000000021') <> 1
  then raise exception 'duplicate or orphan match'; end if;
 end $$;
+-- Fresh acceptance is evaluated against current admission policy and catalog.
+-- Change policy as the privileged fixture owner, invoke RPC as authenticated.
+insert into public.games(id,title,category,supported_modes,min_players,max_players)
+ values ('admission-test','Admission test','grid_strategy',array['async_test'],2,3);
+insert into public.groups(id,name) values
+ ('20000000-0000-0000-0000-000000000021','Admission group');
+insert into public.group_members(group_id,user_id) values
+ ('20000000-0000-0000-0000-000000000021','00000000-0000-0000-0000-000000000024');
+insert into public.game_restrictions(game_id,target_group_id) values
+ ('admission-test','20000000-0000-0000-0000-000000000021');
+set local role authenticated;
+do $
+declare
+ a uuid:='00000000-0000-0000-0000-000000000021';
+ b uuid:='00000000-0000-0000-0000-000000000022';
+ c uuid:='00000000-0000-0000-0000-000000000023';
+ d uuid:='00000000-0000-0000-0000-000000000024';
+ k uuid:='10000000-0000-0000-0000-000000000023';
+begin
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ begin
+   perform public.create_match(k,'admission-test','async_test',array[d]);
+   raise exception 'group restricted invite accepted';
+ exception when sqlstate '42501' then null; end;
+ perform public.create_match(k,'admission-test','async_test',array[b,c]);
+end $;
+reset role;
+-- Test each changed condition in isolation and ensure the rejected call
+-- leaves the match version, reserved seat and receipt unchanged.
+do $
+declare
+ m uuid:=(select id from public.matches where game_id='admission-test');
+ b uuid:='00000000-0000-0000-0000-000000000022';
+ scenario integer;
+begin
+ for scenario in 1..5 loop
+   case scenario
+     when 1 then insert into public.game_restrictions(game_id,target_user_id) values('admission-test',b);
+     when 2 then insert into public.group_members(group_id,user_id) values('20000000-0000-0000-0000-000000000021',b);
+     when 3 then update public.games set max_players=2 where id='admission-test';
+     when 4 then update public.games set supported_modes=array['single_screen'] where id='admission-test';
+     when 5 then update public.games set is_active=false where id='admission-test';
+   end case;
+   set local role authenticated;
+   perform set_config('request.jwt.claim.sub',b::text,true);
+   begin
+     perform public.accept_match_invitation(m);
+     raise exception 'changed admission condition accepted: %',scenario;
+   exception when sqlstate '42501' then null; end;
+   reset role;
+   if not exists(select 1 from public.matches where id=m and version=1 and status='pending')
+      or not exists(select 1 from public.match_players where match_id=m and user_id=b and seat_index=1 and status='invited')
+      or exists(select 1 from private.match_acceptance_receipts where match_id=m and actor_id=b)
+   then raise exception 'denied admission mutated state: %',scenario; end if;
+   case scenario
+     when 1 then delete from public.game_restrictions where game_id='admission-test' and target_user_id=b;
+     when 2 then delete from public.group_members where group_id='20000000-0000-0000-0000-000000000021' and user_id=b;
+     when 3 then update public.games set max_players=3 where id='admission-test';
+     when 4 then update public.games set supported_modes=array['async_test'] where id='admission-test';
+     when 5 then update public.games set is_active=true where id='admission-test';
+   end case;
+ end loop;
+end $;
+-- Restore eligibility, then accept once. Later policy changes must not
+-- turn an existing immutable acknowledgement into a second admission.
+set local role authenticated;
+do $
+declare
+ m uuid:=(select id from public.matches where game_id='admission-test');
+ a jsonb;
+begin
+ -- JWT remains the invitee from the previous fixture block.
+ a:=public.accept_match_invitation(m);
+ if a->>'version' is distinct from '2' or a->>'seat_index' is distinct from '1'
+ then raise exception 'restored eligibility failed'; end if;
+end $;
+reset role;
+insert into public.game_restrictions(game_id,target_user_id)
+ values('admission-test','00000000-0000-0000-0000-000000000022');
+set local role authenticated;
+do $
+declare
+ m uuid:=(select id from public.matches where game_id='admission-test');
+ a jsonb;
+begin
+ a:=public.accept_match_invitation(m);
+ if a->>'version' is distinct from '2'
+ or not exists(select 1 from public.matches where id=m and version=2 and status='pending')
+ then raise exception 'accepted retry did not preserve acknowledgement'; end if;
+end $;
+reset role;
 rollback;
 \echo MATCH_BOOTSTRAP_RUNTIME_PASSED
