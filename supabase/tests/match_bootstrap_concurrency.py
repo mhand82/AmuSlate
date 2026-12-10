@@ -27,9 +27,10 @@ def sql(statement):
     ).stdout.strip()
 
 
-def as_user(actor, statement):
+def as_user(actor, statement, *, trusted=False):
+    # Only the isolated CI database owner may simulate the private initializer.
     return (
-        "set role authenticated; "
+        ("" if trusted else "set role authenticated; ")
         f"set request.jwt.claim.sub = '{actor}'; "
         + statement + ";"
     )
@@ -44,7 +45,7 @@ def eventually(predicate, description, timeout=12):
     raise AssertionError(description)
 
 
-def race(actor1, statement1, actor2, statement2):
+def race(actor1, statement1, actor2, statement2, *, trusted1=False, trusted2=False):
     """Return output of both committed transactions; fail if no real wait."""
     with tempfile.TemporaryFile() as output:
         first = subprocess.Popen(
@@ -58,7 +59,7 @@ def race(actor1, statement1, actor2, statement2):
 
         try:
             first.stdin.write(
-                "begin;\n" + as_user(actor1, statement1)
+                "begin;\n" + as_user(actor1, statement1, trusted=trusted1)
                 + "\n\\echo FIRST_RPC_DONE\n"
             )
             first.stdin.flush()
@@ -68,7 +69,7 @@ def race(actor1, statement1, actor2, statement2):
             )
             assert "FIRST_RPC_DONE" in first_output(), first_output()
             second = subprocess.Popen(
-                PSQL + ["-c", as_user(actor2, statement2)],
+                PSQL + ["-c", as_user(actor2, statement2, trusted=trusted2)],
                 env=dict(ENV, PGAPPNAME=SECOND), text=True,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
@@ -299,6 +300,88 @@ def main():
     cancelled(match, 3, "active", 1)
     print("MATCH_BOOTSTRAP_POLICY_CONFLICT_CANCELLATION_PASSED")
     print("MATCH_BOOTSTRAP_CONCURRENCY_PASSED")
+
+    # Private start gate: no role grant or public wrapper. Simulate the future
+    # trusted transaction using the CI owner and a human JWT claim. All competing
+    # public RPCs and administrator writes still use authenticated RLS.
+    def gate(match, version):
+        return f"select private.require_match_start_admission('{match}',{version})"
+
+    def ready(n):
+        match = json.loads(sql(as_user(A, create(n))))["match_id"]
+        assert json.loads(sql(as_user(B, accept(match))))["version"] == 2
+        return match
+
+    def empty_pending(match, version):
+        roster(match, version, 2)
+        check(
+            f"exists(select 1 from public.matches where id='{match}' "
+            "and public_state='{}'::jsonb) "
+            f"and not exists(select 1 from public.match_private_states where match_id='{match}') "
+            f"and (select count(*) from private.match_acceptance_receipts where match_id='{match}')=1"
+        )
+
+    # Acceptance commits first; admission must observe the new roster/version.
+    match = json.loads(sql(as_user(A, create(38))))["match_id"]
+    out1, _ = race(B, accept(match), A, gate(match, 2), trusted2=True)
+    assert json.loads(out1)["version"] == 2
+    empty_pending(match, 2)
+
+    # Two trusted admission checks serialize on the same parent row. Neither
+    # activates the match or writes a receipt: this is not start idempotency.
+    race(A, gate(match, 2), A, gate(match, 2), trusted1=True, trusted2=True)
+    empty_pending(match, 2)
+
+    # Gate wins: its locks survive until transaction commit and block quit.
+    _, out2 = race(A, gate(match, 2), B, quit_(match), trusted1=True)
+    assert json.loads(out2)["version"] == 3
+    empty_pending(match, 3)
+    ai_seat(match)
+    sql(as_user(A, expect_error(gate(match, 3), "55000"), trusted=True))
+
+    # Quit wins: a current-version start is still denied for unsupported AI.
+    match = ready(39)
+    out1, _ = race(B, quit_(match), A, expect_error(gate(match, 3), "55000"),
+                   trusted2=True)
+    assert json.loads(out1)["version"] == 3
+    empty_pending(match, 3)
+    ai_seat(match)
+
+    # Group restriction already exists; actual admin membership insertion
+    # changes eligibility without touching the match version.
+    group = "20000000-0000-0000-0000-000000000039"
+    sql(as_user(admin, f"insert into public.groups(id,name) values ('{group}','start-concurrency')"))
+    sql(as_user(admin,
+        "insert into public.game_restrictions(game_id,target_group_id,created_by) "
+        f"values ('{GAME}','{group}','{admin}')"))
+    join = f"insert into public.group_members(group_id,user_id) values ('{group}','{B}')"
+    leave = f"delete from public.group_members where group_id='{group}' and user_id='{B}'"
+    match = ready(40)
+    race(admin, join, A, expect_error(gate(match, 2), "42501"), trusted2=True)
+    empty_pending(match, 2)
+    check(f"exists(select 1 from public.group_members where group_id='{group}' and user_id='{B}')")
+    sql(as_user(admin, leave))
+    # Gate wins: membership write waits; a fresh gate after commit must deny.
+    race(A, gate(match, 2), admin, join, trusted1=True)
+    empty_pending(match, 2)
+    sql(as_user(A, expect_error(gate(match, 2), "42501"), trusted=True))
+    sql(as_user(admin, leave))
+
+    # Catalog writes contend on the game row, independent of roster version.
+    disable = f"update public.games set is_active=false where id='{GAME}'"
+    enable = f"update public.games set is_active=true where id='{GAME}'"
+    race(admin, disable, A, expect_error(gate(match, 2), "42501"), trusted2=True)
+    empty_pending(match, 2)
+    check(f"exists(select 1 from public.games where id='{GAME}' and not is_active)")
+    sql(as_user(admin, enable))
+    race(A, gate(match, 2), admin, disable, trusted1=True)
+    empty_pending(match, 2)
+    sql(as_user(A, expect_error(gate(match, 2), "42501"), trusted=True))
+    sql(as_user(admin, enable))
+    sql(as_user(A, gate(match, 2), trusted=True))
+    empty_pending(match, 2)
+    print("MATCH_START_ADMISSION_CONCURRENCY_PASSED")
+
 
 
 if __name__ == "__main__":
