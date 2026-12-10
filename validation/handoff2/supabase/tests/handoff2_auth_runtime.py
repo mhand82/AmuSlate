@@ -1,11 +1,13 @@
 import json
-from http.client import HTTPConnection
+from http.client import HTTPConnection, RemoteDisconnected
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import os
 import re
 import secrets
 import subprocess
 import sys
 import time
+from threading import Thread
 import uuid
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -113,16 +115,49 @@ def test_issued_code_token_moves(token, player_id):
                 return json.load(result)
 
         assert move("O--------", 400)["code"] == "22023"
-        # Send the legal request but close the socket without reading its receipt.
-        # Check the saved state independently before repeating the exact request.
-        connection = HTTPConnection("127.0.0.1", 3101, timeout=5)
-        try:
-            connection.request("POST", "/rest/v1/rpc/submit_move", json.dumps(payload).encode(), {
-                "Content-Type": "application/json",
-                "Authorization": "Bearer " + token,
-            })
-        finally:
-            connection.close()
+        # A relay waits for the database to commit, then closes the downstream
+        # socket before delivering the HTTP status or receipt to the client.
+        upstream_status = []
+
+        class DropReceipt(BaseHTTPRequestHandler):
+            def do_POST(self):
+                upstream = HTTPConnection("127.0.0.1", 3101, timeout=5)
+                try:
+                    body = self.rfile.read(int(self.headers["Content-Length"]))
+                    upstream.request("POST", self.path, body, {
+                        "Content-Type": "application/json",
+                        "Authorization": self.headers["Authorization"],
+                    })
+                    response = upstream.getresponse()
+                    response.read()
+                    upstream_status.append(response.status)
+                finally:
+                    upstream.close()
+                    self.close_connection = True
+
+            def log_message(self, *_args):
+                pass
+
+        with HTTPServer(("127.0.0.1", 0), DropReceipt) as relay:
+            relay.timeout = 6
+            worker = Thread(target=relay.handle_request, daemon=True)
+            worker.start()
+            connection = HTTPConnection("127.0.0.1", relay.server_port, timeout=7)
+            try:
+                connection.request("POST", "/rest/v1/rpc/submit_move", json.dumps(payload).encode(), {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + token,
+                })
+                try:
+                    connection.getresponse()
+                except RemoteDisconnected:
+                    pass
+                else:
+                    raise AssertionError("Receipt was delivered to the client")
+            finally:
+                connection.close()
+                worker.join(timeout=7)
+            assert not worker.is_alive() and upstream_status == [200], upstream_status
 
         def saved_match():
             req = Request(f"http://127.0.0.1:3101/matches?id=eq.{match_id}&select=version,public_state",
@@ -133,12 +168,7 @@ def test_issued_code_token_moves(token, player_id):
             return rows[0]
 
         expected_state = {"version": 2, "public_state": {"board": "X--------"}}
-        for _ in range(20):
-            if saved_match() == expected_state:
-                break
-            time.sleep(0.25)
-        else:
-            raise AssertionError("Move did not commit before the receipt retry")
+        assert saved_match() == expected_state
 
         receipt = move("X--------", 200)
         assert receipt["match_id"] == match_id and receipt["action_id"] == action_id
