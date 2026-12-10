@@ -145,3 +145,21 @@ test("rejects insecure project origins and does not send if outbox staging fails
   assert.equal((await client.submit(MOVE)).status, "storage-error");
   assert.equal(calls.length, 0);
 });
+
+test("binds its default fetch to the browser global and sets a request timeout", async () => {
+  const nativeFetch = globalThis.fetch;
+  globalThis.fetch = async function (_url, options) {
+    assert.equal(this, globalThis);
+    assert.ok(options.signal instanceof AbortSignal);
+    return Response.json({ match_id: MATCH, version: 7 });
+  };
+  try {
+    const client = new AmuslateOnlineClient({
+      projectOrigin: "https://example.test", publishableKey: "test-publishable-key",
+      getSession: async () => session(A),
+    });
+    assert.equal((await client.snapshot(MATCH)).data.version, 7);
+  } finally {
+    globalThis.fetch = nativeFetch;
+  }
+});

@@ -99,7 +99,7 @@ export class IndexedDbMatchOutbox {
 }
 
 export class AmuslateOnlineClient {
-  constructor({ projectOrigin, publishableKey, getSession, outbox, fetch = globalThis.fetch,
+  constructor({ projectOrigin, publishableKey, getSession, outbox, fetch = globalThis.fetch.bind(globalThis),
     makeActionId = () => globalThis.crypto.randomUUID() }) {
     const origin = new URL(projectOrigin);
     if (origin.protocol !== "https:" || origin.username || origin.password || origin.search
@@ -244,6 +244,7 @@ export class AmuslateOnlineClient {
         method: "POST",
         redirect: "error",
         credentials: "omit",
+        signal: AbortSignal.timeout(8000),
         headers: {
           "Content-Type": "application/json",
           apikey: this.publishableKey,
