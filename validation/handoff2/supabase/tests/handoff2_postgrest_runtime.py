@@ -19,6 +19,7 @@ MATCH = "72000000-0000-0000-0000-000000000001"
 DEVICE = "73000000-0000-0000-0000-000000000001"
 ACTION = "74000000-0000-0000-0000-000000000001"
 TIC_TAC_TOE_MATCH = "72000000-0000-0000-0000-000000000002"
+TIC_TAC_TOE_DRAW = "72000000-0000-0000-0000-000000000003"
 SECRET = os.environ["PGRST_JWT_SECRET"].encode()
 
 
@@ -148,9 +149,10 @@ def test_devices(owner, recipient, outsider):
 
 
 def test_tic_tac_toe_moves(owner, recipient, outsider):
-    def play(token, version, board, next_seat, action=710, status=200, code=None):
+    def play(token, version, board, next_seat, action=710, status=200, code=None,
+             match_id=TIC_TAC_TOE_MATCH):
         return expect(rpc("submit_move", token, {
-            "p_match_id": TIC_TAC_TOE_MATCH,
+            "p_match_id": match_id,
             "p_action_id": f"75000000-0000-0000-0000-{action:012d}",
             "p_expected_version": version,
             "p_public_state": {"board": board},
@@ -176,10 +178,28 @@ def test_tic_tac_toe_moves(owner, recipient, outsider):
     assert play(owner, 5, "XXXOO----", 1, 714) == winner
     play(recipient, 6, "XXXOOO---", 0, 715, 400, "22023")
 
-    path = f"/matches?select=version,public_state&id=eq.{TIC_TAC_TOE_MATCH}"
-    assert expect(request(path, owner), 200) == [{"version": 6, "public_state": {"board": "XXXOO----"}}]
+    path = f"/matches?select=version,status,public_state&id=eq.{TIC_TAC_TOE_MATCH}"
+    assert expect(request(path, owner), 200) == [
+        {"version": 6, "status": "completed", "public_state": {"board": "XXXOO----"}},
+    ]
     assert expect(request(path, outsider), 200) == []
     print("H2_POSTGREST_TIC_TAC_TOE_RULES_PASS")
+
+    draw_boards = ("X--------", "XO-------", "XOX------", "XOX-O----",
+                   "XOXXO----", "XOXXOO---", "XOXXOO-X-", "XOXXOOOX-", "XOXXOOOXX")
+    draw_path = f"/matches?select=version,status,public_state&id=eq.{TIC_TAC_TOE_DRAW}"
+    for turn, board in enumerate(draw_boards, 1):
+        token = owner if turn % 2 else recipient
+        receipt = play(token, turn, board, turn % 2, 720 + turn, match_id=TIC_TAC_TOE_DRAW)
+        assert receipt["version"] == turn + 1
+        assert expect(request(draw_path, owner), 200) == [{
+            "version": turn + 1,
+            "status": "completed" if turn == 9 else "active",
+            "public_state": {"board": board},
+        }]
+    assert play(owner, 9, draw_boards[-1], 1, 729, match_id=TIC_TAC_TOE_DRAW) == receipt
+    play(recipient, 10, draw_boards[-1], 0, 730, 400, "22023", match_id=TIC_TAC_TOE_DRAW)
+    print("H2_POSTGREST_TIC_TAC_TOE_COMPLETION_PASS")
 
 
 if __name__ == "__main__":

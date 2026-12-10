@@ -2,6 +2,29 @@
 -- release candidate from integration commit a1eb28aa0ce81c70259821ccac67d226aa813a2a.
 begin;
 
+create or replace function private.tic_tac_toe_outcome(board text)
+returns text
+language plpgsql immutable strict security invoker set search_path = ''
+as $$
+declare
+  line integer[];
+  mark text;
+begin
+  foreach line slice 1 in array array[
+    [1,2,3],[4,5,6],[7,8,9],[1,4,7],[2,5,8],[3,6,9],[1,5,9],[3,5,7]
+  ] loop
+    mark := substr(board, line[1], 1);
+    if mark in ('X', 'O') and mark = substr(board, line[2], 1)
+                          and mark = substr(board, line[3], 1) then
+      return mark;
+    end if;
+  end loop;
+  if strpos(board, '-') = 0 then return 'draw'; end if;
+  return null;
+end;
+$$;
+revoke all on function private.tic_tac_toe_outcome(text) from public, anon, authenticated;
+
 create or replace function private.assert_tic_tac_toe_move(
   previous_state jsonb, next_state jsonb, current_version integer,
   current_seat integer, next_seat integer
@@ -16,7 +39,6 @@ declare
   o_count integer;
   index integer;
   changed integer := 0;
-  line integer[];
 begin
   if previous_state = '{}'::jsonb and current_version = 1 then
     previous_board := '---------';
@@ -40,15 +62,9 @@ begin
      or next_seat is distinct from 1 - current_seat then
     raise exception 'invalid_tic_tac_toe_turn' using errcode = '22023';
   end if;
-  foreach line slice 1 in array array[
-    [1,2,3],[4,5,6],[7,8,9],[1,4,7],[2,5,8],[3,6,9],[1,5,9],[3,5,7]
-  ] loop
-    if substr(previous_board, line[1], 1) <> '-'
-       and substr(previous_board, line[1], 1) = substr(previous_board, line[2], 1)
-       and substr(previous_board, line[1], 1) = substr(previous_board, line[3], 1) then
-      raise exception 'tic_tac_toe_already_won' using errcode = '22023';
-    end if;
-  end loop;
+  if private.tic_tac_toe_outcome(previous_board) is not null then
+    raise exception 'tic_tac_toe_match_complete' using errcode = '22023';
+  end if;
   mark := case current_seat when 0 then 'X' else 'O' end;
   for index in 1..9 loop
     if substr(previous_board, index, 1) <> substr(next_board, index, 1) then
@@ -74,6 +90,7 @@ create policy matches_tic_tac_toe_initial_state on public.matches
   with check (game_id <> 'tic-tac-toe' or (
     version = 1 and active_seat = 0
     and public_state in ('{}'::jsonb, '{"board":"---------"}'::jsonb)
+    and status in ('pending', 'active')
   ));
 
 -- Keep the existing receipt lookup before validation so an accepted retry
@@ -97,6 +114,7 @@ declare
   v_request jsonb;
   v_receipt private.match_action_receipts%rowtype;
   v_ack jsonb;
+  v_tic_tac_toe_complete boolean := false;
 begin
   if auth.uid() is null then raise exception 'authentication_required' using errcode = '28000'; end if;
   if p_action_id is null then raise exception 'action_id_required' using errcode = '22023'; end if;
@@ -121,7 +139,12 @@ begin
     end if;
     return v_receipt.acknowledgement;
   end if;
-  if v_match.status <> 'active' then raise exception 'match_not_active' using errcode = '55000'; end if;
+  if v_match.status <> 'active' then
+    if v_match.game_id = 'tic-tac-toe' and v_match.status = 'completed' then
+      raise exception 'tic_tac_toe_match_complete' using errcode = '22023';
+    end if;
+    raise exception 'match_not_active' using errcode = '55000';
+  end if;
   if v_match.version <> p_expected_version then
     raise exception 'stale_match_version' using errcode = '40001',
       detail = jsonb_build_object('expected', p_expected_version, 'current', v_match.version)::text;
@@ -148,10 +171,12 @@ begin
       v_match.public_state, p_public_state, v_match.version,
       v_match.active_seat, p_next_active_seat
     );
+    v_tic_tac_toe_complete := private.tic_tac_toe_outcome(p_public_state->>'board') is not null;
   end if;
 
   update public.matches
      set public_state = p_public_state,
+         status = case when v_tic_tac_toe_complete then 'completed' else v_match.status end,
          active_seat = p_next_active_seat,
          version = version + 1,
          updated_at = now()

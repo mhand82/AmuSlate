@@ -100,6 +100,8 @@ begin
   then raise exception 'Wrong receipt count'; end if;
   if (select public_state from public.matches where id='75100000-0000-0000-0000-000000000001')
       is distinct from '{"board":"XXXOO----"}'::jsonb then raise exception 'Wrong final board'; end if;
+  if (select status from public.matches where id='75100000-0000-0000-0000-000000000001')
+      is distinct from 'completed' then raise exception 'Won match remained active'; end if;
 end;
 $$;
 rollback;
