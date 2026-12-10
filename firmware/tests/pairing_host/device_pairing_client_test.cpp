@@ -48,6 +48,9 @@ MemoryStore* currentStore = nullptr;
 bool disconnect = false;
 bool wrongAttempt = false;
 bool wrongDevice = false;
+bool consent = false;
+bool lost = true;
+bool malformedDirectives = false;
 int statusCode = 200;
 const char* serverState = "pending";
 
@@ -88,15 +91,28 @@ bool sha256Hex(const char* value, char (&digest)[65]) {
 
 namespace AmuslateHttps {
 Outcome postJson(const char* origin, const char* path, const char*, const char*, const char* humanBearer,
-                 const JsonDocument& request, int& httpStatus, JsonDocument& payload) {
-    assert(strcmp(origin, ORIGIN) == 0 && strcmp(path, "/functions/v1/device-pairing") == 0);
-    assert(!humanBearer && currentStore && currentStore->present);
-    assert(currentStore->saved.phase == DevicePairingPhase::Pending);
+                 const JsonDocument& request, int& httpStatus, JsonDocument& payload, const char* checkinToken) {
+    assert(strcmp(origin, ORIGIN) == 0 && !humanBearer && currentStore && currentStore->present);
     std::string wire;
     serializeJson(request, wire);
     requests.push_back(wire);
     httpStatus = statusCode;
     if (disconnect) return Outcome::Unavailable;
+    if (strcmp(path, "/functions/v1/device-check-in") == 0) {
+        assert(currentStore->saved.phase == DevicePairingPhase::Paired && checkinToken);
+        assert(strcmp(checkinToken, currentStore->saved.checkinToken) == 0);
+        assert(!request["wifi_aps"].is<JsonArrayConst>() && request["nearby_units"].isNull());
+        assert(request["observed_at"].is<const char*>() && strcmp(request["device_id"], DEVICE) == 0);
+        assert(wire.find(checkinToken) == std::string::npos);
+        payload["accepted"] = true;
+        payload["directives"]["location_tracking_enabled"] = consent;
+        payload["directives"]["is_lost"] = lost;
+        payload["directives"]["request_location_next_wake"] = false;
+        if (!malformedDirectives) payload["directives"]["location_request_version"] = 19;
+        return Outcome::Response;
+    }
+    assert(!checkinToken && strcmp(path, "/functions/v1/device-pairing") == 0);
+    assert(currentStore->saved.phase == DevicePairingPhase::Pending);
     payload["device_id"] = wrongDevice ? WRONG_ATTEMPT : DEVICE;
     payload["attempt_id"] = wrongAttempt ? WRONG_ATTEMPT : ATTEMPT;
     payload["state"] = serverState;
@@ -174,6 +190,25 @@ int main() {
     assert(afterRestart.readCheckinCredential(credential) && localToken == credential.token);
     const auto sent = requests.size();
     assert(afterRestart.poll().status == DevicePairingStatus::Paired && requests.size() == sent);
+
+    DeviceRecoveryDirectives directives;
+    assert(afterRestart.heartbeat(0, 89, directives) == DeviceHeartbeatStatus::InvalidInput);
+    assert(requests.size() == sent);
+    assert(afterRestart.heartbeat(1796922000, 89, directives) == DeviceHeartbeatStatus::Accepted);
+    assert(!directives.scanAuthorized && directives.locationRequestVersion == 19);
+    packet = readRequest(sent);
+    assert(packet["battery_pct"] == 89);
+    assert(strcmp(packet["observed_at"], "2026-12-10T17:00:00Z") == 0);
+    consent = true;
+    assert(afterRestart.heartbeat(1796922000, 89, directives) == DeviceHeartbeatStatus::Accepted);
+    assert(directives.scanAuthorized && directives.locationRequestVersion == 19);
+    malformedDirectives = true;
+    assert(afterRestart.heartbeat(1796922000, 89, directives) == DeviceHeartbeatStatus::Retry);
+    assert(!directives.scanAuthorized && directives.locationRequestVersion == 0);
+    statusCode = 401;
+    assert(afterRestart.heartbeat(1796922000, -1, directives) == DeviceHeartbeatStatus::AccessDenied);
+    assert(directives.locationRequestVersion == 0);
     assert(afterRestart.clearLocalPairing() && !afterRestart.readCheckinCredential(credential));
-    puts("DEVICE_PAIRING_HOST_PASSED: immutable retry, secret digests, reboot, scope, storage failure and credential commit");
+    assert(afterRestart.heartbeat(1796922000, 89, directives) == DeviceHeartbeatStatus::Unpaired);
+    puts("DEVICE_PAIRING_HOST_PASSED: immutable retry, secret digests, reboot, scope, storage failure and credential-only heartbeat");
 }

@@ -191,6 +191,51 @@ bool DevicePairingClient::readCheckinCredential(DeviceCheckinCredential& credent
     return true;
 }
 
+DeviceHeartbeatStatus DevicePairingClient::heartbeat(time_t observedAt, int batteryPct,
+                                                      DeviceRecoveryDirectives& directives) {
+    directives = {};
+    tm utc = {};
+    char timestamp[25];
+    if (observedAt <= 0 || batteryPct < -1 || batteryPct > 100 || !gmtime_r(&observedAt, &utc) ||
+        strftime(timestamp, sizeof(timestamp), "%Y-%m-%dT%H:%M:%SZ", &utc) != 20) {
+        return DeviceHeartbeatStatus::InvalidInput;
+    }
+
+    ScopedRecord local;
+    switch (load(local.record)) {
+        case DevicePairingStatus::NoPairing:
+        case DevicePairingStatus::Pending: return DeviceHeartbeatStatus::Unpaired;
+        case DevicePairingStatus::StorageError: return DeviceHeartbeatStatus::StorageError;
+        case DevicePairingStatus::Paired: break;
+        default: return DeviceHeartbeatStatus::Retry;
+    }
+    JsonDocument request;
+    request["device_id"] = local.record.deviceId;
+    request["observed_at"] = timestamp;
+    if (batteryPct >= 0) request["battery_pct"] = batteryPct;
+
+    int httpStatus;
+    JsonDocument response;
+    const auto outcome = AmuslateHttps::postJson(_projectOrigin, "/functions/v1/device-check-in",
+        _publicApiKey, _rootCaPem, nullptr, request, httpStatus, response, local.record.checkinToken);
+    if (outcome == AmuslateHttps::Outcome::InvalidRequest) return DeviceHeartbeatStatus::InvalidInput;
+    if (outcome == AmuslateHttps::Outcome::Unavailable) return DeviceHeartbeatStatus::Retry;
+    if (httpStatus == 401 || httpStatus == 403) return DeviceHeartbeatStatus::AccessDenied;
+    if (httpStatus != 200 || !(response["accepted"] | false)) return DeviceHeartbeatStatus::Retry;
+
+    const JsonObjectConst fields = response["directives"].as<JsonObjectConst>();
+    const uint64_t requestVersion = fields["location_request_version"] | uint64_t(0);
+    if (!fields["location_tracking_enabled"].is<bool>() || !fields["is_lost"].is<bool>() ||
+        !fields["request_location_next_wake"].is<bool>() ||
+        !fields["location_request_version"].is<uint64_t>() || requestVersion == 0) {
+        return DeviceHeartbeatStatus::Retry;
+    }
+    directives.scanAuthorized = fields["location_tracking_enabled"].as<bool>() &&
+        (fields["is_lost"].as<bool>() || fields["request_location_next_wake"].as<bool>());
+    directives.locationRequestVersion = requestVersion;
+    return DeviceHeartbeatStatus::Accepted;
+}
+
 bool DevicePairingClient::clearLocalPairing() {
     return _store.clear();
 }

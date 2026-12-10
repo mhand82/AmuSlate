@@ -1,4 +1,5 @@
 #include "supabase_https.h"
+#include "online_identifiers.h"
 
 #include <HTTPClient.h>
 #include <WiFi.h>
@@ -43,11 +44,13 @@ namespace AmuslateHttps {
 
 Outcome postJson(const char* origin, const char* path, const char* publicApiKey,
                  const char* rootCaPem, const char* humanBearer,
-                 const JsonDocument& request, int& httpStatus, JsonDocument& payload) {
+                 const JsonDocument& request, int& httpStatus, JsonDocument& payload, const char* checkinToken) {
     httpStatus = 0;
     payload.clear();
     if (!path || *path != '/' || !publicApiKey || !*publicApiKey || !rootCaPem || !*rootCaPem ||
         !isHttpsOrigin(origin) || request.overflowed()) return Outcome::InvalidRequest;
+    if (checkinToken && (humanBearer || strcmp(path, "/functions/v1/device-check-in") != 0 ||
+        !AmuslateIdentifiers::isLowerHex(checkinToken, 64))) return Outcome::InvalidRequest;
     if (WiFi.status() != WL_CONNECTED) return Outcome::Unavailable;
 
     String body;
@@ -65,6 +68,7 @@ Outcome postJson(const char* origin, const char* path, const char* publicApiKey,
     http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
     http.addHeader("apikey", publicApiKey);
     if (humanBearer) http.addHeader("Authorization", String("Bearer ") + humanBearer);
+    if (checkinToken) http.addHeader("x-device-token", checkinToken);
     http.addHeader("Content-Type", "application/json");
 
     httpStatus = http.POST(body);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdint.h>
+#include <time.h>
 
 enum class DevicePairingPhase : uint8_t { Pending = 1, Paired = 2 };
 
@@ -51,6 +52,13 @@ struct DeviceCheckinCredential {
     char token[65] = {};
 };
 
+enum class DeviceHeartbeatStatus { Accepted, Unpaired, AccessDenied, Retry, InvalidInput, StorageError };
+
+struct DeviceRecoveryDirectives {
+    bool scanAuthorized = false;
+    uint64_t locationRequestVersion = 0;
+};
+
 // Call from one task. The setup UI supplies the console's own hardware UID
 // and a key from the local provisioning channel.
 class DevicePairingClient {
@@ -63,6 +71,11 @@ public:
     DevicePairingResult poll();
 
     bool readCheckinCredential(DeviceCheckinCredential& credential);
+
+    // The explicit heartbeat sends only device identity, trusted UTC time
+    // and optional battery telemetry. It never scans for location data.
+    // Pass -1 for unknown battery percentage.
+    DeviceHeartbeatStatus heartbeat(time_t observedAt, int batteryPct, DeviceRecoveryDirectives& directives);
 
     // Use for an explicitly abandoned pending attempt, or after the owner
     // has revoked the paired device server-side. This call is local only.

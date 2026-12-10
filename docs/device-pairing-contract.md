@@ -30,3 +30,5 @@ The ESP32 adapter uses a single protected record for the pending attempt. After 
 ## Administrative recovery
 
 Use `admin_list_unpaired_devices` with `devices.provision` to review inventory with no owner. The distinct `devices.recover` scope can request or cancel recovery for a known device, subject to current owner consent. Owners keep exclusive access to their location history through the application. Recovery operators cannot enable consent or unpair someone else's console. The isolated test exercises the actual pairing and check-in Edge handlers against PostgREST with separate operator, owner and device proofs.
+
+The console adapter can send an explicit heartbeat with the paired token. It sends device identity, trusted UTC time and optional battery percentage. The response gives a scan authorization flag and request version after validating the server response. Failures clear that local authorization. The heartbeat has no scanner and can run without location consent.
