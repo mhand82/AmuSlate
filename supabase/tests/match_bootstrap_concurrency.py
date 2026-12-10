@@ -10,6 +10,7 @@ import os
 import subprocess
 import tempfile
 import time
+from uuid import uuid4
 
 A = "00000000-0000-0000-0000-000000000031"
 B = "00000000-0000-0000-0000-000000000032"
@@ -34,6 +35,15 @@ def as_user(actor, statement, *, trusted=False):
         ("" if trusted else "set role authenticated; ")
         + f"set request.jwt.claim.sub = '{actor}'; "
         + statement + ";"
+    )
+
+
+def expect_error(statement, code):
+    assert statement.startswith("select ")
+    return (
+        "do $$ begin perform " + statement[len("select "):] + "; "
+        "raise exception 'expected rejection did not occur'; "
+        f"exception when sqlstate '{code}' then null; end $$"
     )
 
 
@@ -211,13 +221,6 @@ def main():
     # A historical acceptance receipt must not resurrect a quit seat.
     sql(as_user(B, denied_acceptance(match)))
     # Same action ID, different ordered payload: first commit wins, no extra seats.
-    def expect_error(statement, code):
-        assert statement.startswith("select ")
-        return (
-            "do $$ begin perform " + statement[len("select "):] + "; "
-            "raise exception 'expected rejection did not occur'; "
-            f"exception when sqlstate '{code}' then null; end $$"
-        )
 
     out1, _ = race(A, create(34, (B, C)), A,
                    expect_error(create(34, (C, B)), "22023"))
@@ -1012,6 +1015,50 @@ def main():
           "and permission='devices.recover')")
 
     print("DEVICE_RECOVERY_SCOPE_CONCURRENCY_PASSED: 2 races")
+
+    check_cloud_checkpoint_races()
+
+
+def check_cloud_checkpoint_races():
+    game = "cloud-checkpoint-lock-fixture"
+    first_actor, write_first, erase_first = (str(uuid4()) for _ in range(3))
+    users = ",".join(f"('{account}')" for account in (first_actor, write_first, erase_first))
+    sql(f"insert into auth.users(id) values {users}; "
+        "insert into public.profiles(id,display_name) "
+        "select id,'cloud-concurrency-'||id::text from auth.users "
+        f"where id in ('{first_actor}','{write_first}','{erase_first}'); "
+        "insert into public.games(id,title,category) values "
+        f"('{game}','Cloud lock fixture','grid_strategy') on conflict(id) do nothing")
+
+    def write(version, turn):
+        state = json.dumps({"turn": turn})
+        return f"select public.write_my_cloud_checkpoint('{game}','{uuid4()}',{version},1,'{state}')"
+
+    def erase(account):
+        return f"delete from auth.users where id='{account}'"
+
+    # The first revision has no row to lock. Both writes acquire the same
+    # checkpoint transaction lock and compare revisions after acquiring it.
+    out, _ = race(first_actor, write(0, 1), first_actor, expect_error(write(0, 2), "PT409"))
+    assert json.loads(out)["revision"] == 1
+    check(f"exists(select 1 from private.owner_cloud_checkpoints where owner_id='{first_actor}' "
+          f"and game_id='{game}' and revision=1 and state->>'turn'='1')")
+
+    retry = write(1, 3)
+    first, second = race(first_actor, retry, first_actor, retry)
+    assert json.loads(first) == json.loads(second) and json.loads(first)["revision"] == 2
+
+    # The first transaction holds the lifecycle lock until commit. Account
+    # erasure either removes the committed save or causes the waiting write to fail.
+    out, _ = race(write_first, write(0, 4), "", erase(write_first), trusted2=True)
+    assert json.loads(out)["revision"] == 1
+    race("", erase(erase_first), erase_first, expect_error(write(0, 5), "42501"), trusted1=True)
+    for actor in (write_first, erase_first):
+        check(f"not exists(select 1 from private.owner_cloud_checkpoints where owner_id='{actor}') "
+              f"and not exists(select 1 from auth.users where id='{actor}') "
+              f"and exists(select 1 from private.account_identities where id='{actor}' and retired_at is not null)")
+
+    print("CLOUD_CHECKPOINT_CONCURRENCY_PASSED: 4 races")
 
 
 if __name__ == "__main__":
