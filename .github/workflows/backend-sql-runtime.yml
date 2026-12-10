@@ -43,10 +43,12 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/multiplayer_release_candidate.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/match_seat_invariants.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/match_bootstrap.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/match_start_admission.sql
       - name: Execute runtime assertions
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/tests/match_receipts_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/match_seat_invariants_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/match_bootstrap_runtime.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/match_start_admission_runtime.sql
       - name: Execute concurrent match bootstrap assertions
         run: python3 supabase/tests/match_bootstrap_concurrency.py
