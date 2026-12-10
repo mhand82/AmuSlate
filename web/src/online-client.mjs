@@ -8,12 +8,35 @@ const MATCH_RPC = Object.freeze({
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TOKEN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const SAVE_GAME = /^[a-z0-9_-]{1,35}$/;
-const STORE = "pending-match-actions";
 
 function validCheckpoint(schemaVersion, state) {
   return state === null ? schemaVersion === null
     : typeof state === "object" && !Array.isArray(state) && Number.isInteger(schemaVersion)
       && schemaVersion >= 1 && schemaVersion <= 65535;
+}
+
+function captureCheckpoint(schemaVersion, state) {
+  if (!validCheckpoint(schemaVersion, state)) return undefined;
+  try {
+    const json = JSON.stringify(state);
+    if (new TextEncoder().encode(json).length > 16384) return undefined;
+    const payload = JSON.parse(json);
+    return validCheckpoint(schemaVersion, payload) ? payload : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function validCloudScope(accountId, gameId) {
+  return typeof accountId === "string" && UUID.test(accountId)
+    && typeof gameId === "string" && SAVE_GAME.test(gameId);
+}
+
+function validCloudAction(action) {
+  return !!action && validCloudScope(action.accountId, action.gameId)
+    && typeof action.actionId === "string" && UUID.test(action.actionId)
+    && Number.isInteger(action.expectedRevision) && action.expectedRevision >= 0
+    && action.expectedRevision < 2147483647 && validCheckpoint(action.schemaVersion, action.state);
 }
 
 function validAction(action) {
@@ -38,20 +61,20 @@ function sessionSubject(accessToken) {
   }
 }
 
-// One read/write transaction claims a pending action even if two browser tabs
-// try to write the same match. The token and account names never enter storage.
-export class IndexedDbMatchOutbox {
+// One transaction claims a pending action when two tabs share an account and
+// resource. Session credentials stay with the session provider.
+class IndexedDbOutbox {
   static open(indexedDB = globalThis.indexedDB) {
     return new Promise((resolve, reject) => {
-      const request = indexedDB.open("amuslate-online", 1);
+      const request = indexedDB.open(this.databaseName, 1);
       request.onupgradeneeded = () => {
-        request.result.createObjectStore(STORE, { keyPath: ["accountId", "matchId"] });
+        request.result.createObjectStore(this.storeName, { keyPath: ["accountId", this.scopeKey] });
       };
       request.onerror = () => reject(request.error);
       request.onsuccess = () => {
         const db = request.result;
         db.onversionchange = () => db.close();
-        resolve(new IndexedDbMatchOutbox(db));
+        resolve(new this(db));
       };
     });
   }
@@ -64,31 +87,32 @@ export class IndexedDbMatchOutbox {
     this.db.close();
   }
 
-  load(accountId, matchId) {
-    return this.#read(accountId, matchId, "readonly", (current) => current);
+  load(accountId, resourceId) {
+    return this.#read(accountId, resourceId, "readonly", (current) => current);
   }
 
   stage(action) {
-    return this.#read(action.accountId, action.matchId, "readwrite", (current, store) => {
+    return this.#read(action.accountId, action[this.constructor.scopeKey], "readwrite", (current, store) => {
       if (current) return current;
       store.add(action);
       return action;
     });
   }
 
-  discard(accountId, matchId, actionId) {
-    return this.#read(accountId, matchId, "readwrite", (current, store) => {
+  discard(accountId, resourceId, actionId) {
+    return this.#read(accountId, resourceId, "readwrite", (current, store) => {
       if (current?.actionId !== actionId) return false;
-      store.delete([accountId, matchId]);
+      store.delete([accountId, resourceId]);
       return true;
     });
   }
 
-  #read(accountId, matchId, mode, handle) {
+  #read(accountId, resourceId, mode, handle) {
     return new Promise((resolve, reject) => {
-      const tx = this.db.transaction(STORE, mode, mode === "readwrite" ? { durability: "strict" } : {});
-      const store = tx.objectStore(STORE);
-      const request = store.get([accountId, matchId]);
+      const storeName = this.constructor.storeName;
+      const tx = this.db.transaction(storeName, mode, mode === "readwrite" ? { durability: "strict" } : {});
+      const store = tx.objectStore(storeName);
+      const request = store.get([accountId, resourceId]);
       let result;
       let failure;
       request.onsuccess = () => {
@@ -105,8 +129,21 @@ export class IndexedDbMatchOutbox {
   }
 }
 
+export class IndexedDbMatchOutbox extends IndexedDbOutbox {
+  static databaseName = "amuslate-online";
+  static storeName = "pending-match-actions";
+  static scopeKey = "matchId";
+}
+
+export class IndexedDbCheckpointOutbox extends IndexedDbOutbox {
+  static databaseName = "amuslate-cloud-checkpoints";
+  static storeName = "pending-cloud-checkpoints";
+  static scopeKey = "gameId";
+}
+
 export class AmuslateOnlineClient {
-  constructor({ projectOrigin, publishableKey, getSession, outbox, fetch = globalThis.fetch.bind(globalThis),
+  constructor({ projectOrigin, publishableKey, getSession, outbox, checkpointOutbox,
+    fetch = globalThis.fetch.bind(globalThis),
     makeActionId = () => globalThis.crypto.randomUUID() }) {
     const origin = new URL(projectOrigin);
     if (origin.protocol !== "https:" || origin.username || origin.password || origin.search
@@ -117,6 +154,7 @@ export class AmuslateOnlineClient {
     this.publishableKey = publishableKey;
     this.getSession = getSession;
     this.outbox = outbox;
+    this.checkpointOutbox = checkpointOutbox;
     this.fetch = fetch;
     this.makeActionId = makeActionId;
   }
@@ -208,9 +246,7 @@ export class AmuslateOnlineClient {
   }
 
   async getMyCloudCheckpoint({ accountId, gameId }) {
-    if (!UUID.test(accountId) || typeof gameId !== "string" || !SAVE_GAME.test(gameId)) {
-      return { status: "invalid-request" };
-    }
+    if (!validCloudScope(accountId, gameId)) return { status: "invalid-request" };
     const result = await this.#rpc("get_my_cloud_checkpoint", { p_game_id: gameId }, accountId);
     if (result.status === "accepted") {
       const save = result.data;
@@ -225,18 +261,10 @@ export class AmuslateOnlineClient {
   }
 
   async writeMyCloudCheckpoint({ accountId, gameId, actionId, expectedRevision, schemaVersion, state }) {
-    if (!UUID.test(accountId) || typeof gameId !== "string" || !SAVE_GAME.test(gameId) || !UUID.test(actionId)
-      || !Number.isInteger(expectedRevision) || expectedRevision < 0 || expectedRevision >= 2147483647
-      || !validCheckpoint(schemaVersion, state)) return { status: "invalid-request" };
-    let payload;
-    try {
-      const json = JSON.stringify(state);
-      if (new TextEncoder().encode(json).length > 16384) return { status: "invalid-request" };
-      payload = JSON.parse(json);
-      if (!validCheckpoint(schemaVersion, payload)) return { status: "invalid-request" };
-    } catch {
-      return { status: "invalid-request" };
-    }
+    const action = { accountId, gameId, actionId, expectedRevision, schemaVersion, state };
+    if (!validCloudAction(action)) return { status: "invalid-request" };
+    const payload = captureCheckpoint(schemaVersion, state);
+    if (payload === undefined) return { status: "invalid-request" };
     const result = await this.#rpc("write_my_cloud_checkpoint", {
       p_game_id: gameId, p_action_id: actionId, p_expected_revision: expectedRevision,
       p_schema_version: schemaVersion, p_state: payload,
@@ -252,6 +280,63 @@ export class AmuslateOnlineClient {
       }
     }
     return result;
+  }
+
+  async submitCloudCheckpoint({ accountId, gameId, expectedRevision, schemaVersion, state }) {
+    const action = { accountId, gameId, actionId: this.makeActionId(), expectedRevision, schemaVersion,
+      state: captureCheckpoint(schemaVersion, state) };
+    if (!validCloudAction(action)) return { status: "invalid-request" };
+    if ((await this.#session())?.accountId !== accountId) return { status: "sign-in" };
+    let pending;
+    try {
+      pending = await this.checkpointOutbox.stage(action);
+    } catch {
+      return { status: "storage-error" };
+    }
+    if (!validCloudAction(pending) || pending.accountId !== accountId || pending.gameId !== gameId) {
+      return { status: "storage-error" };
+    }
+    if (pending.actionId !== action.actionId) return { status: "pending-action", actionId: pending.actionId };
+    return this.#sendCloudCheckpoint(pending);
+  }
+
+  async retryCloudCheckpoint({ accountId, gameId }) {
+    if (!validCloudScope(accountId, gameId)) return { status: "invalid-request" };
+    if ((await this.#session())?.accountId !== accountId) return { status: "sign-in" };
+    let pending;
+    try {
+      pending = await this.checkpointOutbox.load(accountId, gameId);
+    } catch {
+      return { status: "storage-error" };
+    }
+    if (!pending) return { status: "no-pending-action" };
+    if (!validCloudAction(pending) || pending.accountId !== accountId || pending.gameId !== gameId) {
+      return { status: "storage-error" };
+    }
+    return this.#sendCloudCheckpoint(pending);
+  }
+
+  async discardPendingCloudCheckpoint({ accountId, gameId, actionId }) {
+    if (!validCloudScope(accountId, gameId) || typeof actionId !== "string" || !UUID.test(actionId)
+      || (await this.#session())?.accountId !== accountId) return false;
+    try {
+      return await this.checkpointOutbox.discard(accountId, gameId, actionId);
+    } catch {
+      return false;
+    }
+  }
+
+  async #sendCloudCheckpoint(pending) {
+    const result = await this.writeMyCloudCheckpoint(pending);
+    if (result.status !== "accepted") return { ...result, actionId: pending.actionId };
+    let outboxCleared = false;
+    try {
+      outboxCleared = await this.checkpointOutbox.discard(pending.accountId, pending.gameId, pending.actionId);
+    } catch {
+      // The caller can retry the same write if cleanup failed after acknowledgement.
+    }
+    if ((await this.#session())?.accountId !== pending.accountId) return { status: "sign-in" };
+    return { ...result, actionId: pending.actionId, outboxCleared };
   }
 
   async provisionDevice({ hardwareUid, friendlyName }) {
