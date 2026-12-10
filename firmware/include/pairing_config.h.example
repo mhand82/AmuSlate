@@ -1,0 +1,11 @@
+#pragma once
+
+namespace AmuslatePairingConfig {
+
+// Public values only. Wi-Fi credentials and setup keys arrive over local USB.
+constexpr char PROJECT_ORIGIN[] = "";
+constexpr char PUBLISHABLE_KEY[] = "";
+constexpr char ROOT_CA_PEM[] = "";
+constexpr char TIME_SERVER[] = "pool.ntp.org";
+
+} // namespace AmuslatePairingConfig

@@ -23,9 +23,11 @@ The old `claim_device` RPC is closed by the draft. Existing paired credentials c
 
 ## Client adapters and protected storage
 
-The browser adapter exposes `confirmDevicePairing`, `listMyPairedDevices`, and `revokeDevicePairing` using the owner session. Pairing codes and setup secrets do not enter the browser game outbox.
+The browser Device setup page at `/` uses the signed-in owner's account to confirm pairing, list consoles, and remove a link after confirmation. The operator page at `/provision/` uses a separate tab session and requires `devices.provision` at the database. It briefly shows a masked setup key that can be revealed or copied. Pairing codes and setup keys stay out of the browser game outbox and web storage.
 
-The ESP32 adapter uses a single protected record for the pending attempt. After a paired receipt, it atomically replaces that record with the active check-in credential and discards transient proofs. The NVS adapter requires an already encrypted flash key partition and a dedicated NVS data partition. It rejects the default storage partition and does not generate keys, burn eFuses, or erase storage. The unprovisioned baseline continues to boot without online pairing. The app must supply protected provisioning, TLS trust and time, and the pairing screen. Validate provisioning, NVS power-loss behavior, and TLS on a physical console before release.
+Run `npm ci` and `npm run dev` from `web/`. Copy `web/.env.example` to `web/.env.local` with the HTTPS project origin and publishable or legacy `anon` key for an authorized development backend. The pages use an existing email and password account. `npm test` runs the adapter tests, and `npx playwright install chromium` followed by `npm run test:browser` runs the browser checks.
+
+The ESP32 adapter uses a single protected record for the pending attempt. After a paired receipt, it atomically replaces that record with the active check-in credential and discards transient proofs. The NVS adapter requires an already encrypted flash key partition and a dedicated NVS data partition. The stock build keeps the offline entry point. The review build's **Console setup** menu displays the hardware ID and requires an explicit touch action before accepting setup input over USB. It shows the pairing code only after checking the pending receipt. After a restart, it can check and retry the saved attempt. **Verify link** sends a credential-backed heartbeat without location. If the server declines that credential, clearing the local link requires a separate confirmation.
 
 ## Administrative recovery
 
@@ -36,3 +38,7 @@ The console adapter can send an explicit heartbeat with the paired token. It sen
 ### 4 MiB partition review
 
 The factory-provisioning candidate at `firmware/partitions/pairing-review.csv` preserves the stock Arduino system NVS, dual OTA slots, OTA metadata, and LittleFS offsets and capacities. It reserves 12 KiB for `pairing_nvs` and 4 KiB for flash-encrypted `pairing_keys` by reducing the coredump reservation from 64 KiB to 48 KiB. The default firmware build still uses its stock layout. The candidate targets new units and requires separate approval for key provisioning and physical validation. It is unsuitable for an in-place partition update over OTA.
+
+For a compile-only review, run `pio run -d firmware -e amuslate_pairing_review`. Copy `firmware/include/pairing_config.h.example` to the ignored `pairing_config.h` for development project values, including its TLS trust anchor and a time server. Keep Wi-Fi credentials and setup keys out of that header. The firmware CI build exercises the configured application with synthetic project values.
+
+On an authorized, prepared review unit, use `python firmware/tools/send_pairing_setup.py <serial-port>` in a terminal with `pyserial` available. The tool hides the passphrase and setup key during entry and waits for the console's USB prompt before sending one packet. For a saved attempt or verification, enter the Wi-Fi details and leave the setup key blank. Wi-Fi credentials remain in RAM for the active setup session. The pairing screen requires a prepared encryption key partition and verified physical touch, NVS power-loss, and TLS behavior before release. The touch and battery assignments in `firmware/include/pins.h` differ from `AGENTS.md` and need to be checked against the target board.

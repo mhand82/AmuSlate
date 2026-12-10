@@ -1,6 +1,7 @@
 #include "device_pairing_client.h"
 #include "online_identifiers.h"
 #include "supabase_https.h"
+#include "provisioning_input.h"
 #include <WiFi.h>
 #include <cassert>
 #include <cstdio>
@@ -120,7 +121,35 @@ Outcome postJson(const char* origin, const char* path, const char*, const char*,
 }
 } // namespace AmuslateHttps
 
+void checkProvisioningInput() {
+    const std::string key(64, 'a');
+    const std::string begin = "{\"ssid\":\"Bench Wi-Fi\",\"password\":\"test-only-passphrase\",\"setup_key\":\"" +
+        key + "\"}";
+    ProvisioningInput input;
+    assert(parseProvisioningLine(begin.data(), begin.size(), true, input));
+    assert(strcmp(input.network.ssid, "Bench Wi-Fi") == 0);
+    assert(strcmp(input.network.password, "test-only-passphrase") == 0);
+    assert(key == input.setupKey);
+    assert(!parseProvisioningLine(begin.data(), begin.size(), false, input));
+    assert(input.setupKey[0] == '\0' && input.network.password[0] == '\0');
+
+    const std::string resume = "{\"ssid\":\"Guest\",\"password\":\"\"}  \t";
+    assert(parseProvisioningLine(resume.data(), resume.size(), false, input));
+    assert(strcmp(input.network.ssid, "Guest") == 0 && input.network.password[0] == '\0');
+    assert(!parseProvisioningLine(resume.data(), resume.size(), true, input));
+    const std::string malformed[] = {begin + begin, begin.substr(0, begin.size() - 1),
+        "{\"ssid\":\"Bad\\u0000Network\",\"password\":\"\",\"setup_key\":\"" + key + "\"}",
+        "{\"ssid\":\"Guest\",\"password\":\"short\",\"setup_key\":\"" + key + "\"}",
+        "{\"ssid\":\"Guest\",\"password\":\"\",\"setup_key\":\"" + key + "\",\"extra\":true}",
+        std::string(481, 'x')};
+    for (const auto& bad : malformed) {
+        assert(!parseProvisioningLine(bad.data(), bad.size(), true, input));
+        assert(input.setupKey[0] == '\0' && input.network.password[0] == '\0');
+    }
+}
+
 int main() {
+    checkProvisioningInput();
     MemoryStore store;
     currentStore = &store;
     const std::string setupKey(64, 'f');
@@ -190,6 +219,8 @@ int main() {
     assert(afterRestart.readCheckinCredential(credential) && localToken == credential.token);
     const auto sent = requests.size();
     assert(afterRestart.poll().status == DevicePairingStatus::Paired && requests.size() == sent);
+    assert(afterRestart.localStatus().status == DevicePairingStatus::Paired);
+    assert(!afterRestart.discardPending() && afterRestart.readCheckinCredential(credential));
 
     DeviceRecoveryDirectives directives;
     assert(afterRestart.heartbeat(0, 89, directives) == DeviceHeartbeatStatus::InvalidInput);

@@ -26,3 +26,5 @@ jobs:
         run: bash firmware/tests/pairing_host/run.sh
       - name: Verify 4 MiB pairing partition candidate
         run: python firmware/tests/pairing_host/verify_flash_layout.py
+      - name: Build opt-in console setup with isolated public configuration
+        run: bash firmware/tests/pairing_host/build_review.sh

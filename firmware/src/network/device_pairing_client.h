@@ -69,6 +69,8 @@ public:
     DevicePairingResult begin(const char* hardwareUid, const char* setupKey);
     DevicePairingResult retryBegin();
     DevicePairingResult poll();
+    DevicePairingResult localStatus();
+    bool discardPending();
 
     bool readCheckinCredential(DeviceCheckinCredential& credential);
 

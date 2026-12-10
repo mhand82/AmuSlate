@@ -182,6 +182,19 @@ DevicePairingResult DevicePairingClient::send(DevicePairingRecord& attempt, bool
     return result(DevicePairingStatus::Paired, deviceId);
 }
 
+DevicePairingResult DevicePairingClient::localStatus() {
+    ScopedRecord record;
+    const auto state = load(record.record);
+    return result(state, state == DevicePairingStatus::Paired ? record.record.deviceId : nullptr);
+}
+
+bool DevicePairingClient::discardPending() {
+    ScopedRecord record;
+    const auto state = load(record.record);
+    return state == DevicePairingStatus::NoPairing ||
+           (state == DevicePairingStatus::Pending && _store.clear());
+}
+
 bool DevicePairingClient::readCheckinCredential(DeviceCheckinCredential& credential) {
     mbedtls_platform_zeroize(&credential, sizeof(credential));
     ScopedRecord local;
