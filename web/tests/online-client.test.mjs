@@ -185,3 +185,47 @@ test("uses the owner session for pairing, listing and revocation without persist
   assert.equal((await client.revokeDevicePairing(MATCH)).data, true);
   assert.equal(records.size, 0);
 });
+
+test("cloud checkpoints capture the write and require its account and exact acknowledgement", async () => {
+  const updatedAt = "2026-12-10T05:00:00Z";
+  const action = {
+    accountId: A, gameId: "connect_four", actionId: MATCH, expectedRevision: 2,
+    schemaVersion: 1, state: { moves: [2, 3] },
+  };
+  const { client, calls, setSession } = fixture(({ payload }, model) => {
+    assert.equal(payload.p_game_id, "connect_four");
+    assert.deepEqual(payload.p_state, { moves: [2, 3] });
+    return Response.json({
+      game_id: payload.p_game_id, action_id: payload.p_action_id,
+      revision: model.calls.length === 1 ? 4 : 3, updated_at: updatedAt,
+    });
+  });
+  const sending = client.writeMyCloudCheckpoint(action);
+  action.state.moves.push(4);
+  assert.equal((await sending).status, "retry");
+  action.state.moves.pop();
+  assert.equal((await client.writeMyCloudCheckpoint(action)).status, "accepted");
+  assert.deepEqual(calls[0].payload, calls[1].payload);
+  setSession(session(B));
+  assert.deepEqual(await client.writeMyCloudCheckpoint(action), { status: "sign-in" });
+  assert.equal(calls.length, 2);
+});
+
+test("cloud checkpoint reads and revision conflicts preserve their account and resource scope", async () => {
+  const scope = { accountId: A, gameId: "connect_four" };
+  const { client, calls } = fixture(({ url, payload }) => {
+    if (url.endsWith("/get_my_cloud_checkpoint")) return Response.json({
+      game_id: payload.p_game_id, revision: 0, schema_version: null, state: null, updated_at: null,
+    });
+    return Response.json({ code: "PT409" }, { status: 409 });
+  });
+  assert.equal((await client.getMyCloudCheckpoint(scope)).data.revision, 0);
+  assert.deepEqual(await client.writeMyCloudCheckpoint({
+    ...scope, actionId: MATCH, expectedRevision: 1, schemaVersion: null, state: null,
+  }), { status: "refresh-save" });
+  assert.deepEqual(await client.getMyCloudCheckpoint({ accountId: A }), { status: "invalid-request" });
+  assert.deepEqual(await client.writeMyCloudCheckpoint({
+    ...scope, actionId: MATCH, expectedRevision: 1, schemaVersion: 1, state: { data: "a".repeat(16384) },
+  }), { status: "invalid-request" });
+  assert.equal(calls.length, 2);
+});

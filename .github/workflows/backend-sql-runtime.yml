@@ -70,6 +70,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/scoped_admin_policy.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/device_pairing.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/device_recovery_permissions.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/owner_cloud_checkpoints.sql
       - name: Execute runtime assertions
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/tests/match_receipts_runtime.sql
@@ -91,6 +92,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/scoped_admin_policy_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/device_pairing_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/device_recovery_permissions_runtime.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/owner_cloud_checkpoints_runtime.sql
       - name: Execute concurrent match bootstrap assertions
         run: python3 supabase/tests/match_bootstrap_concurrency.py
       - uses: denoland/setup-deno@v2

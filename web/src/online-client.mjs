@@ -7,7 +7,14 @@ const MATCH_RPC = Object.freeze({
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TOKEN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+const SAVE_GAME = /^[a-z0-9_-]{1,35}$/;
 const STORE = "pending-match-actions";
+
+function validCheckpoint(schemaVersion, state) {
+  return state === null ? schemaVersion === null
+    : typeof state === "object" && !Array.isArray(state) && Number.isInteger(schemaVersion)
+      && schemaVersion >= 1 && schemaVersion <= 65535;
+}
 
 function validAction(action) {
   return UUID.test(action.accountId) && UUID.test(action.matchId) && UUID.test(action.actionId)
@@ -200,6 +207,53 @@ export class AmuslateOnlineClient {
     return this.#rpc("find_player_by_username", { p_username: username });
   }
 
+  async getMyCloudCheckpoint({ accountId, gameId }) {
+    if (!UUID.test(accountId) || typeof gameId !== "string" || !SAVE_GAME.test(gameId)) {
+      return { status: "invalid-request" };
+    }
+    const result = await this.#rpc("get_my_cloud_checkpoint", { p_game_id: gameId }, accountId);
+    if (result.status === "accepted") {
+      const save = result.data;
+      if (save?.game_id !== gameId || !Number.isInteger(save.revision) || save.revision < 0
+        || save.revision > 2147483647 || !validCheckpoint(save.schema_version, save.state)
+        || (save.revision === 0 ? save.state !== null || save.updated_at !== null
+          : typeof save.updated_at !== "string" || !Number.isFinite(Date.parse(save.updated_at)))) {
+        return { status: "retry" };
+      }
+    }
+    return result;
+  }
+
+  async writeMyCloudCheckpoint({ accountId, gameId, actionId, expectedRevision, schemaVersion, state }) {
+    if (!UUID.test(accountId) || typeof gameId !== "string" || !SAVE_GAME.test(gameId) || !UUID.test(actionId)
+      || !Number.isInteger(expectedRevision) || expectedRevision < 0 || expectedRevision >= 2147483647
+      || !validCheckpoint(schemaVersion, state)) return { status: "invalid-request" };
+    let payload;
+    try {
+      const json = JSON.stringify(state);
+      if (new TextEncoder().encode(json).length > 16384) return { status: "invalid-request" };
+      payload = JSON.parse(json);
+      if (!validCheckpoint(schemaVersion, payload)) return { status: "invalid-request" };
+    } catch {
+      return { status: "invalid-request" };
+    }
+    const result = await this.#rpc("write_my_cloud_checkpoint", {
+      p_game_id: gameId, p_action_id: actionId, p_expected_revision: expectedRevision,
+      p_schema_version: schemaVersion, p_state: payload,
+    }, accountId);
+    if (result.status === "accepted") {
+      const receipt = result.data;
+      const emptyDelete = payload === null && expectedRevision === 0 && receipt?.revision === 0;
+      if (receipt?.game_id !== gameId || receipt.action_id !== actionId
+        || (emptyDelete ? receipt.updated_at !== null
+          : receipt.revision !== expectedRevision + 1 || typeof receipt.updated_at !== "string"
+            || !Number.isFinite(Date.parse(receipt.updated_at)))) {
+        return { status: "retry" };
+      }
+    }
+    return result;
+  }
+
   async provisionDevice({ hardwareUid, friendlyName }) {
     if (typeof hardwareUid !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_.:-]{3,127}$/.test(hardwareUid)
       || typeof friendlyName !== "string" || !friendlyName.trim() || friendlyName.trim().length > 64) {
@@ -295,6 +349,7 @@ export class AmuslateOnlineClient {
       const data = await response.json().catch(() => undefined);
       if ((await this.#session())?.accountId !== session.accountId) return { status: "sign-in" };
       if (response.ok && data !== undefined) return { status: "accepted", data };
+      if (name === "write_my_cloud_checkpoint" && data?.code === "PT409") return { status: "refresh-save" };
       if (data?.code === "40001") return { status: "refresh-match" };
       if (response.status === 401) return { status: "sign-in" };
       if (response.status === 403) return { status: "access-denied" };

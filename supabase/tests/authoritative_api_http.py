@@ -112,6 +112,44 @@ def check_scoped_admin():
     print("SCOPED_ADMIN_HTTP_PASSED: scopes, private audit cursor, denied direct writes")
 
 
+def check_owner_cloud_checkpoints():
+    owner, other = uuid4(), uuid4()
+    game = {"p_game_id": "cloud-checkpoint-fixture"}
+    sql(f"insert into auth.users(id) values ('{owner}'),('{other}'); "
+        "insert into public.profiles(id,display_name,role) values "
+        f"('{owner}','cloud-owner-{owner}','user'),('{other}','cloud-other-{other}','admin'); "
+        "insert into public.games(id,title,category) values "
+        "('cloud-checkpoint-fixture','Cloud checkpoint fixture','grid_strategy') on conflict(id) do nothing")
+    owner_bearer, other_bearer = token(owner), token(other)
+    rpc("get_my_cloud_checkpoint", game, status=401, code="42501")
+    assert rpc("get_my_cloud_checkpoint", game, owner_bearer)["revision"] == 0
+    assert rpc("get_my_cloud_checkpoint", game, other_bearer)["state"] is None
+    writes = [{**game, "p_action_id": str(uuid4()), "p_expected_revision": 0,
+               "p_schema_version": 1, "p_state": {"position": position}} for position in (1, 2)]
+
+    def send(write):
+        return request("/rpc/write_my_cloud_checkpoint", write, owner_bearer)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(send, writes))
+    won = [(body, write) for (status, body), write in zip(responses, writes) if status == 200]
+    lost = [body for status, body in responses if status == 409]
+    assert len(won) == len(lost) == 1 and lost[0]["code"] == "PT409", responses
+    receipt, winner = won[0]
+    assert receipt["revision"] == 1
+    assert send(winner) == (200, receipt)
+    assert rpc("get_my_cloud_checkpoint", game, owner_bearer)["state"] == winner["p_state"]
+    assert rpc("get_my_cloud_checkpoint", game, other_bearer)["revision"] == 0
+    erase = {**game, "p_action_id": str(uuid4()), "p_expected_revision": 1,
+             "p_schema_version": None, "p_state": None}
+    assert rpc("write_my_cloud_checkpoint", erase, owner_bearer)["revision"] == 2
+    status, conflict = send(winner)
+    assert status == 409 and conflict["code"] == "PT409"
+    sql(f"delete from auth.users where id='{owner}'")
+    rpc("get_my_cloud_checkpoint", game, owner_bearer, status=403, code="42501")
+    print("CLOUD_CHECKPOINT_HTTP_PASSED: concurrent initial revision, replay, privacy, undo prevention and erasure")
+
+
 def device_edge(endpoint, body, device_token=None, status=200):
     environment = dict(
         os.environ, SUPABASE_URL=BASE_URL, SUPABASE_SECRET_KEY=token(uuid4(), "service_role"),
@@ -266,6 +304,7 @@ def main():
     print("AUTHORITATIVE_API_HTTP_PASSED: independent authenticated clients, raw RLS, AI, erasure and disabled grants")
     check_scoped_admin()
     check_device_pairing()
+    check_owner_cloud_checkpoints()
 
 
 if __name__ == "__main__":

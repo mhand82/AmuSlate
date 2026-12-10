@@ -1,0 +1,12 @@
+# Owner cloud checkpoints
+
+The development draft stores one private checkpoint per account and catalog game. It is for a player's own offline game progress. Authoritative match state stays in the multiplayer API. The draft is tested in isolated PostgreSQL and PostgREST and requires separately authorized rollout.
+
+- `get_my_cloud_checkpoint(p_game_id)` returns the requested game, revision, schema version, state and server update time. A game with no prior save has revision zero.
+- `write_my_cloud_checkpoint(p_game_id, p_action_id, p_expected_revision, p_schema_version, p_state)` commits a JSON object for an active catalog game. State is limited to 16 KiB in the database's normalized JSON representation. The game's own schema version travels alongside the state. The caller validates that schema before restoring it.
+- To erase a cloud checkpoint, send null for both the schema version and state with the current expected revision. The server deletes the payload and advances the revision, so another device cannot recreate it by retrying an old request. Erasing an empty slot returns revision zero and allocates no row. Full account erasure also removes these revision records.
+- Each write compares the stored revision under a transaction lock. The most recent exact retry for an account and game returns its original acknowledgement. Reusing that action ID with a changed payload fails. A retry superseded by a later commit receives a revision conflict. Reconcile explicitly after fetching the newest cloud state before using a fresh action ID. The acknowledgement contains no save payload.
+
+Scope all local records and staged requests to the authenticated account and game. Keep the local checkpoint durable before attempting the network write. Preserve its original action ID, revision and payload through network retries. A stale or unavailable cloud response must never overwrite a valid local save automatically. The two versions can represent independently played offline games, so a later client must support an explicit choice before replacing either.
+
+The browser transport supplies `getMyCloudCheckpoint` and `writeMyCloudCheckpoint`. This milestone establishes the API and local file recovery. The next synchronization work is a durable per-account upload queue, version reconciliation in the player games, and the ESP32 cloud transport. Device pairing credentials have no access to account saves.
