@@ -30,6 +30,7 @@ jobs:
           create role authenticated nologin;
           create role service_role nologin bypassrls;
           create role amuslate_ai_worker nologin noinherit;
+          create role amuslate_auth_admin_test nologin;
           create role amuslate_ai_worker_test login noinherit password 'test-only';
           grant amuslate_ai_worker to amuslate_ai_worker_test;
           create schema auth;
@@ -37,7 +38,8 @@ jobs:
           create extension pgcrypto with schema extensions;
           create table auth.users(id uuid primary key);
           create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
-          grant usage on schema auth to authenticated, anon;
+          grant usage on schema auth to authenticated, anon, amuslate_auth_admin_test;
+          grant select, delete on auth.users to amuslate_auth_admin_test;
           SQL
       - name: Apply existing schema and review drafts
         run: |
@@ -56,6 +58,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/authoritative_quit.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/authoritative_ai_turns.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/authoritative_ai_worker_access.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/account_erasure.sql
       - name: Execute runtime assertions
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/tests/match_receipts_runtime.sql
@@ -70,5 +73,6 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/authoritative_cancel_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/authoritative_quit_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/authoritative_ai_turns_runtime.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/account_erasure_runtime.sql
       - name: Execute concurrent match bootstrap assertions
         run: python3 supabase/tests/match_bootstrap_concurrency.py

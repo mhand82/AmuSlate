@@ -682,5 +682,120 @@ def main():
     print("AUTHORITATIVE_AI_CONCURRENCY_PASSED: 8 races")
 
 
+    def account(n):
+        actor = key(n)
+        sql(f"insert into auth.users(id) values ('{actor}'); "
+            f"insert into public.profiles(id,display_name) values ('{actor}','erasable-{n}')")
+        return actor
+
+    def erase(actor):
+        return f"set local role amuslate_auth_admin_test; delete from auth.users where id='{actor}'"
+
+    def invitation(n, invitee):
+        return f"select public.create_match('{key(n)}','connect_four','online',array['{invitee}'::uuid])"
+
+    def erasure_match(n, creator, invitee):
+        m = json.loads(sql(as_user(creator, invitation(n, invitee))))["match_id"]
+        sql(as_user(invitee, accept(m)))
+        trusted(creator, start(m, n + 1))
+        return m
+
+    def assert_erased(actor):
+        check(f"not exists(select 1 from auth.users where id='{actor}') "
+              f"and not exists(select 1 from public.profiles where id='{actor}') "
+              f"and exists(select 1 from private.account_identities where id='{actor}' and retired_at is not null)")
+
+    # Erasure advances the pinned roster version; a queued stale human move sees the new version.
+    actor = account(601)
+    m = erasure_match(602, A, actor)
+    txrace("", erase(actor), A, expect_error(move(m, 604, 3, 0), "40001"))
+    ai_state(m, 4, [], 1, 0, 1)
+    assert_erased(actor)
+
+    # A committed human move is retained, and erasure schedules the newly replaced next seat.
+    actor = account(611)
+    m = erasure_match(612, A, actor)
+    txrace(A, move(m, 614, 3, 0), "", erase(actor))
+    check(f"exists(select 1 from public.matches m join private.authoritative_ai_jobs j on j.match_id=m.id "
+          f"where m.id='{m}' and m.version=5 and j.expected_version=5 "
+          "and m.public_state=private.connect_four_v1_replay('[0]'))")
+    trusted(A, end_all(m, 615, 5))
+    assert_erased(actor)
+
+    def erasure_ai_fixture(n):
+        actor = account(n)
+        m = erasure_match(n + 1, actor, B)
+        trusted(B, quit_match(m, n + 3, 3))
+        trusted(actor, move(m, n + 4, 4, 0))
+        return actor, m
+
+    # If last-human erasure owns the match lock, no AI command is processed.
+    actor, m = erasure_ai_fixture(621)
+    _, out = txrace("", erase(actor), "", f"select ({ai(m, 5)}) is null")
+    assert out == "t"
+    check(f"exists(select 1 from public.matches where id='{m}' and version=6 and status='cancelled' "
+          "and active_seat is null and public_state=private.connect_four_v1_replay('[0]')) "
+          f"and not exists(select 1 from private.authoritative_ai_jobs where match_id='{m}') "
+          f"and not exists(select 1 from private.authoritative_ai_receipts where match_id='{m}')")
+    assert_erased(actor)
+
+    # If AI owns the lock first, erasure preserves the committed board and AI receipt.
+    actor, m = erasure_ai_fixture(631)
+    out, _ = txrace("", ai(m, 5), "", erase(actor))
+    ack = json.loads(out)
+    check(f"exists(select 1 from public.matches where id='{m}' and version=7 and status='cancelled' "
+          f"and active_seat is null and public_state=private.connect_four_v1_replay('[0,{ack['command']['column']}]')) "
+          f"and not exists(select 1 from private.authoritative_ai_jobs where match_id='{m}')")
+    assert json.loads(trusted("", ai(m, 5))) == ack
+    assert_erased(actor)
+
+    # Simultaneous erasures serialize through the match and the last human closes it.
+    first_actor, second_actor = account(641), account(642)
+    m = erasure_match(643, first_actor, second_actor)
+    txrace("", erase(first_actor), "", erase(second_actor))
+    check(f"exists(select 1 from public.matches where id='{m}' and version=5 and status='cancelled') "
+          f"and (select count(*) from private.authoritative_departures where match_id='{m}' and reason='account_deleted')=2 "
+          f"and not exists(select 1 from private.authoritative_ai_jobs where match_id='{m}')")
+    assert_erased(first_actor)
+    assert_erased(second_actor)
+
+    # Concurrent invitations either get denied or become a closed pending roster.
+    actor = account(651)
+    race("", erase(actor), A, expect_error(invitation(652, actor), "42501"), trusted1=True)
+    check(f"not exists(select 1 from private.match_creation_receipts where actor_id='{A}' and action_id='{key(652)}')")
+    assert_erased(actor)
+
+    actor = account(661)
+    out, _ = race(A, invitation(662, actor), "", erase(actor), trusted2=True)
+    m = json.loads(out)["match_id"]
+    check(f"exists(select 1 from public.matches where id='{m}' and version=2 and status='cancelled') "
+          f"and exists(select 1 from public.match_players where match_id='{m}' and seat_index=1 "
+          "and user_id is null and status='account_deleted') "
+          f"and exists(select 1 from private.match_creation_receipts where match_id='{m}' and not (request ? 'invitees'))")
+    assert_erased(actor)
+
+    def claim_fixture(n):
+        actor = account(n)
+        uid = f"erasure-claim-{n}"
+        code = "isolated-test-claim-code"
+        sql("insert into public.devices(hardware_uid,friendly_name,claim_code_hash) "
+            f"values ('{uid}','Inventory',encode(extensions.digest('{code}','sha256'),'hex'))")
+        return actor, uid, f"select public.claim_device('{uid}','{code}')"
+
+    actor, uid, claim = claim_fixture(671)
+    race("", erase(actor), actor, expect_error(claim, "42501"), trusted1=True)
+    check(f"exists(select 1 from public.devices where hardware_uid='{uid}' "
+          "and owner_id is null and claim_code_hash is not null and credential_hash is null)")
+    assert_erased(actor)
+
+    actor, uid, claim = claim_fixture(681)
+    race(actor, claim, "", erase(actor), trusted2=True)
+    check(f"exists(select 1 from public.devices where hardware_uid='{uid}' "
+          "and owner_id is null and claim_code_hash is null and credential_hash is null)")
+    assert_erased(actor)
+
+    print("ACCOUNT_ERASURE_CONCURRENCY_PASSED: 9 races")
+
+
 if __name__ == "__main__":
     main()
