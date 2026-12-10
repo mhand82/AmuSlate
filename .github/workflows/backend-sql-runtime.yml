@@ -57,7 +57,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f validation/handoff2/supabase/tests/handoff2_postgrest_fixture.sql
           psql -v ON_ERROR_STOP=1 -f validation/handoff2/supabase/review-drafts/handoff2_tic_tac_toe_matchmaking.sql
           psql -v ON_ERROR_STOP=1 <<'SQL'
-          create function auth.jwt() returns jsonb language sql stable as $ select nullif(current_setting('request.jwt.claims', true), '')::jsonb $;
+          create function auth.jwt() returns jsonb language sql stable as $$ select nullif(current_setting('request.jwt.claims', true), '')::jsonb $$;
           SQL
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261210000001_tic_tac_toe_matchmaking.sql
           cp validation/handoff2/supabase/tests/handoff2_postgrest_runtime.py supabase/tests/
