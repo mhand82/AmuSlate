@@ -100,7 +100,7 @@ insert into public.group_members(group_id,user_id) values
 insert into public.game_restrictions(game_id,target_group_id) values
  ('admission-test','20000000-0000-0000-0000-000000000021');
 set local role authenticated;
-do $
+do $$
 declare
  a uuid:='00000000-0000-0000-0000-000000000021';
  b uuid:='00000000-0000-0000-0000-000000000022';
@@ -114,23 +114,24 @@ begin
    raise exception 'group restricted invite accepted';
  exception when sqlstate '42501' then null; end;
  perform public.create_match(k,'admission-test','async_test',array[b,c]);
-end $;
+end $$;
 reset role;
 -- Test each changed condition in isolation and ensure the rejected call
 -- leaves the match version, reserved seat and receipt unchanged.
-do $
+do $$
 declare
  m uuid:=(select id from public.matches where game_id='admission-test');
  b uuid:='00000000-0000-0000-0000-000000000022';
  scenario integer;
 begin
- for scenario in 1..5 loop
+ for scenario in 1..6 loop
    case scenario
      when 1 then insert into public.game_restrictions(game_id,target_user_id) values('admission-test',b);
      when 2 then insert into public.group_members(group_id,user_id) values('20000000-0000-0000-0000-000000000021',b);
      when 3 then update public.games set max_players=2 where id='admission-test';
      when 4 then update public.games set supported_modes=array['single_screen'] where id='admission-test';
      when 5 then update public.games set is_active=false where id='admission-test';
+     when 6 then update public.games set min_players=4,max_players=4 where id='admission-test';
    end case;
    set local role authenticated;
    perform set_config('request.jwt.claim.sub',b::text,true);
@@ -149,36 +150,38 @@ begin
      when 3 then update public.games set max_players=3 where id='admission-test';
      when 4 then update public.games set supported_modes=array['async_test'] where id='admission-test';
      when 5 then update public.games set is_active=true where id='admission-test';
+     when 6 then update public.games set min_players=2,max_players=3 where id='admission-test';
    end case;
  end loop;
-end $;
+end $$;
 -- Restore eligibility, then accept once. Later policy changes must not
 -- turn an existing immutable acknowledgement into a second admission.
 set local role authenticated;
-do $
+do $$
 declare
  m uuid:=(select id from public.matches where game_id='admission-test');
  a jsonb;
 begin
- -- JWT remains the invitee from the previous fixture block.
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000022',true);
  a:=public.accept_match_invitation(m);
  if a->>'version' is distinct from '2' or a->>'seat_index' is distinct from '1'
  then raise exception 'restored eligibility failed'; end if;
-end $;
+end $$;
 reset role;
 insert into public.game_restrictions(game_id,target_user_id)
  values('admission-test','00000000-0000-0000-0000-000000000022');
 set local role authenticated;
-do $
+do $$
 declare
  m uuid:=(select id from public.matches where game_id='admission-test');
  a jsonb;
 begin
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000022',true);
  a:=public.accept_match_invitation(m);
  if a->>'version' is distinct from '2'
  or not exists(select 1 from public.matches where id=m and version=2 and status='pending')
  then raise exception 'accepted retry did not preserve acknowledgement'; end if;
-end $;
+end $$;
 reset role;
 rollback;
 \echo MATCH_BOOTSTRAP_RUNTIME_PASSED
