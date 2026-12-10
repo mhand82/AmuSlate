@@ -23,7 +23,14 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_isolated_test
       - run: npm test
         working-directory: web
-      - run: npx playwright install --with-deps chromium
+      - name: Select Chromium for browser tests
         working-directory: web
+        run: |
+          if browser_path=$(command -v google-chrome || command -v chromium); then
+            "$browser_path" --version
+            printf 'PLAYWRIGHT_CHROMIUM_PATH=%s\n' "$browser_path" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium
+          fi
       - run: npm run test:browser
         working-directory: web
