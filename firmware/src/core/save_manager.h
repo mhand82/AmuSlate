@@ -9,19 +9,19 @@
 
 namespace AmuslateSave {
 
-// Initializes LittleFS and ensures `/saves` directory exists
-bool begin(bool formatOnFail = true);
+// Mounts LittleFS without formatting by default and ensures `/saves` exists
+bool begin(bool formatOnFail = false);
 
-// Saves a game's JSON state document to `/saves/<gameSlug>.json`
+// Atomically commits a verified checkpoint and retains the previous valid save
 bool saveGame(const char* gameSlug, const JsonDocument& stateDoc);
 
-// Loads `/saves/<gameSlug>.json` into `outStateDoc`
+// Loads the newest readable checkpoint, including legacy JSON saves
 bool loadGame(const char* gameSlug, JsonDocument& outStateDoc);
 
-// Checks whether a saved state file exists for `gameSlug`
+// Checks whether a readable checkpoint exists for `gameSlug`
 bool hasSave(const char* gameSlug);
 
-// Deletes `/saves/<gameSlug>.json` (e.g., on match completion or reset)
+// Deletes the current checkpoint and its recovery files
 bool deleteSave(const char* gameSlug);
 
 // Returns available bytes on the LittleFS partition (0 if unmounted)

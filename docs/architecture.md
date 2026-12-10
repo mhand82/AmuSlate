@@ -22,6 +22,8 @@ Checkpoint writes should be selected by durability need, write cost, and availab
 
 A restore should prefer the newest valid checkpoint while retaining a fallback. Reconcile RTC state with LittleFS metadata before accepting it; import SD content only after validating its format and integrity. Cloud state is a synchronization source, not a replacement for a safe local checkpoint.
 
+The local save manager writes a bounded JSON payload and versioned CRC-32 footer to a staging file. It reads and parses the complete record before promotion. Two atomic LittleFS renames retain the previous valid checkpoint through an interrupted replacement. Loads prefer the current save, then the previous save, then a valid temporary file left by older firmware. The JSON payload stays readable by the legacy loader. Normal mounting leaves existing flash intact after an error. Game-specific schema validation, RTC reconciliation, and cloud synchronization are separate from this file format.
+
 ## Wake-sync bursts and low-power operation
 
 The device should spend most of its lifetime asleep. On wake:

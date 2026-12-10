@@ -24,6 +24,8 @@ jobs:
         run: pio run
       - name: Test firmware pairing state machine
         run: bash firmware/tests/pairing_host/run.sh
+      - name: Test LittleFS checkpoint recovery
+        run: bash firmware/tests/save_host/run.sh
       - name: Verify 4 MiB pairing partition candidate
         run: python firmware/tests/pairing_host/verify_flash_layout.py
       - name: Build opt-in console setup with isolated public configuration
