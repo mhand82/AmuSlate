@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   workflow_call:
   push:
-    branches: [dev/handoff1-infrastructure]
+    branches: [dev/handoff2-matchmaking-check]
     paths: ['supabase/**', '.github/workflows/backend-sql-runtime.yml']
 permissions:
   contents: read
@@ -55,6 +55,7 @@ jobs:
       - name: Verify JWTs and lifecycle RPCs over disposable PostgREST
         run: |
           psql -v ON_ERROR_STOP=1 -f validation/handoff2/supabase/tests/handoff2_postgrest_fixture.sql
+          psql -v ON_ERROR_STOP=1 -f validation/handoff2/supabase/review-drafts/handoff2_tic_tac_toe_matchmaking.sql
           export PGRST_JWT_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))')"
           trap 'docker rm -f handoff2-postgrest >/dev/null 2>&1 || true' EXIT
           docker run --detach --name handoff2-postgrest --network host \
@@ -68,7 +69,7 @@ jobs:
               docker logs handoff2-postgrest
               exit 1
             }
-          python validation/handoff2/supabase/tests/handoff2_postgrest_runtime.py
+          python validation/handoff2/supabase/tests/handoff2_matchmaking_postgrest.py
       - name: Verify issued player credentials and local logout with disposable Auth
         run: |
           createdb handoff2_gotrue
@@ -111,3 +112,4 @@ jobs:
               src/core/h2_player_session.cpp -o "$RUNNER_TEMP/test_issued_player"
           )
           python validation/handoff2/supabase/tests/handoff2_auth_runtime.py "$RUNNER_TEMP/test_issued_player"
+
