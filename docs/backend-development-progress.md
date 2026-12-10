@@ -188,3 +188,9 @@ Root AGENTS.md returned 404 while progress, engine contract and cancellation SQL
 - `e61e455b80f64958cc00d49de9a7d65627e92175` adds explicit group, restriction and audit permissions on current admin profiles. Direct client writes are closed. One transaction records each mutation and its audit event, including cascades; the journal retains relation IDs and changed field names without copying free-text labels or reasons. Demotion clears grants.
 - Local PostgreSQL and [Backend CI run 48620566307, job 149417360146](https://github.com/mhand82/AmuSlate/actions/runs/48620566307/job/149417360146) passed schema, 67 real-lock scenarios, sequential assertions, PostgREST authorization and Edge tests. New races covered both orders of permission revocation and group deletion versus a new restriction. Scope provisioning remains explicit and the admin portal is pending.
 - Proceed with device pairing and revocation using the scoped provisioning grant.
+
+## 2026-12-10 — device pairing backend
+
+- `b4b4cb3f35b6adf97972ac9cdf4b440dd642c52f` implements scoped 24-hour setup keys, separate console and owner proof, ten-minute pending attempts, replay-safe confirmation, owner-scoped device listings, and revocation. The database stores digests. Existing paired tokens remain valid until revoked, and pending legacy claim codes require reprovisioning.
+- Local PostgreSQL, PostgREST and Deno passed the device pairing suite. [Backend CI run 48622944864, job 149425873872](https://github.com/mhand82/AmuSlate/actions/runs/48622944864/job/149425873872) passed 74 real-lock scenarios, including seven dedicated pairing races and account erasure competing with confirmation, plus sequential, HTTP and Edge tests.
+- Next wire the browser and ESP32 pairing adapters and check the existing device recovery privilege boundary. Hosted function rollout, secure physical provisioning and hardware tests remain pending.

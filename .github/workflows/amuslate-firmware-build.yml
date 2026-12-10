@@ -22,3 +22,5 @@ jobs:
       - name: Compile firmware
         working-directory: firmware
         run: pio run
+      - name: Test firmware pairing state machine
+        run: bash firmware/tests/pairing_host/run.sh

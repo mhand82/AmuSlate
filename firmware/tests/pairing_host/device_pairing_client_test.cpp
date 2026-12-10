@@ -1,0 +1,179 @@
+#include "device_pairing_client.h"
+#include "online_identifiers.h"
+#include "supabase_https.h"
+#include <WiFi.h>
+#include <cassert>
+#include <cstdio>
+#include <regex>
+#include <string>
+#include <vector>
+
+TestWiFi WiFi;
+
+namespace {
+constexpr const char* ORIGIN = "https://project.example";
+constexpr const char* HARDWARE = "ESP32-TEST-01";
+constexpr const char* DEVICE = "00000000-0000-4000-8000-000000000001";
+constexpr const char* ATTEMPT = "00000000-0000-4000-8000-000000000002";
+constexpr const char* WRONG_ATTEMPT = "00000000-0000-4000-8000-000000000003";
+
+class MemoryStore final : public DevicePairingStore {
+public:
+    DevicePairingRecord saved;
+    bool present = false;
+    bool rejectWrites = false;
+
+    ReadResult read(DevicePairingRecord& record) override {
+        if (!present) return ReadResult::Empty;
+        record = saved;
+        return ReadResult::Loaded;
+    }
+
+    bool write(const DevicePairingRecord& record) override {
+        if (rejectWrites) return false;
+        saved = record;
+        present = true;
+        return true;
+    }
+
+    bool clear() override {
+        saved = {};
+        present = false;
+        return true;
+    }
+};
+
+std::vector<std::string> requests;
+MemoryStore* currentStore = nullptr;
+bool disconnect = false;
+bool wrongAttempt = false;
+bool wrongDevice = false;
+int statusCode = 200;
+const char* serverState = "pending";
+
+JsonDocument readRequest(size_t position) {
+    JsonDocument packet;
+    assert(!deserializeJson(packet, requests.at(position)));
+    return packet;
+}
+} // namespace
+
+// Deterministic replacements for the ESP32 RNG/platform hash. The test drives
+// the production state machine and ArduinoJson request encoding.
+namespace AmuslateIdentifiers {
+bool isUuid(const char* value) {
+    return value && std::regex_match(value, std::regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"));
+}
+bool isLowerHex(const char* value, size_t digits) {
+    return value && strnlen(value, digits + 1) == digits &&
+           std::regex_match(value, std::regex("[0-9a-f]+"));
+}
+void createUuid(char (&value)[37]) {
+    strlcpy(value, ATTEMPT, sizeof(value));
+}
+void randomHex(char* destination, size_t bytes) {
+    static char next = '1';
+    memset(destination, next++, bytes * 2);
+    destination[bytes * 2] = '\0';
+}
+bool sha256Hex(const char* value, char (&digest)[65]) {
+    assert(value);
+    const auto hash = std::hash<std::string>{}(value);
+    char hex[17];
+    snprintf(hex, sizeof(hex), "%016llx", static_cast<unsigned long long>(hash));
+    snprintf(digest, sizeof(digest), "%s%s%s%s", hex, hex, hex, hex);
+    return true;
+}
+} // namespace AmuslateIdentifiers
+
+namespace AmuslateHttps {
+Outcome postJson(const char* origin, const char* path, const char*, const char*, const char* humanBearer,
+                 const JsonDocument& request, int& httpStatus, JsonDocument& payload) {
+    assert(strcmp(origin, ORIGIN) == 0 && strcmp(path, "/functions/v1/device-pairing") == 0);
+    assert(!humanBearer && currentStore && currentStore->present);
+    assert(currentStore->saved.phase == DevicePairingPhase::Pending);
+    std::string wire;
+    serializeJson(request, wire);
+    requests.push_back(wire);
+    httpStatus = statusCode;
+    if (disconnect) return Outcome::Unavailable;
+    payload["device_id"] = wrongDevice ? WRONG_ATTEMPT : DEVICE;
+    payload["attempt_id"] = wrongAttempt ? WRONG_ATTEMPT : ATTEMPT;
+    payload["state"] = serverState;
+    return Outcome::Response;
+}
+} // namespace AmuslateHttps
+
+int main() {
+    MemoryStore store;
+    currentStore = &store;
+    const std::string setupKey(64, 'f');
+    DevicePairingClient beforeRestart(ORIGIN, "publishable", "CA", store);
+    DeviceCheckinCredential credential;
+    memset(credential.token, 'z', sizeof(credential.token));
+    assert(!beforeRestart.readCheckinCredential(credential) && credential.token[0] == '\0');
+
+    WiFi.state = 0;
+    assert(beforeRestart.begin(HARDWARE, setupKey.c_str()).status == DevicePairingStatus::Retry);
+    assert(!store.present && requests.empty());
+    WiFi.state = WL_CONNECTED;
+    store.rejectWrites = true;
+    assert(beforeRestart.begin(HARDWARE, setupKey.c_str()).status == DevicePairingStatus::StorageError);
+    assert(!store.present && requests.empty());
+
+    store.rejectWrites = false;
+    disconnect = true;
+    assert(beforeRestart.begin(HARDWARE, setupKey.c_str()).status == DevicePairingStatus::Retry);
+    assert(store.present && requests.size() == 1);
+    const std::string localToken = store.saved.checkinToken;
+    const std::string localPoll = store.saved.pollSecret;
+    const std::string display = store.saved.displayCode;
+    auto packet = readRequest(0);
+    char codeDigest[65], pollDigest[65], tokenDigest[65];
+    AmuslateIdentifiers::sha256Hex(display.c_str(), codeDigest);
+    AmuslateIdentifiers::sha256Hex(localPoll.c_str(), pollDigest);
+    AmuslateIdentifiers::sha256Hex(localToken.c_str(), tokenDigest);
+    assert(strcmp(packet["display_code_hash"], codeDigest) == 0);
+    assert(strcmp(packet["poll_secret_hash"], pollDigest) == 0);
+    assert(strcmp(packet["checkin_token_hash"], tokenDigest) == 0);
+    assert(requests[0].find(localToken) == std::string::npos);
+    assert(requests[0].find(localPoll) == std::string::npos);
+    assert(!packet["display_code"].is<const char*>());
+
+    DevicePairingClient afterRestart(ORIGIN, "publishable", "CA", store);
+    disconnect = false;
+    assert(afterRestart.begin("OTHER-DEVICE", setupKey.c_str()).status == DevicePairingStatus::Conflict);
+    auto pending = afterRestart.retryBegin();
+    assert(pending.status == DevicePairingStatus::Pending && display == pending.displayCode);
+    assert(requests.size() == 2 && requests[0] == requests[1]);
+    assert(strcmp(store.saved.deviceId, DEVICE) == 0);
+
+    DevicePairingClient wrongProject("https://other.example", "publishable", "CA", store);
+    assert(wrongProject.poll().status == DevicePairingStatus::StorageError && requests.size() == 2);
+
+    serverState = "expired";
+    assert(afterRestart.poll().status == DevicePairingStatus::Expired);
+    assert(store.saved.phase == DevicePairingPhase::Pending);
+    wrongAttempt = true;
+    assert(afterRestart.poll().status == DevicePairingStatus::Retry);
+    wrongAttempt = false;
+    wrongDevice = true;
+    assert(afterRestart.poll().status == DevicePairingStatus::Retry);
+    wrongDevice = false;
+
+    serverState = "paired";
+    store.rejectWrites = true;
+    assert(afterRestart.poll().status == DevicePairingStatus::StorageError);
+    assert(store.saved.phase == DevicePairingPhase::Pending && localPoll == store.saved.pollSecret);
+    store.rejectWrites = false;
+    auto paired = afterRestart.poll();
+    assert(paired.status == DevicePairingStatus::Paired && strcmp(paired.deviceId, DEVICE) == 0);
+    assert(paired.displayCode[0] == '\0' && store.saved.phase == DevicePairingPhase::Paired);
+    assert(store.saved.setupKey[0] == '\0' && store.saved.pollSecret[0] == '\0' &&
+           store.saved.displayCode[0] == '\0' && store.saved.attemptId[0] == '\0');
+    assert(afterRestart.readCheckinCredential(credential) && localToken == credential.token);
+    const auto sent = requests.size();
+    assert(afterRestart.poll().status == DevicePairingStatus::Paired && requests.size() == sent);
+    assert(afterRestart.clearLocalPairing() && !afterRestart.readCheckinCredential(credential));
+    puts("DEVICE_PAIRING_HOST_PASSED: immutable retry, secret digests, reboot, scope, storage failure and credential commit");
+}

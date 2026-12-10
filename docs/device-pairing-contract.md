@@ -20,3 +20,9 @@ Use `list_my_paired_devices` to retrieve up to 50 devices scoped to the requeste
 Revocation invalidates the device credential and all pending or completed pairing proofs. It removes raw check-ins and pending alerts, clears location consent and current-location metadata, and leaves the device unowned. Existing historical locations remain scoped to their original owner. Account erasure also invalidates the pairing. Re-pair through new operator provisioning. Pairing never turns on location consent.
 
 The old `claim_device` RPC is closed by the draft. Existing paired credentials continue to work. Unused legacy claim codes require reprovisioning. The pairing Edge Function and the SQL review draft require coordinated rollout after hosted authorization, protected storage, request rate controls and physical-device validation.
+
+## Client adapters and protected storage
+
+The browser adapter exposes `confirmDevicePairing`, `listMyPairedDevices`, and `revokeDevicePairing` using the owner session. Pairing codes and setup secrets do not enter the browser game outbox.
+
+The ESP32 adapter uses a single protected record for the pending attempt. After a paired receipt, it atomically replaces that record with the active check-in credential and discards transient proofs. The NVS adapter requires an already encrypted flash key partition and a dedicated NVS data partition. It rejects the default storage partition and does not generate keys, burn eFuses, or erase storage. The unprovisioned baseline continues to boot without online pairing. The app must supply protected provisioning, TLS trust and time, and the pairing screen. Validate provisioning, NVS power-loss behavior, and TLS on a physical console before release.

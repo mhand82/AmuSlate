@@ -200,6 +200,31 @@ export class AmuslateOnlineClient {
     return this.#rpc("find_player_by_username", { p_username: username });
   }
 
+  confirmDevicePairing({ hardwareUid, displayCode, friendlyName = null }) {
+    const code = typeof displayCode === "string" ? displayCode.replace(/[- ]/g, "").toLowerCase() : "";
+    if (typeof hardwareUid !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_.:-]{3,127}$/.test(hardwareUid)
+      || !/^[0-9a-f]{16}$/.test(code) || (friendlyName !== null && typeof friendlyName !== "string")) {
+      return Promise.resolve({ status: "invalid-request" });
+    }
+    return this.#rpc("confirm_device_pairing", {
+      p_hardware_uid: hardwareUid, p_display_code: code, p_friendly_name: friendlyName,
+    });
+  }
+
+  revokeDevicePairing(deviceId) {
+    if (!UUID.test(deviceId)) return Promise.resolve({ status: "invalid-request" });
+    return this.#rpc("revoke_device_pairing", { p_device_id: deviceId });
+  }
+
+  async listMyPairedDevices({ limit = 20, beforeDeviceId = null } = {}) {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50
+      || (beforeDeviceId !== null && !UUID.test(beforeDeviceId))) return { status: "invalid-request" };
+    const result = await this.#rpc("list_my_paired_devices", {
+      p_limit: limit, p_before_device_id: beforeDeviceId,
+    });
+    return result.status === "accepted" && !Array.isArray(result.data) ? { status: "retry" } : result;
+  }
+
   #validPending(pending, accountId, matchId) {
     return !!pending && pending.accountId === accountId && pending.matchId === matchId && validAction(pending);
   }

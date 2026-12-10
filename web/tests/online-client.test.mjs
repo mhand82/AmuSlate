@@ -163,3 +163,25 @@ test("binds its default fetch to the browser global and sets a request timeout",
     globalThis.fetch = nativeFetch;
   }
 });
+
+test("uses the owner session for pairing, listing and revocation without persisting credentials", async () => {
+  const { client, calls, records } = fixture(({ url, headers }) => {
+    assert.equal(headers.Authorization, `Bearer ${session(A).accessToken}`);
+    if (url.endsWith("/confirm_device_pairing")) return Response.json({ device_id: MATCH, state: "paired" });
+    if (url.endsWith("/list_my_paired_devices")) return Response.json([{ device_id: MATCH }]);
+    if (url.endsWith("/revoke_device_pairing")) return Response.json(true);
+    assert.fail(`unexpected request ${url}`);
+  });
+  assert.equal((await client.confirmDevicePairing({ hardwareUid: "ESP32-TEST", displayCode: "bad" })).status,
+    "invalid-request");
+  const confirm = await client.confirmDevicePairing({
+    hardwareUid: "ESP32-TEST", displayCode: "42B1-A98C-6B21-30DA", friendlyName: "Console",
+  });
+  assert.equal(confirm.data.device_id, MATCH);
+  assert.deepEqual(calls[0].payload, {
+    p_hardware_uid: "ESP32-TEST", p_display_code: "42b1a98c6b2130da", p_friendly_name: "Console",
+  });
+  assert.deepEqual((await client.listMyPairedDevices({ beforeDeviceId: MATCH })).data, [{ device_id: MATCH }]);
+  assert.equal((await client.revokeDevicePairing(MATCH)).data, true);
+  assert.equal(records.size, 0);
+});

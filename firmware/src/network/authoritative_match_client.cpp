@@ -1,10 +1,9 @@
 #include "authoritative_match_client.h"
 
-#include <HTTPClient.h>
+#include "online_identifiers.h"
+#include "supabase_https.h"
+
 #include <LittleFS.h>
-#include <WiFi.h>
-#include <WiFiClientSecure.h>
-#include <esp_system.h>
 #include <mbedtls/base64.h>
 #include <memory>
 
@@ -12,8 +11,8 @@ namespace {
 constexpr const char* OUTBOX_DIR = "/match-outbox";
 constexpr size_t OUTBOX_PATH_BYTES = 100;
 constexpr size_t MAX_PENDING_BYTES = 384;
-constexpr size_t MAX_RESPONSE_BYTES = 8192;
-constexpr uint16_t TIMEOUT_MS = 8000;
+using AmuslateIdentifiers::createUuid;
+using AmuslateIdentifiers::isUuid;
 
 enum class PendingStatus { Missing, Loaded, Broken };
 
@@ -32,19 +31,6 @@ const char* rpcName(MatchAction kind) {
         case MatchAction::Cancel: return "cancel_authoritative_match";
     }
     return nullptr;
-}
-
-bool isUuid(const char* value) {
-    if (!value || strlen(value) != 36) return false;
-    for (size_t i = 0; i < 36; ++i) {
-        const char c = value[i];
-        if (i == 8 || i == 13 || i == 18 || i == 23) {
-            if (c != '-') return false;
-        } else if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) {
-            return false;
-        }
-    }
-    return true;
 }
 
 bool isJwtShape(const char* value) {
@@ -94,35 +80,6 @@ bool hasMatchingSubject(const MatchSession& session) {
     JsonDocument claims;
     if (deserializeJson(claims, payload.get(), used, DeserializationOption::Filter(filter))) return false;
     return strcmp(claims["sub"] | "", session.accountId) == 0;
-}
-
-bool isHttpsOrigin(const char* origin) {
-    constexpr char prefix[] = "https://";
-    if (!origin || strncmp(origin, prefix, sizeof(prefix) - 1) != 0) return false;
-    const char* host = origin + sizeof(prefix) - 1;
-    if (!*host) return false;
-    for (const char* p = host; *p; ++p) {
-        const char c = *p;
-        if (c == '/' && p > host && !p[1]) return true;
-        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-              (c >= '0' && c <= '9') || c == '.' || c == '-' || c == ':')) return false;
-    }
-    return true;
-}
-
-void createUuid(char (&value)[37]) {
-    uint8_t bytes[16];
-    esp_fill_random(bytes, sizeof(bytes));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    constexpr char hex[] = "0123456789abcdef";
-    size_t offset = 0;
-    for (size_t i = 0; i < sizeof(bytes); ++i) {
-        if (i == 4 || i == 6 || i == 8 || i == 10) value[offset++] = '-';
-        value[offset++] = hex[bytes[i] >> 4];
-        value[offset++] = hex[bytes[i] & 0x0f];
-    }
-    value[offset] = '\0';
 }
 
 bool validAction(MatchAction action, int32_t version, int column) {
@@ -190,22 +147,6 @@ void reset(MatchRequestResult& result) {
     result.actionId[0] = '\0';
     result.payload.clear();
 }
-
-class ResponseBuffer final : public Stream {
-public:
-    String body;
-
-    size_t write(uint8_t value) override { return write(&value, 1); }
-    size_t write(const uint8_t* data, size_t length) override {
-        if (length > MAX_RESPONSE_BYTES - size_t(body.length())) return 0;
-        return body.concat(reinterpret_cast<const char*>(data), static_cast<unsigned int>(length))
-            ? length : 0;
-    }
-    int available() override { return 0; }
-    int read() override { return -1; }
-    int peek() override { return -1; }
-    void flush() override {}
-};
 
 MatchRequestStatus classify(int httpStatus, const char* sqlState) {
     if (strcmp(sqlState, "40001") == 0) return MatchRequestStatus::RefreshMatch;
@@ -335,36 +276,13 @@ MatchRequestStatus AuthoritativeMatchClient::send(const MatchSession& session, c
     if (!hasMatchingSubject(session)) {
         return result.status = MatchRequestStatus::NeedsSession;
     }
-    if (!_publicApiKey || !*_publicApiKey || !_rootCaPem || !*_rootCaPem || !isHttpsOrigin(_projectOrigin) ||
-        request.overflowed()) return result.status = MatchRequestStatus::InvalidRequest;
-    if (WiFi.status() != WL_CONNECTED) return result.status = MatchRequestStatus::RetrySameAction;
+    String path("/rest/v1/rpc/");
+    if (!path.concat(rpc)) return result.status = MatchRequestStatus::InvalidRequest;
+    const auto outcome = AmuslateHttps::postJson(_projectOrigin, path.c_str(), _publicApiKey, _rootCaPem,
+        session.accessToken, request, result.httpStatus, result.payload);
+    if (outcome == AmuslateHttps::Outcome::InvalidRequest) return result.status = MatchRequestStatus::InvalidRequest;
 
-    WiFiClientSecure tls;
-    tls.setCACert(_rootCaPem);
-    HTTPClient http;
-    String url(_projectOrigin);
-    if (url.endsWith("/")) url.remove(url.length() - 1);
-    url += "/rest/v1/rpc/";
-    url += rpc;
-    if (!http.begin(tls, url)) return result.status = MatchRequestStatus::RetrySameAction;
-    http.setConnectTimeout(TIMEOUT_MS);
-    http.setTimeout(TIMEOUT_MS);
-    http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
-    http.addHeader("apikey", _publicApiKey);
-    http.addHeader("Authorization", String("Bearer ") + session.accessToken);
-    http.addHeader("Content-Type", "application/json");
-
-    String body;
-    if (serializeJson(request, body) != measureJson(request)) return result.status;
-    result.httpStatus = http.POST(body);
-    ResponseBuffer response;
-    const int size = http.getSize();
-    const bool received = result.httpStatus > 0 && (size < 0 || size_t(size) <= MAX_RESPONSE_BYTES) &&
-                          http.writeToStream(&response) >= 0;
-    http.end();
-
-    const bool validJson = received && !deserializeJson(
-        result.payload, response.body, DeserializationOption::NestingLimit(12));
+    const bool validJson = outcome == AmuslateHttps::Outcome::Response;
     if (validJson && result.httpStatus >= 200 && result.httpStatus < 300) {
         return result.status = MatchRequestStatus::Accepted;
     }
