@@ -1,0 +1,34 @@
+<section class="wrap portal-intro">
+  <p class="eyebrow"><span class="dot"></span>Website preview</p>
+  <h1>Player preview</h1>
+  <p class="lede">Choose how a sample profile appears at the table. This demo uses fictional players and saves no information.</p>
+</section>
+<section class="wrap player-grid" aria-label="Profile and table preview">
+  <article class="sheet">
+    <p class="eyebrow">Sample profile</p>
+    <h2>Choose your display name</h2>
+    <dl class="profile">
+      <div><dt>First name</dt><dd>Robin</dd></div>
+      <div><dt>Last name</dt><dd>Vale</dd></div>
+      <div><dt>Username</dt><dd>boardrook</dd></div>
+    </dl>
+    <fieldset id="display-choice" hidden>
+      <legend>Show me as</legend>
+      <label><input type="radio" name="display-name" value="first" checked> First name</label>
+      <label><input type="radio" name="display-name" value="username"> Username</label>
+    </fieldset>
+    <a class="table-jump" href="#sample-table">See names at the table</a>
+  </article>
+  <article class="sheet table-sheet">
+    <p class="eyebrow">Sample table</p>
+    <h2 id="sample-table" tabindex="-1">What players see</h2>
+    <p>When players at the same table choose matching first names, those players appear by their full names.</p>
+    <ul class="seats" role="list">
+      <li><span class="piece ring" aria-hidden="true"></span><strong id="your-name">Robin Vale</strong><span class="seat-role">You</span></li>
+      <li><span class="piece square" aria-hidden="true"></span><strong id="guest-name">Robin Moss</strong></li>
+      <li><span class="piece cross" aria-hidden="true"></span><strong>Jules</strong></li>
+    </ul>
+    <p class="name-note" id="name-note" role="status">Both Robins chose first names, so the table shows their full names.</p>
+  </article>
+</section>
+<script type="module" src="assets/player.js"></script>
