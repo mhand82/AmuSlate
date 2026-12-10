@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f2ea">
+  <title>Console provisioning · Amuslate</title>
+  <script type="module" src="/src/provision-page.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="frame topbar">
+      <a href="/provision/" class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Amuslate</a>
+      <div class="account" data-authenticated hidden><span data-account-name></span><button class="text-button" data-sign-out>Sign out</button></div>
+    </div>
+  </header>
+  <main class="frame">
+    <div class="intro">
+      <h1>Console provisioning</h1>
+      <p>Issue a setup key for a console in unpaired inventory.</p>
+    </div>
+    <p class="notice" data-status aria-live="polite" role="status"></p>
+    <section class="signin-grid" data-guest aria-labelledby="sign-in-title">
+      <div class="card">
+        <h2 id="sign-in-title">Operator sign in</h2>
+        <form data-sign-in>
+          <label for="email">Email address</label>
+          <input id="email" name="email" type="email" autocomplete="username" required>
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <button type="submit" class="primary">Sign in</button>
+        </form>
+      </div>
+    </section>
+    <div class="pair-grid" data-authenticated hidden>
+      <section class="card" aria-labelledby="provision-title">
+        <h2 id="provision-title">Issue a setup key</h2>
+        <form data-provision-form>
+          <label for="hardware">Device ID</label>
+          <input id="hardware" name="hardware" maxlength="128" placeholder="ESP32-…" autocomplete="off" spellcheck="false" required>
+          <label for="name">Inventory name</label>
+          <input id="name" name="name" maxlength="64" placeholder="Front counter console" autocomplete="off" required>
+          <button type="submit" class="primary">Issue key</button>
+        </form>
+        <section data-setup-key-panel class="secret-panel" hidden aria-labelledby="setup-key-title">
+          <h3 id="setup-key-title">Setup key</h3>
+          <p data-expiry></p>
+          <label for="setup-key" class="sr-only">One-time setup key</label>
+          <input id="setup-key" data-setup-key class="code-input" type="password" autocomplete="off" spellcheck="false" readonly>
+          <div class="secret-actions">
+            <button data-show-key class="subtle">Show key</button>
+            <button data-copy-key class="subtle">Copy key</button>
+            <button data-dismiss-key class="text-button">Dismiss</button>
+          </div>
+        </section>
+      </section>
+      <aside class="guide">
+        <h2>At the console</h2>
+        <ol>
+          <li>Read the device ID in <strong>Console setup</strong>.</li>
+          <li>Issue a key for that ID and send it to the console through the local USB setup channel.</li>
+          <li>Give the owner the pairing code displayed on the console.</li>
+        </ol>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

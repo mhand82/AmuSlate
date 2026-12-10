@@ -200,6 +200,20 @@ export class AmuslateOnlineClient {
     return this.#rpc("find_player_by_username", { p_username: username });
   }
 
+  async provisionDevice({ hardwareUid, friendlyName }) {
+    if (typeof hardwareUid !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_.:-]{3,127}$/.test(hardwareUid)
+      || typeof friendlyName !== "string" || !friendlyName.trim() || friendlyName.trim().length > 64) {
+      return { status: "invalid-request" };
+    }
+    const result = await this.#rpc("admin_provision_device", {
+      p_hardware_uid: hardwareUid, p_friendly_name: friendlyName.trim(),
+    });
+    if (result.status === "accepted" && (!UUID.test(result.data?.device_id)
+      || !/^[0-9a-f]{64}$/.test(result.data?.setup_key)
+      || !Number.isFinite(Date.parse(result.data?.expires_at)))) return { status: "retry" };
+    return result;
+  }
+
   confirmDevicePairing({ hardwareUid, displayCode, friendlyName = null }) {
     const code = typeof displayCode === "string" ? displayCode.replace(/[- ]/g, "").toLowerCase() : "";
     if (typeof hardwareUid !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_.:-]{3,127}$/.test(hardwareUid)
@@ -269,6 +283,7 @@ export class AmuslateOnlineClient {
         method: "POST",
         redirect: "error",
         credentials: "omit",
+        cache: "no-store",
         signal: AbortSignal.timeout(8000),
         headers: {
           "Content-Type": "application/json",

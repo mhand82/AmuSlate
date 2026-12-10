@@ -37,3 +37,10 @@ Thumbs.db
 desktop.ini
 *.swp
 *.swo
+
+# --- Browser dependencies, bundles and test artifacts ---
+/web/node_modules/
+/web/dist/
+/web/playwright-report/
+/web/test-results/
+/firmware/include/pairing_config.h

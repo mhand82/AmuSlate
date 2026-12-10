@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f2ea">
+  <title>Device setup · Amuslate</title>
+  <script type="module" src="/src/device-page.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="frame topbar">
+      <a href="/" class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Amuslate</a>
+      <div class="account" data-authenticated hidden><span data-account-name></span><button class="text-button" data-sign-out>Sign out</button></div>
+    </div>
+  </header>
+  <main class="frame">
+    <div class="intro">
+      <h1>Device setup</h1>
+      <p>Pair your console or manage the devices linked to your account.</p>
+    </div>
+    <p class="notice" data-status aria-live="polite" role="status"></p>
+    <section class="signin-grid" data-guest aria-labelledby="sign-in-title">
+      <div class="card">
+        <h2 id="sign-in-title">Sign in</h2>
+        <form data-sign-in>
+          <label for="email">Email address</label>
+          <input id="email" name="email" type="email" autocomplete="username" required>
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <button type="submit" class="primary">Sign in</button>
+        </form>
+      </div>
+      <aside class="guide">
+        <h2>On your console</h2>
+        <ol>
+          <li>Open <strong>Console setup</strong>.</li>
+          <li>Find the device ID and pairing code on the screen.</li>
+          <li>Enter both here, then tap <strong>Check pairing</strong> on your console.</li>
+        </ol>
+      </aside>
+    </section>
+    <div data-authenticated hidden>
+      <div class="pair-grid">
+        <section class="card" aria-labelledby="pair-title">
+          <h2 id="pair-title">Pair a console</h2>
+          <form data-pair-form>
+            <label for="hardware">Device ID</label>
+            <input id="hardware" name="hardware" maxlength="128" placeholder="ESP32-…" autocapitalize="off" autocomplete="off" spellcheck="false" required>
+            <label for="code">Pairing code</label>
+            <input id="code" class="code-input" name="code" maxlength="24" placeholder="XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false" required>
+            <label for="name">Console name <span class="optional">Optional</span></label>
+            <input id="name" name="name" maxlength="64" placeholder="Living room console" autocomplete="off">
+            <button type="submit" class="primary">Pair console</button>
+          </form>
+        </section>
+        <aside class="guide">
+          <div class="screen-example" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+          <h2>On your console</h2>
+          <ol>
+            <li>Open <strong>Console setup</strong>.</li>
+            <li>Copy the device ID and pairing code from the screen.</li>
+            <li>After pairing here, tap <strong>Check pairing</strong> on the console.</li>
+          </ol>
+        </aside>
+      </div>
+      <section class="devices" aria-labelledby="devices-title">
+        <div class="section-head">
+          <h2 id="devices-title">Your consoles</h2>
+          <button data-refresh class="subtle">Refresh</button>
+        </div>
+        <p data-device-empty>No paired consoles yet.</p>
+        <ul data-devices></ul>
+        <button data-load-more class="subtle" hidden>Show more</button>
+      </section>
+    </div>
+  </main>
+  <dialog data-revoke-dialog aria-labelledby="revoke-title">
+    <form method="dialog">
+      <h2 id="revoke-title">Remove console?</h2>
+      <p data-revoke-message></p>
+      <div class="dialog-actions">
+        <button value="cancel" class="subtle" autofocus>Keep console</button>
+        <button value="revoke" class="danger">Remove console</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
