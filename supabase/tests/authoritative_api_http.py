@@ -13,6 +13,10 @@ from uuid import uuid4
 
 BASE_URL = os.environ["AMUSLATE_TEST_POSTGREST_URL"]
 SECRET = os.environ["AMUSLATE_TEST_POSTGREST_SECRET"].encode()
+ACCOUNT_FUNCTIONS = (
+    "public.get_my_account(),public.register_player_account(text,text,text,text),"
+    "public.set_my_display_preference(text),public.find_player_by_username(text)"
+)
 CLIENT_FUNCTIONS = (
     "public.start_authoritative_match(uuid,uuid,integer),"
     "public.apply_authoritative_command(uuid,uuid,integer,jsonb),"
@@ -87,8 +91,23 @@ def main():
         "values('connect_four','Connect Four','grid_strategy',2,2,array['online']) on conflict(id) do nothing")
 
     rpc("list_authoritative_matches", {}, actor_a, status=403, code="42501")
-    sql(f"grant execute on function {CLIENT_FUNCTIONS} to authenticated")
+    rpc("get_my_account", {}, actor_a, status=403, code="42501")
+    sql(f"grant execute on function {CLIENT_FUNCTIONS},{ACCOUNT_FUNCTIONS} to authenticated")
     try:
+        username = "u_" + creator.hex[:16]
+        guest_username = "u_" + guest.hex[:16]
+        enrollment = {"p_first_name": "Sam", "p_last_name": "Hill", "p_username": username}
+        account = rpc("register_player_account", enrollment, actor_a)
+        assert account["display_preference"] == "username"
+        assert rpc("get_my_account", {}, second_device_a) == account
+        rpc("register_player_account", {
+            **enrollment, "p_last_name": "Vale", "p_username": guest_username,
+            "p_display_preference": "first_name",
+        }, actor_b)
+        assert rpc("find_player_by_username", {"p_username": guest_username.upper()}, actor_a) == {
+            "account_id": str(guest), "username": guest_username,
+        }
+        assert rpc("find_player_by_username", {"p_username": "Vale"}, actor_a) is None
         rpc("list_authoritative_matches", {}, status=401, code="42501")
         rpc("list_authoritative_matches", {}, "isolated-device-token", status=401)
         payload = {
@@ -100,6 +119,9 @@ def main():
         assert rpc("accept_match_invitation", match_arg, actor_b)["version"] == 2
         start = {**match_arg, "p_action_id": str(uuid4()), "p_expected_version": 2}
         assert rpc("start_authoritative_match", start, actor_a)["version"] == 3
+        assert rpc("set_my_display_preference", {"p_display_preference": "first_name"}, second_device_a)
+        initial = rpc("get_authoritative_match", match_arg, actor_b)
+        assert [seat["display_name"] for seat in initial["seats"]] == ["Sam Hill", "Sam Vale"]
         assert request(f"/matches?id=eq.{match}", bearer=actor_a) == (200, [])
         rpc("get_authoritative_match", match_arg, actor_c, status=403, code="42501")
         status, body = request("/rpc/poll_authoritative_ai_worker", {}, actor_a, **{"Content-Profile": "private"})
@@ -136,8 +158,10 @@ def main():
 
         sql(f"set local role amuslate_auth_admin_test; delete from auth.users where id='{guest}'")
         rpc("quit_authoritative_match", quit_request, actor_b, status=403, code="42501")
+        assert rpc("get_my_account", {}, actor_b) is None
+        assert rpc("find_player_by_username", {"p_username": guest_username}, actor_a) is None
     finally:
-        sql(f"revoke execute on function {CLIENT_FUNCTIONS} from authenticated")
+        sql(f"revoke execute on function {CLIENT_FUNCTIONS},{ACCOUNT_FUNCTIONS} from authenticated")
 
     rpc("list_authoritative_matches", {}, second_device_a, status=403, code="42501")
     print("AUTHORITATIVE_API_HTTP_PASSED: independent authenticated clients, raw RLS, AI, erasure and disabled grants")

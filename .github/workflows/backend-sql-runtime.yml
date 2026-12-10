@@ -65,6 +65,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/authoritative_ai_worker_access.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/account_erasure.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/authoritative_multiplayer_api.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/account_profiles.sql
       - name: Execute runtime assertions
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/tests/match_receipts_runtime.sql
@@ -81,6 +82,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/authoritative_ai_turns_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/account_erasure_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/authoritative_multiplayer_api_runtime.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/account_profiles_runtime.sql
       - name: Execute concurrent match bootstrap assertions
         run: python3 supabase/tests/match_bootstrap_concurrency.py
       - name: Exercise authoritative API via isolated PostgREST

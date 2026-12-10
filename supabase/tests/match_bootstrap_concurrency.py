@@ -833,5 +833,45 @@ def main():
     print("AUTHORITATIVE_API_CONCURRENCY_PASSED: 3 races")
 
 
+    account_functions = (
+        "public.register_player_account(text,text,text,text),"
+        "public.set_my_display_preference(text)"
+    )
+
+    def raw_auth_account(n):
+        actor = key(n)
+        sql(f"insert into auth.users(id) values ('{actor}')")
+        return actor
+
+    def register(username):
+        return f"select public.register_player_account('Concurrent','Registration','{username}','username')"
+
+    sql(f"grant execute on function {account_functions} to authenticated")
+    try:
+        actor = raw_auth_account(801)
+        a1, a2 = race(actor, register("retry_801"), actor, register("retry_801"))
+        assert json.loads(a1) == json.loads(a2)
+        check(f"(select count(*) from private.account_details where account_id='{actor}')=1")
+
+        winning_actor, losing_actor = raw_auth_account(811), raw_auth_account(812)
+        race(winning_actor, register("HandleCase"), losing_actor,
+             expect_error(register("handlecase"), "23505"))
+        check(f"exists(select 1 from private.account_details where account_id='{winning_actor}' "
+              "and username='HandleCase') "
+              f"and not exists(select 1 from private.account_details where account_id='{losing_actor}') "
+              f"and not exists(select 1 from public.profiles where id='{losing_actor}')")
+
+        actor = raw_auth_account(821)
+        sql(as_user(actor, register("privacy821")))
+        update_preference = "select public.set_my_display_preference('first_name')"
+        race("", erase(actor), actor, expect_error(update_preference, "42501"), trusted1=True)
+        assert_erased(actor)
+        check(f"not exists(select 1 from private.account_details where account_id='{actor}')")
+    finally:
+        sql(f"revoke execute on function {account_functions} from authenticated")
+
+    print("ACCOUNT_PROFILE_CONCURRENCY_PASSED: 3 races")
+
+
 if __name__ == "__main__":
     main()

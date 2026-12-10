@@ -1,0 +1,11 @@
+# Account registration and player identity
+
+The account RPC draft uses the Supabase Auth user UUID as the immutable application identity. Browser and console register through the same authenticated endpoint, `register_player_account`. Supply the first name, last name, username and display preference. Registration accepts Unicode first and last names of up to 48 characters each. Usernames are 3–24 ASCII characters, start with a letter, and may contain letters, digits and underscores. Uniqueness and exact username lookup are case-insensitive. A legacy profile can finish registration under its existing account ID without losing its settings.
+
+`get_my_account` returns the caller's own names, username, preference and stay-signed-in default. `set_my_display_preference` accepts `username` or `first_name`. The username is the default. The registration and settings screens must explain that first-name mode may reveal the player's last name to others in a match when first names conflict. Username changes and name correction are outside this draft.
+
+`find_player_by_username` requires a registered account. It returns only the exact matching username and account UUID. The player directory does not search real names. Legacy profile rows are visible only to their owners. Do not cache other players' real names in the invite directory, analytics or notification payloads.
+
+A match snapshot resolves display labels for its current seats. Two players using the same first name see full names. If labels still collide, the affected players use their unique usernames. Comparisons ignore case and normalize equivalent Unicode forms. The server also resolves collisions involving username mode and default seat labels. AI and unregistered seats use numbered labels. The client must render labels as text. Polling the same match version may return updated display preferences or labels, so update presentation fields without treating that response as a new game move.
+
+The draft has no client execution grants. CI enables the RPCs for isolated tests. Hosted Auth sessions, firmware pairing, locale support, directory rate limits and the registration disclosure UI require verification before activation. See the [account erasure draft](account-erasure-contract.md) for how deletion removes account details and revokes match access.
