@@ -1,0 +1,266 @@
+const MATCH_RPC = Object.freeze({
+  start: "start_authoritative_match",
+  move: "apply_authoritative_command",
+  quit: "quit_authoritative_match",
+  cancel: "cancel_authoritative_match",
+});
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const TOKEN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+const STORE = "pending-match-actions";
+
+function validAction(action) {
+  return UUID.test(action.accountId) && UUID.test(action.matchId) && UUID.test(action.actionId)
+    && Object.hasOwn(MATCH_RPC, action.kind)
+    && Number.isInteger(action.expectedVersion) && action.expectedVersion >= 1
+    && action.expectedVersion < 2147483647
+    && (action.kind === "move"
+      ? Number.isInteger(action.column) && action.column >= 0 && action.column <= 6
+      : action.column === null);
+}
+
+function sessionSubject(accessToken) {
+  if (typeof accessToken !== "string" || accessToken.length > 8192 || !TOKEN.test(accessToken)) return null;
+  try {
+    const base64 = accessToken.split(".")[1].replaceAll("-", "+").replaceAll("_", "/");
+    const payload = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    // Supabase verifies the signature. This catches a mismatched local session.
+    return JSON.parse(new TextDecoder().decode(payload)).sub;
+  } catch {
+    return null;
+  }
+}
+
+// One read/write transaction claims a pending action even if two browser tabs
+// try to write the same match. The token and account names never enter storage.
+export class IndexedDbMatchOutbox {
+  static open(indexedDB = globalThis.indexedDB) {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open("amuslate-online", 1);
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore(STORE, { keyPath: ["accountId", "matchId"] });
+      };
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = () => db.close();
+        resolve(new IndexedDbMatchOutbox(db));
+      };
+    });
+  }
+
+  constructor(db) {
+    this.db = db;
+  }
+
+  close() {
+    this.db.close();
+  }
+
+  load(accountId, matchId) {
+    return this.#read(accountId, matchId, "readonly", (current) => current);
+  }
+
+  stage(action) {
+    return this.#read(action.accountId, action.matchId, "readwrite", (current, store) => {
+      if (current) return current;
+      store.add(action);
+      return action;
+    });
+  }
+
+  discard(accountId, matchId, actionId) {
+    return this.#read(accountId, matchId, "readwrite", (current, store) => {
+      if (current?.actionId !== actionId) return false;
+      store.delete([accountId, matchId]);
+      return true;
+    });
+  }
+
+  #read(accountId, matchId, mode, handle) {
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction(STORE, mode, mode === "readwrite" ? { durability: "strict" } : {});
+      const store = tx.objectStore(STORE);
+      const request = store.get([accountId, matchId]);
+      let result;
+      let failure;
+      request.onsuccess = () => {
+        try {
+          result = handle(request.result, store);
+        } catch (error) {
+          failure = error;
+          tx.abort();
+        }
+      };
+      tx.onabort = () => reject(failure ?? tx.error ?? new Error("Outbox transaction aborted"));
+      tx.oncomplete = () => resolve(result);
+    });
+  }
+}
+
+export class AmuslateOnlineClient {
+  constructor({ projectOrigin, publishableKey, getSession, outbox, fetch = globalThis.fetch,
+    makeActionId = () => globalThis.crypto.randomUUID() }) {
+    const origin = new URL(projectOrigin);
+    if (origin.protocol !== "https:" || origin.username || origin.password || origin.search
+      || origin.hash || origin.pathname !== "/" || !publishableKey) {
+      throw new TypeError("Configure a trusted HTTPS Supabase origin and a publishable key");
+    }
+    this.origin = origin.origin;
+    this.publishableKey = publishableKey;
+    this.getSession = getSession;
+    this.outbox = outbox;
+    this.fetch = fetch;
+    this.makeActionId = makeActionId;
+  }
+
+  async submit({ matchId, kind, expectedVersion, column = null }) {
+    const session = await this.#session();
+    if (!session) return { status: "sign-in" };
+    const action = {
+      accountId: session.accountId, matchId, actionId: this.makeActionId(), kind, expectedVersion, column,
+    };
+    if (!validAction(action)) return { status: "invalid-request" };
+
+    let pending;
+    try {
+      pending = await this.outbox.stage(action);
+    } catch {
+      return { status: "storage-error" };
+    }
+    if (!this.#validPending(pending, session.accountId, matchId)) return { status: "storage-error" };
+    if (pending.kind !== kind || pending.expectedVersion !== expectedVersion || pending.column !== column) {
+      return { status: "pending-action", actionId: pending.actionId };
+    }
+    return this.#sendPending(pending);
+  }
+
+  async retry(matchId) {
+    const session = await this.#session();
+    if (!session) return { status: "sign-in" };
+    if (!UUID.test(matchId)) return { status: "invalid-request" };
+    let pending;
+    try {
+      pending = await this.outbox.load(session.accountId, matchId);
+    } catch {
+      return { status: "storage-error" };
+    }
+    if (!pending) return { status: "no-pending-action" };
+    if (!this.#validPending(pending, session.accountId, matchId)) return { status: "storage-error" };
+    return this.#sendPending(pending);
+  }
+
+  async discardPending(matchId, actionId) {
+    const session = await this.#session();
+    if (!session || !UUID.test(matchId) || !UUID.test(actionId)) return false;
+    try {
+      return await this.outbox.discard(session.accountId, matchId, actionId);
+    } catch {
+      return false;
+    }
+  }
+
+  async snapshot(matchId) {
+    if (!UUID.test(matchId)) return { status: "invalid-request" };
+    const result = await this.#rpc("get_authoritative_match", { p_match_id: matchId });
+    if (result.status === "accepted"
+      && (result.data?.match_id !== matchId || !Number.isInteger(result.data?.version))) {
+      return { status: "retry" };
+    }
+    return result;
+  }
+
+  async list({ limit = 20, beforeCreatedAt = null, beforeMatchId = null } = {}) {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50
+      || ((beforeCreatedAt === null) !== (beforeMatchId === null))
+      || (beforeMatchId !== null && (!UUID.test(beforeMatchId) || typeof beforeCreatedAt !== "string"))) {
+      return { status: "invalid-request" };
+    }
+    const result = await this.#rpc("list_authoritative_matches", {
+      p_limit: limit, p_before_created_at: beforeCreatedAt, p_before_match_id: beforeMatchId,
+    });
+    return result.status === "accepted" && !Array.isArray(result.data) ? { status: "retry" } : result;
+  }
+
+  register({ firstName, lastName, username, preference = "username" }) {
+    return this.#rpc("register_player_account", {
+      p_first_name: firstName, p_last_name: lastName, p_username: username, p_display_preference: preference,
+    });
+  }
+
+  account() {
+    return this.#rpc("get_my_account", {});
+  }
+
+  setDisplayPreference(preference) {
+    return this.#rpc("set_my_display_preference", { p_display_preference: preference });
+  }
+
+  findUsername(username) {
+    return this.#rpc("find_player_by_username", { p_username: username });
+  }
+
+  #validPending(pending, accountId, matchId) {
+    return !!pending && pending.accountId === accountId && pending.matchId === matchId && validAction(pending);
+  }
+
+  async #session() {
+    try {
+      const { accountId, accessToken } = (await this.getSession()) ?? {};
+      return UUID.test(accountId) && sessionSubject(accessToken) === accountId ? { accountId, accessToken } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async #sendPending(action) {
+    const request = {
+      p_match_id: action.matchId, p_action_id: action.actionId, p_expected_version: action.expectedVersion,
+    };
+    if (action.kind === "move") request.p_command = { column: action.column };
+    const result = await this.#rpc(MATCH_RPC[action.kind], request, action.accountId);
+    if (result.status === "sign-in") return result;
+    if (result.status !== "accepted") return { ...result, actionId: action.actionId };
+
+    const ack = result.data;
+    if (ack?.match_id !== action.matchId || ack.action_id !== action.actionId
+      || ack.version !== action.expectedVersion + 1) return { status: "retry", actionId: action.actionId };
+
+    let outboxCleared = false;
+    try {
+      outboxCleared = await this.outbox.discard(action.accountId, action.matchId, action.actionId);
+    } catch {
+      // The receipt is still valid. The next retry can recover the same receipt.
+    }
+    if ((await this.#session())?.accountId !== action.accountId) return { status: "sign-in" };
+    return { ...result, actionId: action.actionId, outboxCleared };
+  }
+
+  async #rpc(name, request, expectedAccount) {
+    const session = await this.#session();
+    if (!session || (expectedAccount && session.accountId !== expectedAccount)) return { status: "sign-in" };
+    try {
+      const response = await this.fetch(`${this.origin}/rest/v1/rpc/${name}`, {
+        method: "POST",
+        redirect: "error",
+        credentials: "omit",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: this.publishableKey,
+          Authorization: `Bearer ${session.accessToken}`,
+        },
+        body: JSON.stringify(request),
+      });
+      const data = await response.json().catch(() => undefined);
+      if ((await this.#session())?.accountId !== session.accountId) return { status: "sign-in" };
+      if (response.ok && data !== undefined) return { status: "accepted", data };
+      if (data?.code === "40001") return { status: "refresh-match" };
+      if (response.status === 401) return { status: "sign-in" };
+      if (response.status === 403) return { status: "access-denied" };
+      if (["22023", "23505", "55000"].includes(data?.code)) return { status: "rejected", code: data.code };
+      return { status: "retry" };
+    } catch {
+      return { status: "retry" };
+    }
+  }
+}

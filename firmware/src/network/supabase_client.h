@@ -29,7 +29,9 @@ struct TurnResult {
 
 class AmuslateSupabaseClient {
 public:
-    AmuslateSupabaseClient(const char* projectUrl, const char* anonKey, const char* deviceId);
+    // Legacy prototype transport. A trusted project root CA is required to use it.
+    AmuslateSupabaseClient(const char* projectUrl, const char* anonKey, const char* deviceId,
+                           const char* rootCaPem = nullptr);
 
     // Registers or updates the device profile in public.players and returns player UUID
     bool registerPlayer(const char* displayName, char* outPlayerId, size_t outLen);
@@ -61,6 +63,7 @@ private:
     const char* _projectUrl;
     const char* _anonKey;
     const char* _deviceId;
+    const char* _rootCaPem;
 
     bool sendRestRequest(const char* method,
                          const String& pathAndQuery,

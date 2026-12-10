@@ -9,3 +9,11 @@ No frontend framework selected; no portal deployed. Existing authentication and 
 ## Authoritative online play (provisional)
 
 Browser and console share the authoritative command, version, and durable action ID semantics in the multiplayer client API contract. Keep pending human actions in IndexedDB on the browser and LittleFS on the console, scoped to the authenticated account. Reconcile pending actions and refresh authorized match state after reconnect. A transport disconnect leaves the human seat in place. Self-quit is explicit and only the still-participating original creator may cancel for everyone. Both clients render asynchronous AI moves from authorized match state. Console local play continues independently of authentication and network availability.
+
+## Client adapters (development)
+
+The browser module at `web/src/online-client.mjs` takes a verified human session provider, a trusted Supabase HTTPS origin, and a publishable key. It provides authoritative snapshot, list, command and account methods. Its IndexedDB outbox keeps one immutable action per account and match across reloads and serializes writes from multiple tabs. It does not persist tokens or names in the outbox. Replace the UI state only with an authorized snapshot at least as recent as the displayed game version. Apply a fresh equal-version snapshot's seat labels as presentation updates.
+
+The firmware adapter in `firmware/src/network/authoritative_match_client.h` requires a matching human session, HTTPS origin and trusted root CA. Mount the LittleFS outbox without formatting, and call the adapter from one application task. The outbox stages a command before transmission and keeps it until a receipt echoes the match, action ID and exact resulting version. After a stale version, fetch current state before deciding whether to discard the staged action and issue a new ID. Use an authenticated session refresh for expired tokens. The older room prototype no longer disables TLS certificate verification.
+
+The adapters are not connected to an application sign-in or game screen. Hosted session provisioning, browser UI, device pairing, ESP32 TLS time setup and on-device LittleFS recovery still require integration. Local play does not depend on either client adapter.

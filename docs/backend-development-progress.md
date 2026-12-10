@@ -162,3 +162,9 @@ Root AGENTS.md returned 404 while progress, engine contract and cancellation SQL
 - `7e6b771433b03eda1357de085afef8e01fccf0e4` adds disabled-by-default authoritative client functions for start, move, quit, cancel, snapshot and paginated discovery. Legacy lobby reads continue through RLS and pinned state uses membership-filtered projections. Public execution grants remain closed.
 - Local PostgreSQL 17 and PostgREST 13.0.7 and [run 48606523901, job 149366868705](https://github.com/mhand82/AmuSlate/actions/runs/48606523901/job/149366868705) passed schema, sequential assertions, all 58 concurrent races, and HTTP checks with two authenticated sessions. Temporary CI grants were verified closed before and after HTTP exercises. No hosted account, JWT/session or device validation was performed.
 - Next complete the isolated account registration, player directory and display-name milestone. Continue guarding hosted activation pending real session validation and explicit deployment authorization.
+
+## 2026-12-10 — account registration and display names
+
+- `e833c79da45cf82a99d56adfa96fc52afe08c3a7` adds disabled-by-default account enrollment, self-only profile reads, exact username lookup, and version-independent display preferences. The snapshot resolves case-insensitive first/full-name collisions without exposing account IDs. Retired accounts cannot use the directory or read the game catalog with an old JWT.
+- Local PostgreSQL 17, PostgREST and [run 48608047879, job 149372369669](https://github.com/mhand82/AmuSlate/actions/runs/48608047879/job/149372369669) passed all sequential and HTTP assertions and 61 races. Tests covered same-account registration retries, cross-account username conflicts, display fallback, deletion and preference synchronization across sessions.
+- Browser and console registration screens must explain first-name disclosure. Name correction, username changes, managed sign-in and device delegation remain separate work.

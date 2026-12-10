@@ -10,8 +10,9 @@ const char* ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // Excludes
 
 AmuslateSupabaseClient::AmuslateSupabaseClient(const char* projectUrl,
                                                const char* anonKey,
-                                               const char* deviceId)
-    : _projectUrl(projectUrl), _anonKey(anonKey), _deviceId(deviceId) {}
+                                               const char* deviceId,
+                                               const char* rootCaPem)
+    : _projectUrl(projectUrl), _anonKey(anonKey), _deviceId(deviceId), _rootCaPem(rootCaPem) {}
 
 void AmuslateSupabaseClient::generateRoomCodeCandidate(char* outCode) {
     const size_t alphabetLen = strlen(ROOM_CODE_ALPHABET);
@@ -30,12 +31,13 @@ bool AmuslateSupabaseClient::sendRestRequest(const char* method,
     httpCode = -1;
     responseBody = "";
 
-    if (WiFi.status() != WL_CONNECTED) {
+    if (WiFi.status() != WL_CONNECTED || !_rootCaPem || !*_rootCaPem ||
+        !_projectUrl || strncmp(_projectUrl, "https://", 8) != 0) {
         return false;
     }
 
     WiFiClientSecure client;
-    client.setInsecure(); // Replace with pinned root CA bundle in production builds
+    client.setCACert(_rootCaPem);
     client.setTimeout(HTTP_TIMEOUT_MS / 1000);
 
     HTTPClient http;
@@ -46,6 +48,7 @@ bool AmuslateSupabaseClient::sendRestRequest(const char* method,
     }
 
     http.setTimeout(HTTP_TIMEOUT_MS);
+    http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
     http.addHeader("apikey", _anonKey);
     http.addHeader("Authorization", String("Bearer ") + _anonKey);
     http.addHeader("Content-Type", "application/json");
