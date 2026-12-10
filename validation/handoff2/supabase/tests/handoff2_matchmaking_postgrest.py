@@ -30,7 +30,8 @@ def main():
     results = together(tokens)
     ids = {result["match_id"] for result in results if result["status"] == "matched"}
     assert len(ids) == 1, results
-    assert sum(result["status"] == "waiting" for result in results) == 1, results
+    waiting = {token for token, result in zip(tokens, results) if result == {"status": "waiting"}}
+    assert len(waiting) == 1, results
     match = ids.pop()
     assignment = {"status": "matched", "match_id": match}
     assert queue(owner) == queue(recipient) == assignment
@@ -47,3 +48,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
