@@ -31,7 +31,7 @@ def as_user(actor, statement, *, trusted=False):
     # Only the isolated CI database owner may simulate the private initializer.
     return (
         ("" if trusted else "set role authenticated; ")
-        f"set request.jwt.claim.sub = '{actor}'; "
+        + f"set request.jwt.claim.sub = '{actor}'; "
         + statement + ";"
     )
 
