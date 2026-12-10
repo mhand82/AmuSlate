@@ -17,7 +17,8 @@ declare
   v integer;
 begin
   foreach role_name in array array['anon','authenticated','service_role'] loop
-    if has_function_privilege(role_name,'private.execute_authoritative_ai_turn(uuid,integer)','EXECUTE')
+    if has_function_privilege(role_name,'private.poll_authoritative_ai_worker()','EXECUTE')
+       or has_function_privilege(role_name,'private.execute_authoritative_ai_turn(uuid,integer)','EXECUTE')
        or has_function_privilege(role_name,'private.process_next_authoritative_ai_turn()','EXECUTE')
        or has_table_privilege(role_name,'private.authoritative_ai_jobs','SELECT,INSERT,UPDATE,DELETE')
        or has_table_privilege(role_name,'private.authoritative_ai_receipts','SELECT,INSERT,UPDATE,DELETE')
@@ -25,6 +26,15 @@ begin
       raise exception 'AI worker privileges leaked to %', role_name;
     end if;
   end loop;
+
+  if not has_function_privilege('amuslate_ai_worker','private.poll_authoritative_ai_worker()','EXECUTE')
+     or has_function_privilege('amuslate_ai_worker','private.process_next_authoritative_ai_turn()','EXECUTE')
+     or has_function_privilege('amuslate_ai_worker','private.execute_authoritative_ai_turn(uuid,integer)','EXECUTE')
+     or has_table_privilege('amuslate_ai_worker','private.authoritative_ai_jobs','SELECT,INSERT,UPDATE,DELETE')
+     or has_table_privilege('amuslate_ai_worker','private.authoritative_ai_receipts','SELECT,INSERT,UPDATE,DELETE')
+     or has_table_privilege('amuslate_ai_worker','public.matches','SELECT,INSERT,UPDATE,DELETE')
+     or has_table_privilege('amuslate_ai_worker','public.match_players','SELECT,INSERT,UPDATE,DELETE')
+  then raise exception 'AI scheduler has incorrect privileges'; end if;
 
   insert into public.matches(game_id,creator_id,status,game_mode)
     values ('connect_four',a,'pending','online') returning id into m;

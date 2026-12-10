@@ -29,6 +29,9 @@ jobs:
           create role anon nologin;
           create role authenticated nologin;
           create role service_role nologin bypassrls;
+          create role amuslate_ai_worker nologin noinherit;
+          create role amuslate_ai_worker_test login noinherit password 'test-only';
+          grant amuslate_ai_worker to amuslate_ai_worker_test;
           create schema auth;
           create schema extensions;
           create extension pgcrypto with schema extensions;
@@ -52,6 +55,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/authoritative_cancel.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/authoritative_quit.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/authoritative_ai_turns.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/authoritative_ai_worker_access.sql
       - name: Execute runtime assertions
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/tests/match_receipts_runtime.sql

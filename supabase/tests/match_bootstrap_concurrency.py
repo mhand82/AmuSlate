@@ -672,9 +672,11 @@ def main():
     txrace(A, quit_match(m, 573, 3), A, expect_error(end_all(m, 574, 4), "42501"))
     result = subprocess.run(
         ["bash", "supabase/review-drafts/run_authoritative_ai_worker.sh", "--once"],
-        env=ENV, text=True, capture_output=True, check=True, timeout=35,
+        env=dict(ENV, PGUSER="amuslate_ai_worker_test"),
+        text=True, capture_output=True, check=True, timeout=35,
     )
-    ack = json.loads(result.stdout)
+    assert result.stdout.strip() == "t"
+    ack = json.loads(trusted("", ai(m, 4)))
     assert ack["match_id"] == m and ack["expected_version"] == 4
     ai_state(m, 5, [ack["command"]["column"]], 2, 1, 1)
     print("AUTHORITATIVE_AI_CONCURRENCY_PASSED: 8 races")

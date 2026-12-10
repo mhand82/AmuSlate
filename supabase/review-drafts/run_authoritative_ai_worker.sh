@@ -4,7 +4,7 @@ set -euo pipefail
 
 : "${PGDATABASE:?Set PGDATABASE to the isolated test database}"
 export PGAPPNAME=amuslate-ai-worker
-export PGOPTIONS="-c statement_timeout=30000"
+export PGOPTIONS="-c role=amuslate_ai_worker -c statement_timeout=30000"
 
 case "${1:-}" in
   ""|--once) ;;
@@ -14,12 +14,12 @@ esac
 while true; do
   # psql autocommit closes each turn before the next poll. Its failure status
   # lets the process supervisor report errors and restart with backoff.
-  ack=$(psql -X -qAt -v ON_ERROR_STOP=1 -c 'select private.process_next_authoritative_ai_turn()')
+  worked=$(psql -X -qAt -v ON_ERROR_STOP=1 -c 'select private.poll_authoritative_ai_worker()')
   if [[ "${1:-}" == --once ]]; then
-    printf '%s\n' "$ack"
+    printf '%s\n' "$worked"
     exit 0
   fi
-  if [[ -z "$ack" ]]; then
+  if [[ "$worked" == f ]]; then
     sleep 1
   fi
 done
