@@ -11,6 +11,8 @@ The database migration depends on the initial schema and must be applied after i
 
 Do not edit an already-applied migration. Use a new numbered migration for follow-up changes.
 
+**Development branch compatibility.** The current Edge Function sources depend on the versioned consent SQL in `supabase/review-drafts/device_location_consent.sql`, which is tested in the isolated workflow. The two baseline migrations alone do not provide the generation-aware check-in arguments or the alert reauthorization RPC. Review and promote the SQL and matching Edge changes together before any approved hosted deployment.
+
 ## Device provisioning and claiming
 
 Each device must be provisioned by a trusted operator with a unique, one-time claim code. The signed-in owner must also have a corresponding `public.profiles` row; the original schema does not install an automatic Auth-to-profile trigger, so create that profile through the website's trusted signup flow (or the documented owner SQL bootstrap for test accounts) before claiming. Generate a random claim code of at least 16 characters (32 random bytes recommended). In the Supabase SQL Editor, run the following with the real hardware UID and a one-time claim code, then deliver the claim code to the device owner through a separate secure channel:
@@ -52,7 +54,10 @@ await supabase.rpc("set_device_lost", {
   p_is_lost: true,
 });
 
-// Mark found / stop lost-mode scans:
+// Request a single scan on the next wake (versioned consent draft):
+await supabase.rpc("request_device_location_once", { p_device_id: deviceId });
+
+// Mark found / stop lost-mode and one-shot scans:
 await supabase.rpc("set_device_lost", {
   p_device_id: deviceId,
   p_is_lost: false,
@@ -69,13 +74,16 @@ Headers:
 - `Content-Type: application/json`
 - `x-device-token: <one-time-claimed-device-token>`
 
-Example compact payload:
+Send a heartbeat without location fields first. Read the returned `directives` and only scan if they allow it. Echo the exact `location_request_version` from that response in the completed scan.
+
+Example compact scan payload:
 
 ```json
 {
   "device_id": "REPLACE_WITH_DEVICE_UUID",
   "observed_at": "2026-12-05T20:00:00Z",
   "battery_pct": 82,
+  "location_request_version": 7,
   "wifi_aps": [
     { "bssid": "02:11:22:33:44:55", "rssi_dbm": -54, "channel": 6 }
   ],
