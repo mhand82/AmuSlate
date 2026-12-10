@@ -46,6 +46,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/match_start_admission.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/connect_four_v1_engine.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/match_engine_pin.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/match_lifecycle.sql
       - name: Execute runtime assertions
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/tests/match_receipts_runtime.sql
@@ -54,5 +55,6 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/match_start_admission_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/connect_four_v1_engine_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/match_engine_pin_runtime.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/match_lifecycle_runtime.sql
       - name: Execute concurrent match bootstrap assertions
         run: python3 supabase/tests/match_bootstrap_concurrency.py
