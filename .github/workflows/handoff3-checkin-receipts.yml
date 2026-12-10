@@ -1,0 +1,63 @@
+name: Handoff 3 concurrent check-in receipt
+on:
+  push:
+    branches: [dev/handoff3-checkin-receipts]
+permissions:
+  contents: read
+jobs:
+  receipts:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: fixture-only
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Exercise the software-only check-in contract
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon;
+          create role authenticated;
+          create role service_role;
+          create schema auth;
+          create schema extensions;
+          create extension pgcrypto with schema extensions;
+          create table auth.users (id uuid primary key);
+          create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+          SQL
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205000001_amuslate_initial_schema.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205000002_device_security_location_and_match_rpcs.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/handoff3_checkin_ingest_safeguards.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/handoff3_checkin_receipts.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/handoff3_checkin_receipts_runtime.sql
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          insert into auth.users values ('78000000-0000-4000-8000-000000000003');
+          insert into public.profiles(id,display_name) values ('78000000-0000-4000-8000-000000000003','Concurrency fixture');
+          insert into public.devices(id, hardware_uid, friendly_name, owner_id, credential_hash)
+            values ('78100000-0000-4000-8000-000000000003','h3-concurrent','Concurrent check-in fixture',
+            '78000000-0000-4000-8000-000000000003',encode(extensions.digest(repeat('a',40),'sha256'),'hex'));
+          SQL
+          observed="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+          export observed
+          mkdir "$RUNNER_TEMP/receipt-output"
+          export receipt_dir="$RUNNER_TEMP/receipt-output"
+          seq 1 8 | xargs -P 8 -I '{}' bash -c '
+            psql -XAtq -v ON_ERROR_STOP=1 -v observed="$observed" >"$receipt_dir/$1" <<'"'"'SQL'"'"'
+          set role service_role;
+          select public.record_device_checkin_v2(
+            '"'"'78100000-0000-4000-8000-000000000003'"'"', repeat('"'"'a'"'"',40),
+            '"'"'78200000-0000-4000-8000-000000000003'"'"', :'"'"'observed'"'"', 80, '"'"'[]'"'"') -> '"'"'receipt'"'"' ->> '"'"'checkin_id'"'"';
+          SQL
+          ' _ '{}'
+          test "$(cat "$receipt_dir"/* | sort -u | wc -l)" -eq 1
+          test "$(cat "$receipt_dir"/* | grep -cE '^[a-f0-9-]{36}$')" -eq 8
+          test "$(psql -XAtq -c "select count(*) from public.device_checkins")" -eq 1
+          echo H3_CONCURRENT_CHECKIN_RECEIPT_PASS
