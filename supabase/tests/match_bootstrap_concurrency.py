@@ -189,10 +189,10 @@ def main():
     match = json.loads(sql(as_user(A, create(32))))["match_id"]
     def denied_acceptance(match):
         return (
-            "do $ begin "
+            "do $$ begin "
             f"perform public.accept_match_invitation('{match}'); "
             "raise exception 'acceptance after quit unexpectedly succeeded'; "
-            "exception when sqlstate '42501' then null; end $"
+            "exception when sqlstate '42501' then null; end $$"
         )
     out1, _ = race(B, quit_(match), B, denied_acceptance(match))
     assert json.loads(out1)["version"] == 2
