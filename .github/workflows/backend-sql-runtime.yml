@@ -4,7 +4,7 @@ on:
   workflow_call:
   push:
     branches: [dev/handoff2-matchmaking-check]
-    paths: ['supabase/**', '.github/workflows/backend-sql-runtime.yml']
+    paths: ['supabase/**', 'validation/handoff2/supabase/**', '.github/workflows/backend-sql-runtime.yml']
 permissions:
   contents: read
 jobs:
