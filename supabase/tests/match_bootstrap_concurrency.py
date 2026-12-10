@@ -210,8 +210,9 @@ def main():
     sql(as_user(B, denied_acceptance(match)))
     # Same action ID, different ordered payload: first commit wins, no extra seats.
     def expect_error(statement, code):
+        assert statement.startswith("select ")
         return (
-            "do $$ begin " + statement + "; "
+            "do $$ begin perform " + statement[len("select "):] + "; "
             "raise exception 'expected rejection did not occur'; "
             f"exception when sqlstate '{code}' then null; end $$"
         )
