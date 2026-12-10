@@ -68,6 +68,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/account_profiles.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/device_location_consent.sql
           psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/scoped_admin_policy.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/review-drafts/device_pairing.sql
       - name: Execute runtime assertions
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/tests/match_receipts_runtime.sql
@@ -87,6 +88,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/account_profiles_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/device_location_consent_runtime.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/scoped_admin_policy_runtime.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/device_pairing_runtime.sql
       - name: Execute concurrent match bootstrap assertions
         run: python3 supabase/tests/match_bootstrap_concurrency.py
       - name: Exercise authoritative API via isolated PostgREST

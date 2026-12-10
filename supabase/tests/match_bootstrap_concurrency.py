@@ -4,6 +4,7 @@ Hold the first RPC transaction open, observe the second backend actually
 blocked by it, then release the first transaction. No sleep-based assumption
 that concurrent requests overlapped.
 """
+import hashlib
 import json
 import os
 import subprocess
@@ -237,7 +238,8 @@ def main():
         f"insert into public.profiles(id,display_name,role) values "
         f"('{admin}','concurrency-admin','admin');"
         f"select private.set_admin_permission('{admin}','groups.manage',true);"
-        f"select private.set_admin_permission('{admin}','restrictions.manage',true);")
+        f"select private.set_admin_permission('{admin}','restrictions.manage',true);"
+        f"select private.set_admin_permission('{admin}','devices.provision',true);")
     restrict = (
         f"select public.admin_create_game_restriction('{GAME}','{B}',null)"
     )
@@ -772,24 +774,36 @@ def main():
           f"and exists(select 1 from private.match_creation_receipts where match_id='{m}' and not (request ? 'invitees'))")
     assert_erased(actor)
 
-    def claim_fixture(n):
-        actor = account(n)
-        uid = f"erasure-claim-{n}"
-        code = "isolated-test-claim-code"
-        sql("insert into public.devices(hardware_uid,friendly_name,claim_code_hash) "
-            f"values ('{uid}','Inventory',encode(extensions.digest('{code}','sha256'),'hex'))")
-        return actor, uid, f"select public.claim_device('{uid}','{code}')"
+    def pairing_fixture(n):
+        uid = f"console-pairing-{n}"
+        attempt = key(10000 + n)
+        code = f"{n:016x}"
+        poll_token = hashlib.sha256(f"poll:{n}".encode()).hexdigest()
+        checkin_token = hashlib.sha256(f"checkin:{n}".encode()).hexdigest()
+        digest = lambda value: hashlib.sha256(value.encode()).hexdigest()
+        provision = f"select public.admin_provision_device('{uid}','Inventory')"
+        enrollment = json.loads(sql(as_user(admin, provision)))
+        begin = ("set local role service_role; "
+                 f"select public.begin_device_pairing('{uid}','{enrollment['setup_key']}','{attempt}',"
+                 f"'{digest(code)}','{digest(poll_token)}','{digest(checkin_token)}')")
+        confirm = f"select public.confirm_device_pairing('{uid}','{code}')"
+        poll = f"select public.poll_device_pairing('{attempt}','{poll_token}')"
+        return enrollment["device_id"], begin, confirm, provision, poll, checkin_token
 
-    actor, uid, claim = claim_fixture(671)
+    actor = account(671)
+    device, begin, claim, _, _, _ = pairing_fixture(671)
+    sql(begin)
     race("", erase(actor), actor, expect_error(claim, "42501"), trusted1=True)
-    check(f"exists(select 1 from public.devices where hardware_uid='{uid}' "
-          "and owner_id is null and claim_code_hash is not null and credential_hash is null)")
+    check(f"exists(select 1 from public.devices where id='{device}' and owner_id is null and credential_hash is null) "
+          f"and exists(select 1 from private.device_pairing_attempts where device_id='{device}' and paired_at is null)")
     assert_erased(actor)
 
-    actor, uid, claim = claim_fixture(681)
+    actor = account(681)
+    device, begin, claim, _, _, _ = pairing_fixture(681)
+    sql(begin)
     race(actor, claim, "", erase(actor), trusted2=True)
-    check(f"exists(select 1 from public.devices where hardware_uid='{uid}' "
-          "and owner_id is null and claim_code_hash is null and credential_hash is null)")
+    check(f"exists(select 1 from public.devices where id='{device}' and owner_id is null and credential_hash is null) "
+          f"and not exists(select 1 from private.device_pairing_attempts where device_id='{device}')")
     assert_erased(actor)
 
     print("ACCOUNT_ERASURE_CONCURRENCY_PASSED: 9 races")
@@ -931,6 +945,50 @@ def main():
           f"and not exists(select 1 from public.game_restrictions where target_group_id='{raced_group}')")
 
     print("SCOPED_ADMIN_POLICY_CONCURRENCY_PASSED: 4 races")
+
+
+    device, begin, confirm, _, _, _ = pairing_fixture(931)
+    first, second = txrace("", begin, "", begin)
+    assert json.loads(first) == json.loads(second)
+    check(f"(select count(*) from public.device_audit_events "
+          f"where device_id='{device}' and action='pairing_started')=1")
+    race(A, confirm, B, expect_error(confirm, "42501"))
+    check(f"exists(select 1 from public.devices where id='{device}' and owner_id='{A}') "
+          f"and (select count(*) from public.device_audit_events where device_id='{device}' and action='claimed')=1")
+
+    device, begin, confirm, _, _, _ = pairing_fixture(941)
+    sql(begin)
+    first, second = race(B, confirm, B, confirm)
+    assert json.loads(first) == json.loads(second)
+    check(f"(select count(*) from public.device_audit_events where device_id='{device}' and action='claimed')=1")
+
+    device, begin, _, provision, poll, _ = pairing_fixture(951)
+    # An older provisioning key must fail after reissue.
+    begin_call = begin.split("; ", 1)[1]
+    race(admin, provision, "", expect_error(begin_call, "42501"), trusted2=True)
+    check(f"not exists(select 1 from private.device_pairing_attempts where device_id='{device}')")
+
+    device, begin, _, provision, poll, _ = pairing_fixture(961)
+    race("", begin, admin, provision, trusted1=True)
+    sql(as_user("", expect_error(poll, "42501"), trusted=True))
+    check(f"not exists(select 1 from private.device_pairing_attempts where device_id='{device}')")
+
+    for n, revoke_first in [(971, True), (981, False)]:
+        device, begin, confirm, _, _, token = pairing_fixture(n)
+        sql(begin)
+        sql(as_user(A, confirm))
+        revoke = f"select public.revoke_device_pairing('{device}')"
+        checkin = f"select public.record_device_checkin('{device}','{token}',now(),85,'[]')"
+        if revoke_first:
+            race(A, revoke, "", expect_error(checkin, "28000"), trusted2=True)
+        else:
+            race("", "set local role service_role; " + checkin, A, revoke, trusted1=True)
+        check(f"exists(select 1 from public.devices where id='{device}' "
+              "and owner_id is null and credential_hash is null) "
+              f"and not exists(select 1 from public.device_checkins where device_id='{device}') "
+              f"and not exists(select 1 from private.device_pairing_attempts where device_id='{device}')")
+
+    print("DEVICE_PAIRING_CONCURRENCY_PASSED: 7 races")
 
 
 if __name__ == "__main__":

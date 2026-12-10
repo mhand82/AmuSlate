@@ -7,3 +7,6 @@ verify_jwt = false
 
 [functions.dispatch-location-alerts]
 verify_jwt = false
+
+[functions.device-pairing]
+verify_jwt = false

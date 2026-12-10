@@ -15,6 +15,8 @@ Do not edit an already-applied migration. Use a new numbered migration for follo
 
 ## Device provisioning and claiming
 
+Development pairing uses the operator-scoped, two-channel [device pairing draft](device-pairing-contract.md). Review the SQL, device-pairing Edge Function, and current console and browser protocol together. The earlier claim flow below applies only to the two baseline migrations. The newer draft closes that RPC and preserves active check-in credentials.
+
 Each device must be provisioned by a trusted operator with a unique, one-time claim code. The signed-in owner must also have a corresponding `public.profiles` row; the original schema does not install an automatic Auth-to-profile trigger, so create that profile through the website's trusted signup flow (or the documented owner SQL bootstrap for test accounts) before claiming. Generate a random claim code of at least 16 characters (32 random bytes recommended). In the Supabase SQL Editor, run the following with the real hardware UID and a one-time claim code, then deliver the claim code to the device owner through a separate secure channel:
 
 ```sql

@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import os
+import secrets
 import subprocess
 import time
 from urllib.error import HTTPError, URLError
@@ -111,6 +112,47 @@ def check_scoped_admin():
     print("SCOPED_ADMIN_HTTP_PASSED: scopes, private audit cursor, denied direct writes")
 
 
+def check_device_pairing():
+    operator, owner, outsider, attempt = uuid4(), uuid4(), uuid4(), uuid4()
+    users = ",".join(f"('{account}')" for account in (operator, owner, outsider))
+    sql(f"insert into auth.users(id) values {users}; "
+        "insert into public.profiles(id,display_name,role) values "
+        f"('{operator}','http-provision-{operator}','admin'),('{owner}','http-owner-{owner}','user'),"
+        f"('{outsider}','http-outsider-{outsider}','user'); "
+        f"select private.set_admin_permission('{operator}','devices.provision',true)")
+    operator_bearer, owner_bearer, outsider_bearer = token(operator), token(owner), token(outsider)
+    uid = f"ESP32-{attempt.hex[:16]}"
+    provision = {"p_hardware_uid": uid, "p_friendly_name": "Pairing fixture"}
+    enrollment = rpc("admin_provision_device", provision, operator_bearer)
+    setup_key = enrollment["setup_key"]
+    code, poll_secret, checkin_token = secrets.token_hex(8), secrets.token_hex(32), secrets.token_hex(32)
+    digest = lambda value: hashlib.sha256(value.encode()).hexdigest()
+    begin = {
+        "p_hardware_uid": uid, "p_setup_key": setup_key, "p_attempt_id": str(attempt),
+        "p_display_code_hash": digest(code), "p_poll_secret_hash": digest(poll_secret),
+        "p_checkin_token_hash": digest(checkin_token),
+    }
+    rpc("begin_device_pairing", begin, owner_bearer, status=403, code="42501")
+    sql("set local role service_role; "
+        f"select public.begin_device_pairing('{uid}','{setup_key}','{attempt}',"
+        f"'{digest(code)}','{digest(poll_secret)}','{digest(checkin_token)}')")
+    confirm = {"p_hardware_uid": uid, "p_display_code": code}
+    paired = rpc("confirm_device_pairing", confirm, owner_bearer)
+    assert paired["state"] == "paired" and paired["device_id"] == enrollment["device_id"]
+    assert "checkin_token" not in paired and "owner_id" not in paired
+    assert rpc("confirm_device_pairing", confirm, owner_bearer) == paired
+    assert rpc("list_my_paired_devices", {}, owner_bearer)[0]["device_id"] == paired["device_id"]
+    assert rpc("list_my_paired_devices", {}, outsider_bearer) == []
+    rpc("confirm_device_pairing", confirm, outsider_bearer, status=403, code="42501")
+    rpc("revoke_device_pairing", {"p_device_id": paired["device_id"]}, outsider_bearer, status=403, code="42501")
+    polled = json.loads(sql("set local role service_role; "
+                           f"select public.poll_device_pairing('{attempt}','{poll_secret}')"))
+    assert polled == paired
+    assert rpc("revoke_device_pairing", {"p_device_id": paired["device_id"]}, owner_bearer) is True
+    assert rpc("list_my_paired_devices", {}, owner_bearer) == []
+    print("DEVICE_PAIRING_HTTP_PASSED: separate operator, owner and console authorities")
+
+
 def main():
     wait_for_postgrest()
     creator, guest, outsider = uuid4(), uuid4(), uuid4()
@@ -198,6 +240,7 @@ def main():
     rpc("list_authoritative_matches", {}, second_device_a, status=403, code="42501")
     print("AUTHORITATIVE_API_HTTP_PASSED: independent authenticated clients, raw RLS, AI, erasure and disabled grants")
     check_scoped_admin()
+    check_device_pairing()
 
 
 if __name__ == "__main__":

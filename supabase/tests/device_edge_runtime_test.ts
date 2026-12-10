@@ -134,3 +134,53 @@ Deno.test("dispatcher skips a claim cancelled before external delivery", async (
     check(delivered.join() === "allowed" && marked.join() === "allowed", "cancelled location reached delivery");
   });
 });
+
+Deno.test("pairing Edge accepts only bounded device proofs and returns safe status", async () => {
+  const handle = await captureHandler("../functions/device-pairing/index.ts");
+  const attemptId = "00000000-0000-4000-8000-000000000123";
+  const deviceId = "00000000-0000-4000-8000-000000000456";
+  const setupKey = "a1".repeat(32);
+  const pollSecret = "b2".repeat(32);
+  const calls: Record<string, unknown>[] = [];
+  let denyPoll = false;
+
+  await withMockFetch((url, request) => {
+    const arguments_ = JSON.parse(String(request.body));
+    calls.push(arguments_);
+    if (url.pathname.endsWith("/begin_device_pairing")) {
+      check(arguments_.p_setup_key === setupKey && arguments_.p_attempt_id === attemptId, "begin proof changed");
+      check(!("p_checkin_token" in arguments_) && !("p_display_code" in arguments_), "raw secret reached database");
+    } else {
+      check(url.pathname.endsWith("/poll_device_pairing") && arguments_.p_poll_secret === pollSecret,
+        "incorrect poll contract");
+      if (denyPoll) {
+        return Response.json({ code: "42501", message: "private diagnostic" }, { status: 403 });
+      }
+    }
+    return Response.json({ device_id: deviceId, attempt_id: attemptId, state: "pending", setup_key: setupKey });
+  }, async () => {
+    const send = (body: unknown) => handle(new Request("https://pairing.invalid", {
+      method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" },
+    }));
+    let response = await send({ action: "poll", attempt_id: attemptId, poll_secret: "too short" });
+    check(response.status === 400, "malformed poll proof accepted");
+    response = await send({ action: "poll", attempt_id: attemptId, poll_secret: pollSecret, extra: "x".repeat(3000) });
+    check(response.status === 400 && calls.length === 0, "oversized request reached upstream");
+
+    response = await send({
+      action: "begin", attempt_id: attemptId, hardware_uid: "ESP32-fixture", setup_key: setupKey,
+      display_code_hash: "c3".repeat(32), poll_secret_hash: "d4".repeat(32), checkin_token_hash: "e5".repeat(32),
+      checkin_token: "unrelated extra field",
+    });
+    let report = await response.json();
+    check(response.ok && response.headers.get("Cache-Control") === "no-store" &&
+      report.device_id === deviceId && !("setup_key" in report), "unsafe pairing response");
+    response = await send({ action: "poll", attempt_id: attemptId, poll_secret: pollSecret });
+    check(response.ok, "valid poll failed");
+    denyPoll = true;
+    response = await send({ action: "poll", attempt_id: attemptId, poll_secret: pollSecret });
+    report = await response.json();
+    check(response.status === 403 && report.error === "device_pairing_denied" && !("message" in report),
+      "pairing error exposed internal details");
+  });
+});
