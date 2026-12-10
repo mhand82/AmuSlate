@@ -11,4 +11,6 @@ python3 -m http.server 8080 --directory web-portal/dist
 
 Open [localhost:8080](http://localhost:8080/). Output in `dist/` includes the landing page, player preview, admin preview and local assets. If an authorized Cloudflare account and the Amuslate zone are verified, publish that directory to a free-tier Cloudflare Pages preview and use its generated preview hostname.
 
-The player page uses fixed fictional names and offers only a temporary display choice. A future profile needs first name, last name, username and a first-name or username preference. When multiple players at the same table display the same first name, each affected player displays their full name. The admin and player routes are public previews. Connect future account, device and game features to authenticated services with server-side authorization before they expose any real records.
+The player preview includes a two-player Tic-tac-toe game on one screen. You can edit both practice profiles while playing. Each profile has a first name, last name, username and a display preference. When both players choose the same first name, each appears by their full name. A round reset keeps the current display names. Moves and profile edits live in page memory and are reset on reload.
+
+The practice board uses nine row-major characters (`X`, `O`, or `-` for an empty square), matching the Amuslate Tic-tac-toe backend board representation. The player and admin routes use only local examples. Live accounts, multiplayer and admin tools require authenticated services and server-side authorization.
