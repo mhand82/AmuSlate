@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [dev/handoff1-infrastructure]
-    paths: ['web/**', '.github/workflows/amuslate-browser-client.yml']
+    paths: ['web/**', 'web-portal/**', '.github/workflows/amuslate-browser-client.yml']
 permissions:
   contents: read
 jobs:
@@ -14,6 +14,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Build and test the public website
+        run: npm test
+        working-directory: web-portal
       - run: npm ci
         working-directory: web
       - run: npm run build

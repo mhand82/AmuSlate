@@ -8,6 +8,8 @@ Repository for **Amuslate**—a portable, refrigerator-mountable tabletop gaming
 - `docs/backend-deployment.md` — Device provisioning, RPC usage, secrets, and deployment steps
 - `docs/` — Architecture, hardware, UI/UX, and game design documentation
 - `prototypes/` — Browser-based HTML/UI prototypes targeting the 800×480 display
+- `web-portal/` — Public website, browser Tic-tac-toe, getting started, and support
+- `web/` — Authenticated browser device setup and operator provisioning
 - `firmware/` — ESP32 PlatformIO firmware, drivers, and game engines
 - `hardware/` — Bill of materials and wiring references
 - `enclosure/` — Enclosure CAD and fabrication documentation

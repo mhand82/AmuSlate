@@ -1,0 +1,63 @@
+<section class="wrap portal-intro">
+  <h1>Play Tic-tac-toe</h1>
+  <p class="lede">Share one screen with a friend and take turns. Use the sample names or enter your own.</p>
+</section>
+<noscript><p class="wrap preview-message">Enable JavaScript to play and edit the practice profiles.</p></noscript>
+<section class="wrap player-grid" id="practice-table" aria-label="Tic-tac-toe practice table" hidden>
+  <article class="sheet table-sheet">
+    <h2>Tic-tac-toe</h2>
+    <ul class="seats" aria-label="Players" role="list">
+      <li><span class="piece cross" aria-hidden="true"></span><strong id="player-x-name">Robin Vale</strong><span class="seat-role">X</span></li>
+      <li><span class="piece ring" aria-hidden="true"></span><strong id="player-o-name">Robin Moss</strong><span class="seat-role">O</span></li>
+    </ul>
+    <p class="game-status" id="game-status" role="status" aria-atomic="true"></p>
+    <div class="board game-board" role="group" aria-label="Tic-tac-toe board">
+      <button type="button" data-cell></button>
+      <button type="button" data-cell></button>
+      <button type="button" data-cell></button>
+      <button type="button" data-cell></button>
+      <button type="button" data-cell></button>
+      <button type="button" data-cell></button>
+      <button type="button" data-cell></button>
+      <button type="button" data-cell></button>
+      <button type="button" data-cell></button>
+    </div>
+    <div class="table-actions">
+      <button class="button secondary-button" id="new-round" type="button">Reset board</button>
+      <a href="#profile-heading">Edit player names</a>
+    </div>
+  </article>
+  <article class="sheet">
+    <h2 id="profile-heading" tabindex="-1">Practice profiles</h2>
+    <p>Pick first name or username for each player. If both choose the same first name, the table shows both full names.</p>
+    <form id="profile-form" autocomplete="off">
+      <fieldset class="profile-fields">
+        <legend>Player X</legend>
+        <label>First name <input name="x-first" type="text" value="Robin" maxlength="40" required></label>
+        <label>Last name <input name="x-last" type="text" value="Vale" maxlength="40" required></label>
+        <label>Username <input name="x-username" type="text" value="boardrook" maxlength="30" required></label>
+        <label>Display as
+          <select name="x-display">
+            <option value="first">First name</option>
+            <option value="username">Username</option>
+          </select>
+        </label>
+      </fieldset>
+      <fieldset class="profile-fields">
+        <legend>Player O</legend>
+        <label>First name <input name="o-first" type="text" value="Robin" maxlength="40" required></label>
+        <label>Last name <input name="o-last" type="text" value="Moss" maxlength="40" required></label>
+        <label>Username <input name="o-username" type="text" value="paperknight" maxlength="30" required></label>
+        <label>Display as
+          <select name="o-display">
+            <option value="first">First name</option>
+            <option value="username">Username</option>
+          </select>
+        </label>
+      </fieldset>
+      <button class="button" type="submit">Update table names</button>
+      <p class="profile-status" id="profile-status" role="status"></p>
+    </form>
+  </article>
+</section>
+<script type="module" src="assets/player.js"></script>
