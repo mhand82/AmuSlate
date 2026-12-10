@@ -384,5 +384,121 @@ def main():
 
 
 
+
+    # Actual private authoritative transactions, not admission-only simulation.
+    # No new grants: only isolated CI owner executes private functions with JWT.
+    sql("insert into public.games(id,title,category,supported_modes,min_players,max_players) "
+        "values ('connect_four','Connect Four','grid_strategy',array['online'],2,2)")
+    def key(n):
+        return f"30000000-0000-0000-0000-{n:012d}"
+
+    def new_match(n, *, accepted=True):
+        cmd = f"select public.create_match('{key(n)}','connect_four','online',array['{B}'::uuid])"
+        m = json.loads(sql(as_user(A, cmd)))["match_id"]
+        if accepted:
+            assert json.loads(sql(as_user(B, accept(m))))["version"] == 2
+        return m
+
+    def start(m, n, v=2):
+        return f"select private.start_authoritative_match('{m}','{key(n)}',{v})"
+
+    def move(m, n, v, col):
+        return (f"select private.apply_authoritative_command('{m}','{key(n)}',{v},"
+                + json.dumps({"column": col}).join(["'", "'::jsonb)"]))
+
+    def trusted(actor, cmd):
+        return sql(as_user(actor, cmd, trusted=True))
+
+    def state(m, version, history, receipts, status="active"):
+        hist = json.dumps(history)
+        turn = f"active_seat={len(history)%2}" if status == "active" else "active_seat is null"
+        check(
+            f"exists(select 1 from public.matches where id='{m}' and version={version} "
+            f"and status='{status}' and {turn} and engine_id='connect_four' and rules_version=1 "
+            f"and public_state=private.connect_four_v1_replay('{hist}'::jsonb)) "
+            f"and (select count(*) from private.authoritative_action_receipts where match_id='{m}')={receipts} "
+            f"and (select count(*) from public.match_players where match_id='{m}' and status='active' and not is_ai)=2 "
+            f"and not exists(select 1 from public.match_private_states where match_id='{m}')"
+        )
+
+    def txrace(actor1, cmd1, actor2, cmd2):
+        return race(actor1, cmd1, actor2, cmd2, trusted1=True, trusted2=True)
+
+    # Acceptance must commit before actual activation; start observes version 2.
+    m = new_match(101, accepted=False)
+    a1, a2 = race(B, accept(m), A, start(m, 201), trusted2=True)
+    assert json.loads(a1)["version"] == 2 and json.loads(a2)["version"] == 3
+    state(m, 3, [], 1)
+
+    # Same start action produces exactly one initialization and one receipt.
+    m = new_match(102)
+    a1, a2 = txrace(A, start(m, 202), A, start(m, 202))
+    start_ack = json.loads(a1)
+    assert start_ack == json.loads(a2) and start_ack["version"] == 3
+    state(m, 3, [], 1)
+
+    # Same start action with changed version rejects, even after activation.
+    m = new_match(103)
+    txrace(A, start(m, 203), A, expect_error(start(m, 203, 3), "22023"))
+    state(m, 3, [], 1)
+
+    # Independent second start cannot reset an active match.
+    m = new_match(104)
+    txrace(A, start(m, 204), A, expect_error(start(m, 205, 3), "55000"))
+    state(m, 3, [], 1)
+
+    # Policy commits first: start fails without pin or receipt.
+    m = new_match(105)
+    restrict_cf = restrict.replace(GAME, "connect_four")
+    unrestrict_cf = unrestrict.replace(GAME, "connect_four")
+    race(admin, restrict_cf, A, expect_error(start(m, 206), "42501"), trusted2=True)
+    empty_pending(m, 2)
+    check(f"not exists(select 1 from private.authoritative_action_receipts where match_id='{m}') "
+          f"and exists(select 1 from public.matches where id='{m}' and engine_id is null)")
+    sql(as_user(admin, unrestrict_cf))
+
+    # Start commits first: later restriction does not retroactively undo it.
+    a1, _ = race(A, start(m, 206), admin, restrict_cf, trusted1=True)
+    state(m, 3, [], 1)
+    assert json.loads(trusted(A, start(m, 206))) == json.loads(a1)
+    sql(as_user(admin, unrestrict_cf))
+
+    # Actual start and first move serialize on the match lock.
+    m = new_match(106)
+    a1, a2 = txrace(A, start(m, 207), A, move(m, 208, 3, 0))
+    assert json.loads(a1)["version"] == 3 and json.loads(a2)["version"] == 4
+    state(m, 4, [0], 2)
+
+    # Duplicate command retry under contention changes board/version once.
+    m = new_match(107)
+    trusted(A, start(m, 209))
+    a1, a2 = txrace(A, move(m, 210, 3, 0), A, move(m, 210, 3, 0))
+    first_ack = json.loads(a1)
+    assert first_ack == json.loads(a2) and first_ack["version"] == 4
+    state(m, 4, [0], 2)
+
+    # Conflicting same-ID command and distinct stale command cannot advance.
+    txrace(B, move(m, 211, 4, 0), B, expect_error(move(m, 211, 4, 1), "22023"))
+    state(m, 5, [0, 0], 3)
+    txrace(A, move(m, 212, 5, 1), A, expect_error(move(m, 213, 5, 2), "40001"))
+    state(m, 6, [0, 0, 1], 4)
+
+    # Two different actors with valid sequential versions both survive.
+    a1, a2 = txrace(B, move(m, 214, 6, 1), A, move(m, 215, 7, 2))
+    assert json.loads(a1)["version"] == 7 and json.loads(a2)["version"] == 8
+    state(m, 8, [0, 0, 1, 1, 2], 6)
+    assert json.loads(trusted(A, move(m, 210, 3, 0))) == first_ack
+
+    # Winning move and identical retry serialize; final state cannot reopen.
+    trusted(B, move(m, 216, 8, 2))
+    a1, a2 = txrace(A, move(m, 217, 9, 3), A, move(m, 217, 9, 3))
+    assert json.loads(a1) == json.loads(a2) and json.loads(a1)["status"] == "completed"
+    state(m, 10, [0, 0, 1, 1, 2, 2, 3], 8, "completed")
+    check(f"exists(select 1 from public.matches where id='{m}' and public_state->>'winner_seat'='0')")
+    trusted(B, expect_error(move(m, 218, 10, 4), "55000"))
+    state(m, 10, [0, 0, 1, 1, 2, 2, 3], 8, "completed")
+    print("AUTHORITATIVE_ACTION_CONCURRENCY_PASSED: 12 races")
+
+
 if __name__ == "__main__":
     main()
