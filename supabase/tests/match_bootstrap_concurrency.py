@@ -500,5 +500,94 @@ def main():
     print("AUTHORITATIVE_ACTION_CONCURRENCY_PASSED: 12 races")
 
 
+    # Actual creator cancellation races use the same lock and receipt namespace.
+    # All private calls remain CI-owner simulations; no client privileges added.
+    def end_all(m, n, v):
+        return f"select private.cancel_authoritative_match('{m}','{key(n)}',{v})"
+
+    def cancelled_state(m, version, history, receipts, cancel_key):
+        state(m, version, history, receipts, "cancelled")
+        check(
+            f"exists(select 1 from public.match_players where match_id='{m}' "
+            f"and seat_index=0 and user_id='{A}' and status='active' and not is_ai) "
+            f"and exists(select 1 from public.match_players where match_id='{m}' "
+            f"and seat_index=1 and user_id='{B}' and status='active' and not is_ai) "
+            f"and exists(select 1 from private.authoritative_action_receipts where match_id='{m}' "
+            f"and actor_id='{A}' and action_id='{key(cancel_key)}' "
+            "and request_payload->>'kind'='cancel' "
+            f"and (acknowledgement->>'version')::integer={version} "
+            "and acknowledgement->>'status'='cancelled' "
+            "and acknowledgement->'active_seat'='null'::jsonb)"
+        )
+
+    m = new_match(301)
+    trusted(A, start(m, 401))
+    # Duplicate end-for-all: exactly one terminal transition and receipt.
+    a1, a2 = txrace(A, end_all(m, 402, 3), A, end_all(m, 402, 3))
+    ack = json.loads(a1)
+    assert ack == json.loads(a2) and ack["version"] == 4
+    assert ack["action"] == "ended_for_everyone" and ack["active_seat"] is None
+    cancelled_state(m, 4, [], 2, 402)
+
+    # Conflicting same action ID is rejected even though already terminal.
+    m = new_match(302)
+    trusted(A, start(m, 403))
+    txrace(A, end_all(m, 404, 3), A, expect_error(end_all(m, 404, 4), "22023"))
+    cancelled_state(m, 4, [], 2, 404)
+
+    # A distinct second cancellation cannot mutate a terminal game.
+    m = new_match(303)
+    trusted(A, start(m, 405))
+    txrace(A, end_all(m, 406, 3), A, expect_error(end_all(m, 407, 4), "55000"))
+    cancelled_state(m, 4, [], 2, 406)
+
+    # Cancellation wins against the other player's valid next move.
+    m = new_match(304)
+    trusted(A, start(m, 408))
+    trusted(A, move(m, 409, 3, 0))
+    txrace(A, end_all(m, 410, 4), B, expect_error(move(m, 411, 4, 0), "55000"))
+    cancelled_state(m, 5, [0], 3, 410)
+
+    # Move wins: stale cancellation is rejected, then a fresh cancellation works.
+    m = new_match(305)
+    trusted(A, start(m, 412))
+    trusted(A, move(m, 413, 3, 0))
+    txrace(B, move(m, 414, 4, 0), A, expect_error(end_all(m, 415, 4), "40001"))
+    state(m, 5, [0, 0], 3)
+    trusted(A, end_all(m, 415, 5))
+    cancelled_state(m, 6, [0, 0], 4, 415)
+
+    # An exact historical command retry after cancellation returns only its old ack.
+    m = new_match(306)
+    trusted(A, start(m, 416))
+    prior = json.loads(trusted(A, move(m, 417, 3, 0)))
+    _, a2 = txrace(A, end_all(m, 418, 4), A, move(m, 417, 3, 0))
+    assert json.loads(a2) == prior and prior["status"] == "active"
+    cancelled_state(m, 5, [0], 3, 418)
+
+    def near_win(n, first_key):
+        m = new_match(n)
+        trusted(A, start(m, first_key))
+        for i, col in enumerate([0, 0, 1, 1, 2, 2]):
+            trusted(A if i % 2 == 0 else B, move(m, first_key+i+1, 3+i, col))
+        state(m, 9, [0, 0, 1, 1, 2, 2], 7)
+        return m
+
+    # Cancellation before the winning command retains an unfinished board.
+    m = near_win(307, 430)
+    txrace(A, end_all(m, 437, 9), A, expect_error(move(m, 438, 9, 3), "55000"))
+    cancelled_state(m, 10, [0, 0, 1, 1, 2, 2], 8, 437)
+    check(f"exists(select 1 from public.matches where id='{m}' "
+          "and public_state->'winner_seat'='null'::jsonb)")
+
+    # A natural win commits first; a competing cancellation cannot erase it.
+    m = near_win(308, 440)
+    a1, _ = txrace(A, move(m, 447, 9, 3), A, expect_error(end_all(m, 448, 9), "55000"))
+    assert json.loads(a1)["status"] == "completed"
+    state(m, 10, [0, 0, 1, 1, 2, 2, 3], 8, "completed")
+    check(f"exists(select 1 from public.matches where id='{m}' and public_state->>'winner_seat'='0')")
+    print("AUTHORITATIVE_CANCEL_CONCURRENCY_PASSED: 8 races")
+
+
 if __name__ == "__main__":
     main()
