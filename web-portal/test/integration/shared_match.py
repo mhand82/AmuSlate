@@ -218,6 +218,34 @@ def main():
             assert terminal["public_state"]["winner_seat"] == 0
             assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}' "
                        f"and account_id='{first}' and event_type='game_over' and channel='sms'") == "1"
+            # Replay complete second-seat win and draw histories through both real clients.
+            fixtures = [
+                ([6,0,6,1,5,2,5,3], "console_river wins.", 1),
+                ([2,2,2,6,5,1,3,6,2,6,0,1,5,0,3,4,2,2,5,4,3,1,1,4,4,0,6,3,1,3,0,3,1,0,6,5,4,0,4,6,5,5],
+                 "Draw.", None),
+            ]
+            for history, label, winner in fixtures:
+                match = rpc("create_match", {"p_action_id": str(uuid4()), "p_game_id": "connect_four",
+                            "p_game_mode": "online", "p_invited_users": [second]}, player)["match_id"]
+                args = {"p_match_id": match}
+                rpc("accept_match_invitation", args, console)
+                rpc("start_authoritative_match", {**args, "p_action_id": str(uuid4()), "p_expected_version": 2}, player)
+                page.get_by_role("button", name="Refresh matches").click()
+                page.get_by_role("button", name="Connect Four · active", exact=False).click()
+                for index, column in enumerate(history):
+                    if index % 2 == 0:
+                        page.locator("#online-board button").nth(column).click()
+                        expect(page.locator("#turn-info")).to_have_text("console_river to play.")
+                    else:
+                        result = firmware("move", version=index+3, column=column)
+                        assert result["accepted"] and result["cleared"]
+                        page.get_by_role("button", name="Reconnect to match").click()
+                        expected = label if index == len(history)-1 else "online_robin to play."
+                        expect(page.locator("#turn-info")).to_have_text(expected)
+                final = firmware("snapshot")["data"]
+                assert final["status"] == "completed" and final["version"] == len(history)+3
+                assert final["public_state"]["history"] == history and final["public_state"]["winner_seat"] == winner
+                assert page.locator("#online-board button:disabled").count() == 7
         page.get_by_role("button", name="Sign out").click()
         expect(page.get_by_label("Password")).to_be_visible()
         expect(page.get_by_label("Drop a disc")).to_be_hidden()
