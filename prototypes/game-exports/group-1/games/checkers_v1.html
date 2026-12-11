@@ -115,7 +115,7 @@ html, body {
   <div id="viewport-wrap">
     <header class="topbar">
       <div class="tb-group">
-        <span>AMUSLATE � CHECKERS</span>
+        <span>AMUSLATE · CHECKERS</span>
         <span class="badge" id="mode-badge">v.1</span>
       </div>
       <div class="tb-group">
@@ -146,7 +146,7 @@ html, body {
     </div>
     <div class="modal-backdrop open" id="setupModal">
       <div class="modal-box">
-        <div class="modal-hdr"><span>CHECKERS - PRE-GAME SETUP</span><span>1-32 NOTATION</span></div>
+        <div class="modal-hdr"><span>CHECKERS — PRE-GAME SETUP</span><span>1–32 NOTATION</span></div>
         <div class="setup-grid">
           <div class="hud-card"><div class="hud-title">PLAY MODE</div>
             <div class="opt-group">
@@ -162,7 +162,7 @@ html, body {
             </div>
           </div>
           <div class="hud-card"><div class="hud-title">AMERICAN CHECKERS RULES</div>
-            <p style="font-size:12px;line-height:1.4;">Standard 8x8 board with 1-32 dark-square notation, mandatory captures, multi-jump chains, and King promotion.</p>
+            <p style="font-size:12px;line-height:1.4;">Standard 8×8 board with 1–32 dark-square notation, mandatory captures, multi-jump chains, and King promotion.</p>
           </div>
         </div>
         <div style="display:flex;justify-content:space-between;">
@@ -171,7 +171,7 @@ html, body {
         </div>
       </div>
     </div>
-    <div class="modal-backdrop" id="logModal"><div class="modal-box"><div class="modal-hdr"><span>1-32 MOVE LOG</span><button class="btn" onclick="AmuslateShell.closeModal('logModal')">CLOSE</button></div><div class="log-list" id="cLog"></div></div></div>
+    <div class="modal-backdrop" id="logModal"><div class="modal-box"><div class="modal-hdr"><span>1–32 MOVE LOG</span><button class="btn" onclick="AmuslateShell.closeModal('logModal')">CLOSE</button></div><div class="log-list" id="cLog"></div></div></div>
     <div class="modal-backdrop" id="undoModal"><div class="modal-box"><div class="modal-hdr"><span>UNDO MOVE?</span></div><p>Revert last move?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('undoModal')">CANCEL</button><button class="btn lg active" onclick="undoChk()">CONFIRM</button></div></div></div>
     <div class="modal-backdrop" id="quitModal"><div class="modal-box"><div class="modal-hdr"><span>QUIT MATCH?</span></div><p>Return to Checkers setup?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('quitModal')">KEEP PLAYING</button><button class="btn lg active" onclick="AmuslateShell.closeModal('quitModal');AmuslateShell.openModal('setupModal')">QUIT</button></div></div></div>
     <div class="modal-backdrop" id="endModal"><div class="modal-box"><div class="modal-hdr"><span id="cEndTitle">GAME OVER</span></div><p id="cEndDesc"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('endModal');AmuslateShell.openModal('setupModal')">NEW GAME</button><button class="btn lg active" onclick="AmuslateShell.closeModal('endModal')">MAIN MENU</button></div></div></div>
@@ -331,7 +331,7 @@ function render(){
     if(p){
       const pc=document.createElement('div');
       pc.className='piece '+p.toLowerCase();
-      if(p===p.toUpperCase()) pc.textContent='?';
+      if(p===p.toUpperCase()) pc.textContent='♛';
       sq.appendChild(pc);
     }
     sq.onclick=()=>clickChk(r,c);
