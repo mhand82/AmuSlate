@@ -12,7 +12,7 @@ The [player page](http://127.0.0.1:8080/player.html) opens the 29 local game exp
 
 ## Shared matches
 
-The [match room](http://127.0.0.1:8080/matches.html) uses the authenticated human account for profile settings, invitations, Connect Four turns, match messages and console recovery controls. The server owns the board, seats, version and outcome. Each client sends a column, expected version and action UUID. After a lost response, reconnecting replays the pending action and reads a fresh snapshot. Browser bearer tokens stay in memory. Reloading requires sign-in, and pending moves in IndexedDB are scoped to the account and match.
+The [match room](http://127.0.0.1:8080/matches.html) uses the authenticated human account for profile settings, invitations, Connect Four turns, match messages and console recovery controls. The server owns the board, seats, version and outcome. Each client sends a column, expected version and action UUID. After a lost response, reconnecting replays the pending action and reads a fresh snapshot. Browser access and refresh tokens stay in this tab’s memory. If the access token expires during play, the page renews it and retries the same request. Reloading requires sign-in, and pending moves in IndexedDB are scoped to the account and match.
 
 The site owner is assigned in the isolated database. That account can change game availability. Paired-console owners can grant or revoke recovery location consent, request one location on the next wake, mark a console lost and mark it found. Human game alert preferences default to off for each event and channel. The test database records eligible events and removes pending events on opt-out. Email and SMS delivery are offline.
 

@@ -12,6 +12,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import uuid4
@@ -20,7 +21,7 @@ from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path("reference/supabase/tests").resolve()))
 from authoritative_api_http import (ACCOUNT_FUNCTIONS, CLIENT_FUNCTIONS, request, rpc,
-                                    sql, wait_for_postgrest)
+                                    sql, token, wait_for_postgrest)
 
 
 def auth_request(path, payload, bearer=None):
@@ -71,6 +72,8 @@ def main():
         withheld_moves = []
         message_sends = []
         lose_response = {"get_my_account", "get_my_recovery_controls", "get_my_catalog_controls"}
+        expire_request = set()
+        renewed_accounts = []
         lose_request = set()
         page.on("pageerror", lambda error: errors.append(str(error)))
 
@@ -80,6 +83,8 @@ def main():
             if path.startswith("/auth/v1/"):
                 code, raw = auth_request(path.removeprefix("/auth/v1/"), req.post_data_json,
                                          req.headers.get("authorization", "").removeprefix("Bearer "))
+                if path.endswith("grant_type=refresh_token") and code == 200:
+                    renewed_accounts.append(json.loads(raw)["user"]["id"])
                 route.fulfill(status=code, body=raw, content_type="application/json")
                 return
             assert path.startswith("/rest/v1/rpc/")
@@ -87,6 +92,16 @@ def main():
             if path.endswith("/send_human_match_message"):
                 message_sends.append(req.post_data_json)
             method = path.rsplit("/", 1)[-1]
+            if method in expire_request:
+                expire_request.remove(method)
+                # Isolated server rejects a genuinely expired signed token. The browser
+                # retains its original GoTrue refresh token for this account.
+                with patch("authoritative_api_http.time.time", return_value=1000):
+                    expired = token(first)
+                code, body = request(path.removeprefix("/rest/v1"), req.post_data_json, expired)
+                assert code == 401
+                route.fulfill(status=code, body=json.dumps(body), content_type="application/json")
+                return
             if method in lose_request:
                 lose_request.remove(method)
                 if method == "apply_authoritative_command":
@@ -395,8 +410,10 @@ def main():
             page.get_by_role("button", name="Save profile").click()
             expect(page.get_by_role("status")).to_have_text("Profile saved.")
             rpc("set_my_display_preference", {"p_display_preference":"username"}, console)
+            expire_request.add("apply_authoritative_command")
             page.get_by_role("button", name="Column 4, empty").click()
             expect(page.get_by_role("status")).to_contain_text("Could not confirm")
+            assert renewed_accounts == [first]
             observed = firmware("snapshot")
             assert observed["accepted"]
             snapshot = observed["data"]

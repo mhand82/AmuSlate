@@ -90,8 +90,32 @@ async function auth(path, body, token) {
     method: 'POST', headers, body: JSON.stringify(body), credentials: 'omit',
     redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(8000),
   });
-  if (!res.ok) throw new Error('Account service declined the request.');
+  if (!res.ok) {
+    const error = new Error('Account service declined the request.');
+    error.status = res.status;
+    throw error;
+  }
   return res.status === 204 ? null : res.json();
+}
+
+// A 401 arrives before PostgREST executes the RPC. Renew only the current
+// tab's session and resend the same request, including any staged action ID.
+async function fetchWithSession(url, options) {
+  const original = session;
+  const response = await fetch(url, options);
+  if (response.status !== 401 || !original?.refreshToken || original !== session) return response;
+  let data;
+  try {
+    data = await auth('token?grant_type=refresh_token', { refresh_token: original.refreshToken });
+  } catch (error) {
+    if ([400,401,403].includes(error.status)) return response;
+    throw error;
+  }
+  if (original !== session || data?.user?.id !== original.accountId ||
+      !data.access_token || !data.refresh_token) return response;
+  session = { accountId: original.accountId, accessToken: data.access_token, refreshToken: data.refresh_token };
+  return fetch(url, { ...options, headers: { ...options.headers, Authorization: 'Bearer ' + session.accessToken },
+    signal: AbortSignal.timeout(8000) });
 }
 
 // Keep only the acknowledgement ID in this tab. Message text stays in the form
@@ -475,7 +499,7 @@ credentials.onsubmit = event => {
       status.textContent = signup ? 'Check your email for account confirmation, then sign in.' : 'Sign in again.';
       return;
     }
-    session = { accountId: data.user.id, accessToken: data.access_token };
+    session = { accountId: data.user.id, accessToken: data.access_token, refreshToken: data.refresh_token };
     credentials.hidden = true;
     byId('member').hidden = false;
     profile.hidden = true;
@@ -606,7 +630,7 @@ try {
   if (config && new URL(config.origin).origin === config.origin && config.origin.startsWith('https://') &&
       /^sb_publishable_[A-Za-z0-9_-]+$/.test(config.key)) {
     client = new AmuslateOnlineClient({ projectOrigin: config.origin, publishableKey: config.key,
-      getSession: () => session, outbox: await IndexedDbMatchOutbox.open() });
+      getSession: () => session, fetch: fetchWithSession, outbox: await IndexedDbMatchOutbox.open() });
     credentials.hidden = false;
     status.textContent = 'Sign in to open your matches.';
   } else {
