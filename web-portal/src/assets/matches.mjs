@@ -1,4 +1,5 @@
 import { AmuslateOnlineClient, IndexedDbMatchOutbox } from './online-client.mjs';
+import { createSessionFetch } from './session-fetch.mjs';
 
 const byId = id => document.getElementById(id);
 const status = byId('online-status');
@@ -115,32 +116,10 @@ async function auth(path, body, token) {
   return res.status === 204 ? null : res.json();
 }
 
-// A 401 arrives before PostgREST executes the RPC. Renew only the current
-// tab's session and resend the same request, including any staged action ID.
-async function fetchWithSession(url, options) {
-  const original = session;
-  const response = await fetch(url, options);
-  if (response.status !== 401 || !original?.refreshToken || original !== session) return response;
-  // A background board read and a button press can share the same expiring grant.
-  if (options.headers.Authorization === 'Bearer ' + original.accessToken) {
-    original.renewal ??= auth('token?grant_type=refresh_token', { refresh_token: original.refreshToken });
-    let data;
-    try {
-      data = await original.renewal;
-    } catch (error) {
-      if ([400,401,403].includes(error.status)) return response;
-      throw error;
-    } finally {
-      delete original.renewal;
-    }
-    if (original !== session || data?.user?.id !== original.accountId ||
-        !data.access_token || !data.refresh_token) return response;
-    original.accessToken = data.access_token;
-    original.refreshToken = data.refresh_token;
-  }
-  return fetch(url, { ...options, headers: { ...options.headers, Authorization: 'Bearer ' + session.accessToken },
-    signal: AbortSignal.timeout(8000) });
-}
+const fetchWithSession = createSessionFetch({
+  getSession: () => session,
+  renew: refreshToken => auth('token?grant_type=refresh_token', { refresh_token: refreshToken }),
+});
 
 // Keep only the acknowledgement ID in this tab. Message text stays in the form
 // and the server checks ownership and payload when a submission is retried.
