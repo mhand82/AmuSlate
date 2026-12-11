@@ -113,7 +113,7 @@ html, body {
   <div id="viewport-wrap">
     <header class="topbar">
       <div class="tb-group">
-        <span>AMUSLATE � GOMOKU</span>
+        <span>AMUSLATE · GOMOKU</span>
         <span class="badge" id="mode-badge">v1</span>
       </div>
       <div class="tb-group">
@@ -138,13 +138,13 @@ html, body {
       </main>
       <aside class="right-hud">
         <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="gomTurn">BLACK TO MOVE</div></div>
-        <div class="hud-card"><div class="hud-title">BOARD & RULE</div><div id="gomMeta">15x15 � Standard 5+</div></div>
+        <div class="hud-card"><div class="hud-title">BOARD & RULE</div><div id="gomMeta">15×15 · Standard 5+</div></div>
         <div class="hud-card"><div class="hud-title">AI TIER</div><div id="gomAi">Intermediate</div></div>
       </aside>
     </div>
     <div class="modal-backdrop open" id="setupModal">
       <div class="modal-box">
-        <div class="modal-hdr"><span>GOMOKU - SETUP</span><span>13x13 / 15x15 / 19x19</span></div>
+        <div class="modal-hdr"><span>GOMOKU — SETUP</span><span>13×13 / 15×15 / 19×19</span></div>
         <div class="setup-grid">
           <div class="hud-card"><div class="hud-title">MODE & 3-TIER AI</div>
             <div class="opt-group">
@@ -159,9 +159,9 @@ html, body {
           </div>
           <div class="hud-card"><div class="hud-title">BOARD & WIN RULE</div>
             <div class="opt-group">
-              <button class="btn" id="gms13" onclick="setGmSz(13)">13x13</button>
-              <button class="btn active" id="gms15" onclick="setGmSz(15)">15x15</button>
-              <button class="btn" id="gms19" onclick="setGmSz(19)">19x19</button>
+              <button class="btn" id="gms13" onclick="setGmSz(13)">13×13</button>
+              <button class="btn active" id="gms15" onclick="setGmSz(15)">15×15</button>
+              <button class="btn" id="gms19" onclick="setGmSz(19)">19×19</button>
             </div>
             <div class="opt-group" style="margin-top:6px;">
               <button class="btn active" id="gmr-std" onclick="setGmRule('Standard 5+',this)">STANDARD 5+</button>
@@ -246,7 +246,7 @@ function setGmRule(r,el){ gmRule=r; el.parentElement.querySelectorAll('.btn').fo
 function startGom(){
   gmb=Array.from({length:gmSz},()=>Array(gmSz).fill(''));
   gmTurn='b'; gmHist=[]; gmWin=[];
-  document.getElementById('gomMeta').textContent=`${gmSz}x${gmSz} � ${gmRule}`;
+  document.getElementById('gomMeta').textContent=`${gmSz}×${gmSz} · ${gmRule}`;
   document.getElementById('gomAi').textContent=gmMode==='ai'?gmAi:'Two-Player';
   AmuslateShell.closeModal('setupModal'); AmuslateShell.refreshScreen();
   const svg=document.getElementById('gomLines'), step=396/gmSz, off=step/2; let l='';
