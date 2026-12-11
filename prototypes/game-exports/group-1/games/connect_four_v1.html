@@ -110,7 +110,7 @@ html, body {
   <div id="viewport-wrap">
     <header class="topbar">
       <div class="tb-group">
-        <span>AMUSLATE � CONNECT FOUR</span>
+        <span>AMUSLATE · CONNECT FOUR</span>
         <span class="badge" id="mode-badge">V.1</span>
       </div>
       <div class="tb-group">
@@ -133,13 +133,13 @@ html, body {
       <main class="board-zone"><div id="c4Board" class="c4-board"></div></main>
       <aside class="right-hud">
         <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="c4Turn">P1 (DARK)</div></div>
-        <div class="hud-card"><div class="hud-title">TARGET LINE</div><div id="c4Target">4 IN A ROW (7x6)</div></div>
+        <div class="hud-card"><div class="hud-title">TARGET LINE</div><div id="c4Target">4 IN A ROW (7×6)</div></div>
         <div class="hud-card"><div class="hud-title">RULES & INFO</div><div>Tap any column to drop your disc. Connect N horizontally, vertically, or diagonally to win.</div></div>
       </aside>
     </div>
     <div class="modal-backdrop open" id="setupModal">
       <div class="modal-box">
-        <div class="modal-hdr"><span>CONNECT FOUR - SETUP</span><span>CONNECT 4 / 5 / 6</span></div>
+        <div class="modal-hdr"><span>CONNECT FOUR — SETUP</span><span>CONNECT 4 / 5 / 6</span></div>
         <div class="setup-grid">
           <div class="hud-card"><div class="hud-title">PLAY MODE</div>
             <div class="opt-group">
@@ -154,7 +154,7 @@ html, body {
             </div>
           </div>
           <div class="hud-card"><div class="hud-title">GAME INFO</div>
-            <p style="font-size:12px;line-height:1.4;">Adaptive grid scales automatically: 7x6 for 4-in-a-row, 8x7 for 5-in-a-row, and 9x8 for 6-in-a-row.</p>
+            <p style="font-size:12px;line-height:1.4;">Adaptive grid scales automatically: 7×6 for 4-in-a-row, 8×7 for 5-in-a-row, and 9×8 for 6-in-a-row.</p>
           </div>
         </div>
         <div style="display:flex;justify-content:space-between;">
@@ -234,7 +234,7 @@ function startC4(){
   c4Rows = c4N===4?6:(c4N===5?7:8);
   c4Grid = Array.from({length:c4Rows},()=>Array(c4Cols).fill(0));
   c4Turn=1; c4Hist=[]; c4WinCells=[];
-  document.getElementById('c4Target').textContent=`${c4N} IN A ROW (${c4Cols}x${c4Rows})`;
+  document.getElementById('c4Target').textContent=`${c4N} IN A ROW (${c4Cols}×${c4Rows})`;
   AmuslateShell.closeModal('setupModal'); AmuslateShell.refreshScreen(); renderC4();
 }
 function checkWin(g, player){
@@ -268,7 +268,7 @@ function dropCol(col){
   }
   if(c4Hist.length===c4Rows*c4Cols){
     renderC4();
-    document.getElementById('c4EndTitle').textContent='BOARD FULL - DRAW!';
+    document.getElementById('c4EndTitle').textContent='BOARD FULL — DRAW!';
     document.getElementById('c4EndDesc').textContent='No player reached '+c4N+' in a row.';
     AmuslateShell.openModal('endModal'); return;
   }
