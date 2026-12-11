@@ -263,7 +263,17 @@ def main():
         args = {"p_match_id": match}
         assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}' "
                    f"and account_id='{second}' and event_type='invitation' and channel='sms'") == "1"
-        rpc("accept_match_invitation", args, console)
+        alert_count = (f"select count(*) from private.human_game_alert_events where match_id='{match}' "
+                       f"and account_id='{second}' and event_type='invitation'")
+        rpc("set_my_human_game_alert", {"p_event":"invitation","p_channel":"email","p_enabled":True}, console)
+        # A later opt-in does not add a duplicate for an invitation already staged by SMS.
+        assert sql(alert_count) == "1"
+        acceptance = rpc("accept_match_invitation", args, console)
+        assert rpc("accept_match_invitation", args, console) == acceptance
+        assert sql(alert_count) == "0"
+        preferences = rpc("get_my_human_game_alerts", {}, console)
+        assert {"event":"invitation","channel":"sms"} in preferences
+        assert {"event":"invitation","channel":"email"} in preferences
         stale_start = {**args, "p_action_id": str(uuid4()), "p_expected_version": 1}
         rpc("start_authoritative_match", stale_start, player, status=409, code="40001")
         page.get_by_role("button", name="Refresh matches").click()

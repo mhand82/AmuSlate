@@ -63,7 +63,12 @@ language plpgsql security definer set search_path='' as $$
 declare recipient uuid;
 begin
   if tg_table_name='match_players' then
-    if new.status='invited' and not new.is_ai then
+    if tg_op='UPDATE' then
+      if old.status='invited' and new.status<>'invited' then
+        delete from private.human_game_alert_events
+        where match_id=old.match_id and account_id=old.user_id and event_type='invitation';
+      end if;
+    elsif new.status='invited' and not new.is_ai then
       perform private.stage_human_game_alert(new.match_id,new.user_id,'invitation',new.seat_index::text);
     end if;
   elsif tg_table_name='match_messages' then
@@ -85,7 +90,7 @@ begin
   end if;
   return null;
 end $$;
-create trigger stage_invitation after insert on public.match_players for each row execute function private.stage_human_game_events();
+create trigger stage_invitation after insert or update of status on public.match_players for each row execute function private.stage_human_game_events();
 create trigger stage_message after insert on public.match_messages for each row execute function private.stage_human_game_events();
 create trigger stage_match_event after update of status,active_seat on public.matches for each row execute function private.stage_human_game_events();
 revoke all on function private.stage_human_game_alert(uuid,uuid,text,text),private.stage_human_game_events(),
