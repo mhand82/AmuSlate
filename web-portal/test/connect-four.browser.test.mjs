@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { spawnSync, spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const chrome = ['google-chrome', 'chromium'].find(name =>
+const configuredChrome = process.env.AMUSLATE_CHROME;
+const chrome = configuredChrome && existsSync(configuredChrome) ? configuredChrome :
+  ['google-chrome', 'chromium'].find(name =>
   spawnSync(name, ['--version'], { stdio: 'ignore' }).status === 0);
 
 async function play() {
