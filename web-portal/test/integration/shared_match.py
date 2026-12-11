@@ -766,8 +766,9 @@ def main():
             older_chat.click()
             expect(page.get_by_role("status")).to_contain_text("Could not confirm")
             expect(page.locator("#messages li")).to_have_count(50)
-            older_chat.click()
+            older_chat.press("Enter")
             expect(page.locator("#messages li")).to_have_count(55)
+            expect(page.locator("#messages li").first).to_be_focused()
             expect(older_chat).to_be_hidden()
             assert page.locator("#messages li").all_text_contents() == ["You · A message before the busy conversation"] + [
                 f"console_river · Later reply {i}" for i in range(54)]
@@ -904,6 +905,15 @@ def main():
             page.get_by_role("button", name="Send", exact=True).click()
             expect(page.locator("#messages li").last).to_have_text("You · " + full_message)
             assert firmware("messages")["data"][-1]["body"] == full_message
+            # A legitimate unbroken message must wrap inside a phone-width match room.
+            unbroken = "a" * 240
+            composer.fill(unbroken)
+            page.get_by_role("button", name="Send", exact=True).click()
+            expect(page.locator("#messages li").last).to_have_text("You · " + unbroken)
+            for width in (320,390):
+                page.set_viewport_size({"width":width,"height":700})
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                assert page.locator("#messages li").last.evaluate("row=>row.scrollWidth <= row.clientWidth")
             staged = firmware("cancel", version=5, loseResponse=True)
             assert staged["retry"]
             ended = firmware("retry")

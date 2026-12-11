@@ -70,21 +70,24 @@ function accepted(result) {
 async function task(work, focusBoard = false) {
   if (busy) return;
   const origin = document.activeElement;
-  const keyboardMatchAction = focusBoard && origin?.matches(':focus-visible');
+  const keyboardAction = origin?.matches(':focus-visible');
+  let nextFocus;
   busy = true;
   taskGeneration++;
   byId('member').inert = true;
   credentials.inert = true;
-  try { await work(); }
+  try { nextFocus = await work(); }
   catch (error) { status.textContent = error.message; }
   finally {
     byId('member').inert = false;
     credentials.inert = false;
     busy = false;
-    if (keyboardMatchAction && (document.activeElement === document.body || document.activeElement === origin)) {
-      const target = !session ? credentials.elements.email : byId('arena').hidden ? byId('refresh') :
+    if (keyboardAction && (document.activeElement === document.body || document.activeElement === origin)) {
+      let target = nextFocus instanceof HTMLElement ? nextFocus : origin;
+      if (!session) target = credentials.elements.email;
+      else if (focusBoard) target = byId('arena').hidden ? byId('refresh') :
         byId('online-board').querySelector('button:enabled') ?? byId('retry');
-      target.focus();
+      if (target?.isConnected && target.getClientRects().length) target.focus();
     }
   }
 }
@@ -342,6 +345,9 @@ async function reconnect(id) {
     prependMessages(rows);
     earliest = rows[0];
     status.textContent = rows.length ? 'Older messages loaded.' : 'You reached the first message.';
+    const first = byId('messages').firstElementChild;
+    if (first) first.tabIndex = -1;
+    return first;
   });
   if (snapshot.status !== 'active' || !opponent) composer.value = '';
   byId('send-message').hidden = chatUnavailable || snapshot.status !== 'active' || !opponent;
