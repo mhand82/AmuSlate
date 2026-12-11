@@ -1,5 +1,6 @@
 // A single host process stands in for a powered-on console. Pairing secrets stay in RAM.
 #include "device_pairing_client.h"
+#include "HTTPClient.h"
 #include <ArduinoJson.h>
 #include <iostream>
 #include <string>
@@ -27,9 +28,9 @@ public:
 };
 }
 
-int runDeviceSession(bool& loseResponse) {
+int runDeviceSession(bool& loseResponse, const char* ca) {
     MemoryStore store;
-    DevicePairingClient device("http://127.0.0.1:3107", "fixture", "", store);
+    DevicePairingClient device(testOrigin, "fixture", ca, store);
     std::string line;
     while (std::getline(std::cin, line)) {
         JsonDocument input, output;

@@ -41,7 +41,7 @@ jobs:
           sudo apt-get install -y libmbedtls-dev libcurl4-openssl-dev
           network=reference/firmware/src/network
           g++ -std=c++17 -Wall -Wextra -Ifirmware/test/host_match/include -Iarduino-json/src -I"$network" \
-            firmware/test/host_match/host_match.cpp firmware/test/host_match/device_session.cpp "$network/device_pairing_client.cpp" \
+            firmware/test/host_match/{host_match,host_http,device_session}.cpp "$network/supabase_https.cpp" "$network/device_pairing_client.cpp" \
             "$network/authoritative_match_client.cpp" "$network/online_identifiers.cpp" \
             -lmbedcrypto -lcurl -o "$RUNNER_TEMP/amuslate-host-match"
       - uses: denoland/setup-deno@v2

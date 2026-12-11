@@ -19,6 +19,8 @@ from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
 
+from console_tls import console_tls
+
 sys.path.insert(0, str(Path("reference/supabase/tests").resolve()))
 from authoritative_api_http import (ACCOUNT_FUNCTIONS, CLIENT_FUNCTIONS, request, rpc,
                                     sql, token, wait_for_postgrest)
@@ -55,9 +57,9 @@ def main():
 
     handler = partial(SimpleHTTPRequestHandler, directory="web-portal/dist")
     binary = Path(os.environ["RUNNER_TEMP"]) / "amuslate-host-match"
-    with (ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw,
+    with (console_tls(binary) as console_env, ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw,
           subprocess.Popen([binary, "--device"], stdin=subprocess.PIPE,
-                           stdout=subprocess.PIPE, text=True) as device_process):
+                           stdout=subprocess.PIPE, text=True, env=console_env) as device_process):
         def device_command(operation, **fields):
             device_process.stdin.write(json.dumps({"operation":operation, **fields}) + "\n")
             device_process.stdin.flush()
@@ -412,7 +414,7 @@ def main():
                 result = subprocess.run([Path(os.environ["RUNNER_TEMP"]) / "amuslate-host-match"],
                     input=json.dumps({"account": second, "bearer": console, "match": match,
                                       "operation": operation, **fields}),
-                    cwd=flash, text=True, capture_output=True, check=True, timeout=15)
+                    cwd=flash, text=True, capture_output=True, check=True, timeout=15, env=console_env)
                 return json.loads(result.stdout)
 
             # Change each player's own preference and read the labels through both clients.
@@ -457,7 +459,7 @@ def main():
             stale = firmware("move", version=3, column=1)
             if stale["httpStatus"] != 409 or not stale["refresh"] or stale["cleared"]:
                 print(f"::error::Stale move returned HTTP {stale['httpStatus']} "
-                      f"with code {stale['responseCode']} and retry={stale['retry']}.")
+                      f"with retry={stale['retry']}.")
                 raise AssertionError("Console failed to classify the stale move")
             assert firmware("snapshot")["data"] == snapshot
             assert not firmware("discard", action=str(uuid4()))["cleared"]
