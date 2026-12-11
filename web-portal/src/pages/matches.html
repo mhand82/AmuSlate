@@ -10,6 +10,32 @@
   </form>
   <div id="member" hidden>
     <button id="logout" class="button secondary-button">Sign out</button>
+    <details id="beta-feedback" class="sheet" hidden>
+      <summary>Leave beta feedback</summary>
+      <form id="beta-feedback-form">
+        <p>Your feedback goes to the Amuslate site owner.</p>
+        <label>Category <select name="category" required>
+          <option value="">Choose a category</option>
+          <option>Gameplay</option>
+          <option>Controls and interface</option>
+          <option>Options and settings</option>
+          <option>Website design</option>
+          <option>Account and online play</option>
+          <option>General comments</option>
+        </select></label>
+        <label>Game (optional) <input name="game" maxlength="100"></label>
+        <label>Comments <textarea name="comment" rows="5" maxlength="2000" required></textarea></label>
+        <label><input name="followUp" type="checkbox"> Share my account email with the owner for follow-up</label>
+        <button class="button">Send feedback</button>
+        <p id="beta-feedback-status" role="status"></p>
+      </form>
+    </details>
+    <section id="beta-inbox" class="sheet" aria-labelledby="beta-inbox-heading" hidden>
+      <h2 id="beta-inbox-heading">Beta feedback inbox</h2>
+      <button class="button secondary-button" id="beta-inbox-refresh" type="button">Refresh feedback</button>
+      <ol id="beta-inbox-items" style="overflow-wrap: anywhere"></ol>
+      <button class="button secondary-button" id="beta-inbox-older" type="button" hidden>Load older feedback</button>
+    </section>
     <section class="sheet">
       <h2>My matches</h2>
       <button id="refresh" class="button secondary-button">Refresh matches</button>

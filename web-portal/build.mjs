@@ -4,11 +4,13 @@ const source = new URL('./src/', import.meta.url);
 const output = new URL('./dist/', import.meta.url);
 const read = (path) => readFile(new URL(path, source), 'utf8');
 const layout = await read('layout.html');
+const inviteOnly = process.env.AMUSLATE_PREVIEW_INVITE_ONLY === '1';
 const pages = [
   { file: 'index.html', title: 'Make room for play', description: 'Meet Amuslate, a portable E-ink tabletop game console, and explore its browser companion.' },
   { file: 'player.html', title: 'Game library', description: 'Browse and play the 29 local Amuslate games.' },
   { file: 'matches.html', title: 'Online matches', description: 'Open a shared Amuslate match and manage your player profile.' },
   { file: 'admin.html', title: 'Catalog administration', description: 'Open the Amuslate site owner’s catalog controls.' },
+  { file: 'beta-invite.html', title: 'Accept a beta invitation', description: 'Set up your Amuslate beta account.' },
 ];
 
 await mkdir(output, { recursive: true });
@@ -30,11 +32,12 @@ console.log(`Built ${pages.length} pages in web-portal/dist.`);
 const origin = process.env.AMUSLATE_PREVIEW_AUTH_ORIGIN;
 const key = process.env.AMUSLATE_PREVIEW_PUBLISHABLE_KEY;
 let services = null;
+if (inviteOnly && (!origin || !key)) throw new Error('The invite-only build needs an isolated account service');
 if (origin || key) {
   const url = new URL(origin);
   if (url.protocol !== 'https:' || url.origin !== origin || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key ?? '')) {
     throw new Error('Expected a bare HTTPS origin and a publishable preview key');
   }
-  services = { origin, key };
+  services = { origin, key, ...(inviteOnly && { inviteOnly }) };
 }
 await writeFile(new URL('assets/preview-services.json', output), JSON.stringify(services));

@@ -227,6 +227,16 @@ export class AmuslateOnlineClient {
     return result.status === "accepted" && !Array.isArray(result.data) ? { status: "retry" } : result;
   }
 
+  submitBetaFeedback(id, { category, game, comment, followUp }) {
+    return this.#rpc("submit_beta_feedback", {
+      p_request_id: id, p_category: category, p_game: game, p_comment: comment, p_follow_up: followUp,
+    });
+  }
+
+  listBetaFeedback(before = null) {
+    return this.#rpc("list_beta_feedback", { p_before: before });
+  }
+
   catalogControls() {
     return this.#rpc("get_my_catalog_controls", {});
   }

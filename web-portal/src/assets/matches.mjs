@@ -6,7 +6,7 @@ const credentials = byId('credentials');
 const profile = byId('profile');
 const matchPageSize = 10;
 let nextMatchPage, nextLobbyPage;
-let pendingMessage;
+let pendingMessage, pendingFeedback, feedbackCursor;
 let watchTimer, watching = false, taskGeneration = 0;
 let composerMatchId;
 let config, session, client, match, registered = false, busy = false;
@@ -35,6 +35,14 @@ function signOut() {
   nextMatchPage = null;
   byId('older-matches').hidden = true;
   pendingMessage = null;
+  pendingFeedback = null;
+  feedbackCursor = null;
+  byId('beta-feedback-form').reset();
+  byId('beta-feedback').open = false;
+  byId('beta-feedback-status').textContent = '';
+  byId('beta-inbox-items').replaceChildren();
+  byId('beta-inbox').hidden = true;
+  byId('beta-inbox-older').hidden = true;
   session = null;
   credentials.reset();
   profile.reset();
@@ -598,6 +606,7 @@ async function loadProfile() {
 credentials.onsubmit = event => {
   event.preventDefault();
   const signup = event.submitter?.value === 'signup';
+  if (signup && config?.inviteOnly) return;
   task(async () => {
     const password = credentials.elements.password.value;
     credentials.elements.password.value = '';
@@ -614,8 +623,71 @@ credentials.onsubmit = event => {
     await loadAlertPreferences();
     await loadOwnerControls();
     await list();
+    if (config.inviteOnly) await loadBetaInbox();
   });
 };
+byId('beta-feedback-form').onsubmit = event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  task(async () => {
+    const messageStatus = byId('beta-feedback-status');
+    const { category, game, comment, followUp } = form.elements;
+    const report = {
+      category: category.value, game: game.value.trim() || null,
+      comment: comment.value.trim(), followUp: followUp.checked,
+    };
+    if (!report.comment) {
+      messageStatus.textContent = 'Enter a comment before sending feedback.';
+      return;
+    }
+    const payload = JSON.stringify(report);
+    if (pendingFeedback?.payload !== payload) pendingFeedback = { payload, id: crypto.randomUUID() };
+    const receipt = await client.submitBetaFeedback(pendingFeedback.id, report);
+    if (receipt.status === 'sign-in') {
+      signOut();
+      status.textContent = 'Sign in again to leave feedback.';
+      return;
+    }
+    if (receipt.status === 'accepted' && receipt.data === pendingFeedback.id) {
+      form.reset();
+      pendingFeedback = null;
+      messageStatus.textContent = 'Feedback sent. Thank you!';
+    } else {
+      messageStatus.textContent = 'Feedback was not confirmed. Try sending it again.';
+    }
+  });
+};
+
+async function loadBetaInbox(older = false) {
+  const result = await client.listBetaFeedback(older ? feedbackCursor : null);
+  if (result.status === 'access-denied') {
+    byId('beta-inbox').hidden = true;
+    byId('beta-inbox-items').replaceChildren();
+    return;
+  }
+  if (older || !byId('beta-inbox').hidden) {
+    if (result.status !== 'accepted') accepted(result);
+  }
+  if (result.status !== 'accepted') return;
+  const list = byId('beta-inbox-items');
+  if (!older) list.replaceChildren();
+  for (const report of result.data) {
+    const item = document.createElement('li');
+    const title = document.createElement('strong');
+    title.textContent = report.category + (report.game ? ' · ' + report.game : '');
+    const detail = document.createElement('p');
+    detail.textContent = report.comment;
+    const date = new Date(report.submitted_at).toLocaleString();
+    item.append(title, detail, date + (report.contact ? ' · Follow-up: ' + report.contact : ''));
+    list.append(item);
+  }
+  feedbackCursor = result.data.at(-1)?.id ?? null;
+  byId('beta-inbox-older').hidden = result.data.length < 25;
+  byId('beta-inbox').hidden = false;
+}
+
+byId('beta-inbox-refresh').onclick = () => task(loadBetaInbox);
+byId('beta-inbox-older').onclick = () => task(() => loadBetaInbox(true));
 byId('quick-replies').onclick = event => {
   if (!event.target.matches('button')) return;
   const input = byId('send-message').elements.body;
@@ -745,8 +817,10 @@ try {
       /^sb_publishable_[A-Za-z0-9_-]+$/.test(config.key)) {
     client = new AmuslateOnlineClient({ projectOrigin: config.origin, publishableKey: config.key,
       getSession: () => session, fetch: fetchWithSession, outbox: await IndexedDbMatchOutbox.open() });
+    credentials.querySelector('[value="signup"]').hidden = Boolean(config.inviteOnly);
+    byId('beta-feedback').hidden = !config.inviteOnly;
     credentials.hidden = false;
-    status.textContent = 'Sign in to open your matches.';
+    status.textContent = config.inviteOnly ? 'Sign in with your invited beta account.' : 'Sign in to open your matches.';
   } else {
     status.textContent = 'Account services are offline in this preview. Local games are available.';
   }

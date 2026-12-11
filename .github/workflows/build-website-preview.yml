@@ -2,7 +2,7 @@ name: Build Amuslate website preview
 
 on:
   push:
-    branches: [preview/amuslate-website]
+    branches: [preview/amuslate-website, preview/amuslate-beta]
     paths:
       - 'web-portal/**'
       - '.github/workflows/build-website-preview.yml'

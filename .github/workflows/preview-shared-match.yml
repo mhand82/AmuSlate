@@ -1,7 +1,7 @@
 name: Browser and console match contract
 on:
   push:
-    branches: [preview/amuslate-website]
+    branches: [preview/amuslate-website, preview/amuslate-beta]
     paths: ['firmware/test/host_match/**', 'supabase/review-drafts/preview_*.sql', 'web-portal/**', '.github/workflows/preview-shared-match.yml']
 permissions:
   contents: read
@@ -62,7 +62,9 @@ jobs:
           python -m pip install playwright==1.59.0
           export AMUSLATE_TEST_POSTGREST_SECRET="$(openssl rand -hex 32)"
           psql -v ON_ERROR_STOP=1 -c 'create schema auth'
-          docker run --rm -d --name preview-auth --network host \
+          run_auth() {
+            docker run --rm -d --name preview-auth --network host \
+            -e GOTRUE_DISABLE_SIGNUP="$1" -e GOTRUE_JWT_ADMIN_ROLES=service_role \
             -e GOTRUE_API_HOST=127.0.0.1 -e GOTRUE_API_PORT=9999 \
             -e API_EXTERNAL_URL=http://127.0.0.1:9999 -e GOTRUE_SITE_URL=http://127.0.0.1 \
             -e GOTRUE_DB_DRIVER=postgres \
@@ -71,6 +73,8 @@ jobs:
             -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true \
             -e GOTRUE_MAILER_AUTOCONFIRM=true -e GOTRUE_RATE_LIMIT_EMAIL_SENT=100 \
             supabase/gotrue:v2.177.0
+          }
+          run_auth false
           trap 'docker stop preview-auth >/dev/null' EXIT
           curl --retry 30 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:9999/health
           bash web-portal/test/integration/bootstrap.sh
@@ -88,6 +92,13 @@ jobs:
           trap 'kill "$edge_pid" 2>/dev/null || true; docker stop preview-api preview-auth >/dev/null' EXIT
           curl --retry 30 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:3107/health
           python web-portal/test/integration/shared_match.py
+          docker stop preview-auth
+          run_auth true
+          curl --retry 30 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:9999/health
+          AMUSLATE_PREVIEW_AUTH_ORIGIN=https://fixture.invalid \
+            AMUSLATE_PREVIEW_PUBLISHABLE_KEY=sb_publishable_test \
+            AMUSLATE_PREVIEW_INVITE_ONLY=1 node web-portal/build.mjs
+          python web-portal/test/integration/beta_browser.py
       - name: Open all 29 games and exercise offline controls on a phone viewport
         if: success() || failure()
         run: python web-portal/test/integration/catalog_browser.py

@@ -25,3 +25,19 @@ If Chrome is installed outside your shell's search path, set `AMUSLATE_CHROME` t
 The browser and console workflow builds a separate account-enabled site and runs GoTrue, PostgREST and PostgreSQL on the runner. It applies the pinned development SQL contracts and the preview review drafts to this disposable database. The workflow also opens all 29 game pages in Chromium. The firmware integration compiles the pinned `AuthoritativeMatchClient` and identifier routines with ArduinoJson. Host files stand in for LittleFS flash. The pinned firmware transport runs over certificate-verified loopback HTTPS using libcurl. Tests reject an unrelated certificate, oversized responses and excessive JSON nesting. This exercises command serialization, durable retries and acknowledgements. The ESP32 Wi-Fi/TLS stack, physical flash, touch and panel refresh still require a console.
 
 Account-enabled builds use `AMUSLATE_PREVIEW_AUTH_ORIGIN` and `AMUSLATE_PREVIEW_PUBLISHABLE_KEY`. CI supplies an isolated origin and a public fixture key. Public artifacts use the default offline configuration.
+
+## Private browser beta
+
+Use a separate beta host and isolated account database. Protect the beta host with the tester email allowlist. In the beta account service, leave email/password sign-in enabled and disable public signup and anonymous sign-in. Apply the pinned match contracts and preview drafts in the order used by `test/integration/bootstrap.sh` **only in the isolated database**. Assign the owner through the existing trusted database operation for `private.preview_site_owner`.
+
+Build the site with `AMUSLATE_PREVIEW_AUTH_ORIGIN` and `AMUSLATE_PREVIEW_PUBLISHABLE_KEY` for the isolated service, plus `AMUSLATE_PREVIEW_INVITE_ONLY=1`. Serve `web-portal/dist/` over HTTPS. The beta option removes the general signup button. The account service enforces the signup restriction. The default CI artifact remains an offline preview.
+
+From a trusted terminal, supply the following beta-only values through environment variables and run `node web-portal/scripts/beta-invite.mjs tester@example.com`.
+
+- `AMUSLATE_BETA_SITE_ORIGIN` is the private site's HTTPS origin.
+- `AMUSLATE_BETA_AUTH_ORIGIN` and `AMUSLATE_BETA_PUBLISHABLE_KEY` point to the same isolated account service as the build.
+- `AMUSLATE_BETA_ADMIN_KEY` is the isolated service's server-side service-role credential. Keep it out of the static build and CI logs.
+
+The script prints one private link and sends no email. Give that link only to the intended tester. Opening the link shows the password form. Submitting it consumes the one-time invitation. The tester can then sign in, set a display name and leave feedback from Online matches. Only the site owner can read the inbox. A tester's account email appears on a report only if the tester opts in to follow-up.
+
+Before inviting the group, rehearse with two disposable accounts on iPhone Safari and Android Chrome. Verify invite and sign-in, an online Connect Four invitation and move, resuming after sign-in, and an owner-visible feedback report. Keep email/SMS game notification delivery disabled for this round.
