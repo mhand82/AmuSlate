@@ -78,9 +78,11 @@ int main(int argc, char** argv) {
     else if (operation == "move") {
         loseResponse = input["loseResponse"] | false;
         client.submit(session, match, MatchAction::Move, input["version"], input["column"], result);
-    } else if (operation == "quit") {
+    } else if (operation == "start" || operation == "quit" || operation == "cancel") {
         loseResponse = input["loseResponse"] | false;
-        client.submit(session, match, MatchAction::Quit, input["version"], -1, result);
+        const auto kind = operation == "start" ? MatchAction::Start :
+                          operation == "quit" ? MatchAction::Quit : MatchAction::Cancel;
+        client.submit(session, match, kind, input["version"], -1, result);
     } else return 3;
     JsonDocument output;
     output["httpStatus"] = result.httpStatus;

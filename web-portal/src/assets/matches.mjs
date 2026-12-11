@@ -22,6 +22,7 @@ function clearMatch(retainComposer = false) {
   byId('arena').hidden = true;
   byId('online-board').replaceChildren();
   byId('turn-info').textContent = '';
+  byId('disc-seats').textContent = '';
 }
 
 function signOut() {
@@ -249,6 +250,8 @@ async function reconnect(id) {
   const entry = byId('match-' + id);
   if (entry) entry.textContent = matchLabel(snapshot);
   const seat = index => snapshot.seats.find(s => s.seat_index === index)?.display_name ?? 'Player ' + (index + 1);
+  byId('disc-seats').textContent = ['Dark', 'Light'].map((color, index) =>
+    color + ' · ' + seat(index) + (snapshot.your_seat === index ? ' (you)' : '')).join(' / ');
   byId('turn-info').textContent = snapshot.status === 'active' ? seat(snapshot.active_seat) + ' to play.'
     : state.outcome === 'win' ? seat(state.winner_seat) + ' wins.'
     : state.outcome === 'draw' ? 'Draw.' : 'Match ' + snapshot.status + '.';

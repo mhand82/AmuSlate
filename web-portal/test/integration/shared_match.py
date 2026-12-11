@@ -336,6 +336,7 @@ def main():
             expect(page.locator("#turn-info")).to_have_text("Robin Vale to play.")
             expect(page.get_by_label("Match messages")).to_contain_text("Robin Moss · Your move!")
             named = firmware("snapshot")["data"]
+            expect(page.get_by_label("Drop a disc")).to_have_accessible_description("Dark · Robin Vale (you) / Light · Robin Moss")
             assert [seat["display_name"] for seat in named["seats"]] == ["Robin Vale","Robin Moss"]
             assert rpc("find_player_by_username", {"p_username":"online_robin"}, console) == {
                 "account_id": first, "username":"online_robin"}
@@ -606,6 +607,37 @@ def main():
             expect(page.locator("#arena")).to_be_hidden()
             expect(page.get_by_role("button", name="Reconnect previous match")).to_be_hidden()
             assert firmware("snapshot")["data"]["public_state"]["history"] == []
+            # Reverse the seats. Only the host can start or end this match.
+            match = rpc("create_match", {"p_action_id":str(uuid4()), "p_game_id":"connect_four",
+                        "p_game_mode":"online", "p_invited_users":[first]}, console)["match_id"]
+            page.get_by_role("button", name="Refresh matches").click()
+            page.get_by_role("button", name="Accept invitation").click()
+            expect(page.locator("#lobbies")).to_contain_text("Waiting for the other player")
+            staged = firmware("start", version=2, loseResponse=True)
+            assert staged["retry"]
+            begun = firmware("retry")
+            assert begun["accepted"] and begun["action"] == staged["action"] and begun["data"]["version"] == 3
+            page.get_by_role("button", name="Refresh matches").click()
+            page.locator("#match-" + match).click()
+            board = page.get_by_label("Drop a disc")
+            expect(board).to_have_accessible_description("Dark · console_river / Light · online_robin (you)")
+            expect(board.get_by_role("button", name="Column 1, empty")).to_be_disabled()
+            expect(page.get_by_role("button", name="End for everyone")).to_be_hidden()
+            rpc("cancel_authoritative_match", {"p_match_id":match, "p_action_id":str(uuid4()),
+                "p_expected_version":3}, player, status=403, code="42501")
+            assert firmware("move", version=3, column=2)["accepted"]
+            page.get_by_role("button", name="Reconnect to match").click()
+            board.get_by_role("button", name="Column 3, dark").click()
+            expect(board.get_by_role("button", name="Column 3, dark, light")).to_be_disabled()
+            view = firmware("snapshot")["data"]
+            assert view["your_seat"] == 0 and view["public_state"]["history"] == [2,2]
+            staged = firmware("cancel", version=5, loseResponse=True)
+            assert staged["retry"]
+            ended = firmware("retry")
+            assert ended["accepted"] and ended["action"] == staged["action"] and ended["data"]["version"] == 6
+            page.get_by_role("button", name="Reconnect to match").click()
+            expect(page.locator("#turn-info")).to_have_text("Match cancelled.")
+            assert board.locator("button:disabled").count() == 7
         rpc("revoke_device_pairing", {"p_device_id": device}, console, status=403, code="42501")
         page.once("dialog", lambda dialog: dialog.dismiss())
         kitchen.get_by_role("button", name="Unpair console").click()

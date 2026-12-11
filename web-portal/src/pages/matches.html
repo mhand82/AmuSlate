@@ -25,7 +25,8 @@
       <article id="arena" hidden>
         <h3>Connect Four</h3>
         <p id="turn-info" aria-live="polite" aria-atomic="true"></p>
-        <div id="online-board" role="group" aria-label="Drop a disc"></div>
+        <p id="disc-seats"></p>
+        <div aria-describedby="disc-seats" id="online-board" role="group" aria-label="Drop a disc"></div>
         <button id="retry" class="button secondary-button">Reconnect to match</button>
         <div class="match-actions">
           <button id="quit-match" type="button" hidden>Leave match</button>
