@@ -17,6 +17,7 @@ create table private.human_game_alert_events (
     references private.human_game_alert_preferences on delete cascade,
   primary key(account_id,event_type,channel,match_id,event_key)
 );
+create index human_game_alerts_by_match on private.human_game_alert_events(match_id,event_type);
 alter table private.human_game_alert_preferences enable row level security;
 alter table private.human_game_alert_events enable row level security;
 revoke all on private.human_game_alert_preferences,private.human_game_alert_events from public,anon,authenticated,service_role;
@@ -64,7 +65,10 @@ declare recipient uuid;
 begin
   if tg_table_name='match_players' then
     if tg_op='UPDATE' then
-      if old.status='invited' and new.status<>'invited' then
+      if new.is_ai and not old.is_ai then
+        -- The remaining player now faces an AI. Neither seat has a pending human-game alert.
+        delete from private.human_game_alert_events where match_id=new.match_id;
+      elsif old.status='invited' and new.status<>'invited' then
         delete from private.human_game_alert_events
         where match_id=old.match_id and account_id=old.user_id and event_type='invitation';
       end if;
@@ -79,6 +83,9 @@ begin
   elsif old.status='pending' and new.status='cancelled' then
     delete from private.human_game_alert_events where match_id=new.id and event_type='invitation';
   elsif new.engine_id is not null then
+    if old.status='active' and (new.status<>'active' or old.active_seat is distinct from new.active_seat) then
+      delete from private.human_game_alert_events where match_id=new.id and event_type='your_turn';
+    end if;
     if new.status='active' and (old.status<>new.status or old.active_seat is distinct from new.active_seat) then
       select user_id into recipient from public.match_players where match_id=new.id and seat_index=new.active_seat;
       perform private.stage_human_game_alert(new.id,recipient,'your_turn',new.version::text);
@@ -90,7 +97,7 @@ begin
   end if;
   return null;
 end $$;
-create trigger stage_invitation after insert or update of status on public.match_players for each row execute function private.stage_human_game_events();
+create trigger stage_invitation after insert or update of status,is_ai on public.match_players for each row execute function private.stage_human_game_events();
 create trigger stage_message after insert on public.match_messages for each row execute function private.stage_human_game_events();
 create trigger stage_match_event after update of status,active_seat on public.matches for each row execute function private.stage_human_game_events();
 revoke all on function private.stage_human_game_alert(uuid,uuid,text,text),private.stage_human_game_events(),

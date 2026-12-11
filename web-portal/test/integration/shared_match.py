@@ -525,7 +525,8 @@ def main():
             expect(composer).to_have_value("Still typing")
             assert len(commands) == 2 and commands[0] == commands[1]
             assert rpc("get_authoritative_match", args, console)["public_state"]["history"] == [3, 3]
-            assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}' and account_id='{first}'") == "2"
+            assert sql(f"select event_key from private.human_game_alert_events where match_id='{match}' "
+                       f"and account_id='{first}' and event_type='your_turn' and channel='email'") == "5"
             lose_response.update(["set_my_human_game_alert", "get_my_human_game_alerts"])
             turn_email.uncheck()
             expect(page.get_by_role("status")).to_contain_text("Could not confirm the change")
@@ -624,11 +625,18 @@ def main():
             page.get_by_role("button", name="Connect Four · active", exact=False).click()
             page.get_by_role("button", name="Column 4, empty").click()
             expect(page.locator("#turn-info")).to_have_text("console_river to play.")
+            composer.fill("See you next turn")
+            page.get_by_role("button", name="Send", exact=True).click()
+            expect(page.locator("#messages li").last).to_have_text("You · See you next turn")
+            assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}' "
+                       f"and account_id='{second}' and event_type='message'") == "1"
             lost_quit = firmware("quit", version=4, loseResponse=True)
             assert lost_quit["retry"]
             recovered = firmware("retry")
             assert recovered["cleared"] and recovered["action"] == lost_quit["action"]
             assert firmware("snapshot")["accessDenied"]
+            assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}'") == "0"
+            assert {"event":"message","channel":"email"} in rpc("get_my_human_game_alerts", {}, console)
             rpc("read_my_match_messages", args, console, status=403, code="42501")
             rpc("set_my_human_game_alert", {"p_event": "your_turn", "p_channel": "email", "p_enabled": True}, player)
             sql(f"select private.execute_authoritative_ai_turn('{match}',5)")
@@ -637,7 +645,7 @@ def main():
             composer.fill("Are you still there?")
             page.get_by_role("button", name="Send", exact=True).click()
             expect(page.get_by_role("status")).to_contain_text("closed to new messages")
-            assert rpc("read_my_match_messages", args, player) == []
+            assert [row["body"] for row in rpc("read_my_match_messages", args, player)] == ["See you next turn"]
             expect(page.locator("#turn-info")).to_have_text("online_robin to play.")
             expect(page.get_by_label("Message", exact=True)).to_be_hidden()
             page.once("dialog", lambda dialog: dialog.accept())
