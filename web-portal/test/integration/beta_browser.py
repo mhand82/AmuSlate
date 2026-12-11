@@ -63,15 +63,17 @@ def main():
         Thread(target=auth_proxy.serve_forever, daemon=True).start()
         Thread(target=portal.serve_forever, daemon=True).start()
 
-        invite = subprocess.run(
+        generated = subprocess.run(
             ["node", "web-portal/scripts/beta-invite.mjs", "beta-tester@example.test"],
             env={**os.environ, "NODE_EXTRA_CA_CERTS": str(cert),
                  "AMUSLATE_BETA_SITE_ORIGIN": "https://beta.fixture.invalid",
                  "AMUSLATE_BETA_AUTH_ORIGIN": f"https://127.0.0.1:{auth_proxy.server_port}",
                  "AMUSLATE_BETA_PUBLISHABLE_KEY": "sb_publishable_test",
                  "AMUSLATE_BETA_ADMIN_KEY": token(uuid4(), "service_role")},
-            check=True, capture_output=True, text=True, timeout=20,
-        ).stdout.strip().removeprefix("https://beta.fixture.invalid")
+            capture_output=True, text=True, timeout=20,
+        )
+        assert generated.returncode == 0, generated.stderr
+        invite = generated.stdout.strip().removeprefix("https://beta.fixture.invalid")
         assert invite.startswith("/beta-invite.html#invite=")
         browser = pw.chromium.launch(executable_path=shutil.which("google-chrome"))
         context = browser.new_context(viewport={"width": 320, "height": 700})

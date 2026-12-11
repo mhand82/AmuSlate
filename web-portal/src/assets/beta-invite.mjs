@@ -12,7 +12,7 @@ async function start() {
     status.textContent = 'Beta invitations are unavailable on this build.';
     return;
   }
-  if (!/^[a-f0-9]{64}$/.test(tokenHash ?? '')) {
+  if (!/^[A-Za-z0-9_-]{32,128}$/.test(tokenHash ?? '')) {
     status.textContent = 'Open the private invitation link you received.';
     return;
   }

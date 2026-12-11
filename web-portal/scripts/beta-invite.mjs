@@ -11,8 +11,7 @@ async function generateInvite() {
       [origin, site].some(value => !value?.startsWith('https://') || new URL(value).origin !== value)) {
     throw new Error('Set the isolated beta site and Auth origins, publishable and admin keys, then supply one tester email.');
   }
-  // A disabled signup endpoint must report signup_disabled. A gateway error
-  // or rate-limit response does not establish that public registration is closed.
+  // Require an explicit setting from Auth before creating any tester accounts.
   const headers = { 'Content-Type': 'application/json', apikey: publishable };
   const signup = await fetch(origin + '/auth/v1/settings', {
     headers, redirect: 'error', signal: AbortSignal.timeout(8000),
@@ -27,7 +26,7 @@ async function generateInvite() {
   });
   if (!response.ok) throw new Error('The invitation was not generated. Account service HTTP ' + response.status + '.');
   const { hashed_token: token } = await response.json();
-  if (!/^[a-f0-9]{64}$/.test(token ?? '')) throw new Error('The account service did not return a valid invitation.');
+  if (!/^[A-Za-z0-9_-]{32,128}$/.test(token ?? '')) throw new Error('The account service did not return a valid invitation.');
   // Printed only on the requester's terminal. This URL provides account access.
   console.log(site + '/beta-invite.html#invite=' + token);
 }
