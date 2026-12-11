@@ -347,3 +347,22 @@ body:has(.portal-intro) .footer { border-top: 1px solid var(--line); }
 #online-board span { aspect-ratio: 1; border: 1px solid currentColor; border-radius: 100%; }
 #online-board .dark-disc { background: #111; }
 #online-board .light-disc { background: #ccc; box-shadow: inset 0 0 0 2px #555; }
+
+#library-launcher { margin-block: 1.5rem; padding: clamp(.75rem, 2vw, 1.5rem); border: 2px solid #222; background: #fff; color: #111; }
+.library-filters, .library-pager { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+.library-filters button, .library-pager button, .favorite-game {
+  font: 650 .94rem/1.2 var(--sans); color: inherit; background: white; border: 1px solid #555;
+  min-height: 44px; min-width: 44px; padding: .45rem .7rem; cursor: pointer;
+}
+.library-filters [aria-pressed="true"] { background: #222; color: white; }
+.console-shelf { grid-template-columns: repeat(3,minmax(0,1fr)); gap: .6rem; margin-block: 1rem; }
+.console-shelf li { display: flex; border: 1px solid #333; min-height: 64px; }
+.console-shelf li[hidden] { display: none; }
+.console-shelf a { flex: 1; min-width: 0; border: 0; font-weight: 650; text-decoration: none; }
+.console-shelf a:hover { text-decoration: underline; }
+.favorite-game { border: 0; align-self: stretch; padding: 0; font-size: 1.4rem; }
+.library-pager { justify-content: space-between; }
+.library-pager button:disabled { color: #666; cursor: default; }
+.empty-shelf { padding-block: 1rem; }
+@media (max-width: 750px) { .console-shelf { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 460px) { .console-shelf { grid-template-columns: 1fr; } }

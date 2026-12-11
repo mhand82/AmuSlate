@@ -1,6 +1,16 @@
 <section class="wrap portal-intro" id="library" aria-labelledby="library-heading">
   <h1 id="library-heading">Game library</h1>
   <p class="lede">Choose a game to play on this device.</p>
+  <div id="library-launcher" hidden>
+    <div class="library-filters" role="group" aria-label="Filter games"></div>
+    <ul class="game-shelf console-shelf" aria-label="Games"></ul>
+    <p class="empty-shelf" hidden>Use a game’s star to add it to your favorites on this browser.</p>
+    <div class="library-pager">
+      <button type="button" id="library-prev">Previous</button>
+      <span role="status" id="library-count"></span>
+      <button type="button" id="library-next">Next</button>
+    </div>
+  </div>
   <details class="sheet" open>
     <summary><strong>Grid &amp; strategy</strong></summary>
     <ul class="game-shelf">
@@ -47,6 +57,7 @@
   </details>
   <p><a href="matches.html">Online matches and account</a> · <a href="#practice-table">Practice with player names</a> · <a href="assets/console-tour.html">Explore the console menus</a></p>
 </section>
+<script type="module" src="assets/library.mjs"></script>
 <noscript><p class="wrap preview-message">Enable JavaScript to play and edit the practice profiles.</p></noscript>
 <section class="wrap player-grid" id="practice-table" aria-label="Tic-tac-toe practice table" hidden>
   <article class="sheet table-sheet">
