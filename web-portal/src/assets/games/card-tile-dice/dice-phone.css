@@ -25,4 +25,7 @@
   .snl-cell { font-size: clamp(9px,2.5vw,12px); overflow-wrap: anywhere; }
   .tok-dot { padding: 0 1px; }
   #snl-standings .status-badge { white-space: normal; overflow-wrap: anywhere; }
+  .ld-arena { min-height: 280px; gap: 8px; }
+  #ld-seats, .bid-controls, .cup-panel { flex-wrap: wrap; }
+  #ld-seats .status-badge { white-space: normal; overflow-wrap: anywhere; }
 }
