@@ -19,6 +19,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Test website behavior
+        run: node --test web-portal/test/*.test.mjs
       - name: Build static pages
         run: node web-portal/build.mjs
       - name: Package Cloudflare Pages upload
