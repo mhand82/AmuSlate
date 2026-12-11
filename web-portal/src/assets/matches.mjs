@@ -57,8 +57,10 @@ function accepted(result) {
   }[result.status] ?? 'Could not confirm the request. Reconnect and try again.');
 }
 
-async function task(work) {
+async function task(work, focusBoard = false) {
   if (busy) return;
+  const origin = document.activeElement;
+  const keyboardMatchAction = focusBoard && origin?.matches(':focus-visible');
   busy = true;
   byId('member').inert = true;
   credentials.inert = true;
@@ -68,6 +70,11 @@ async function task(work) {
     byId('member').inert = false;
     credentials.inert = false;
     busy = false;
+    if (keyboardMatchAction && (document.activeElement === document.body || document.activeElement === origin)) {
+      const target = !session ? credentials.elements.email : byId('arena').hidden ? byId('refresh') :
+        byId('online-board').querySelector('button:enabled') ?? byId('retry');
+      target.focus();
+    }
   }
 }
 
@@ -152,7 +159,7 @@ async function appendMatchPage() {
     const item = document.createElement('li');
     const button = document.createElement('button');
     button.textContent = 'Connect Four · ' + row.status + ' · ' + row.match_id.slice(0,8);
-    button.onclick = () => task(() => reconnect(row.match_id));
+    button.onclick = () => task(() => reconnect(row.match_id), true);
     item.append(button);
     matchList.append(item);
   }
@@ -169,7 +176,7 @@ async function reconnect(id) {
   composerMatchId = id;
   byId('send-message').hidden = true;
   byId('turn-info').textContent = 'Waiting for the latest board.';
-  byId('retry').onclick = () => task(() => reconnect(id));
+  byId('retry').onclick = () => task(() => reconnect(id), true);
   byId('arena').hidden = false;
   previousMatch(id);
   const receipt = await client.retry(id);
@@ -245,7 +252,7 @@ async function reconnect(id) {
         accepted(move);
       }
       await reconnect(id);
-    });
+    }, true);
     byId('online-board').append(button);
   }
   byId('quit-match').hidden = snapshot.status !== 'active';
@@ -449,7 +456,7 @@ async function leaveMatch(kind) {
 }
 byId('quit-match').onclick = () => task(() => leaveMatch('quit'));
 byId('end-match').onclick = () => task(() => leaveMatch('cancel'));
-byId('resume').onclick = () => task(() => reconnect(previousMatch()));
+byId('resume').onclick = () => task(() => reconnect(previousMatch()), true);
 byId('pair-form').onsubmit = event => {
   event.preventDefault();
   const form = event.currentTarget;

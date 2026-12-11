@@ -221,7 +221,10 @@ def main():
         rpc("get_authoritative_match", args, status=401, code="42501")
         page.get_by_role("button", name="Refresh matches").click()
         assert rpc("get_my_account", {}, player)["username"] == "online_robin"
-        page.get_by_role("button", name="Connect Four · active", exact=False).click()
+        entry = page.get_by_role("button", name="Connect Four · active", exact=False)
+        entry.focus()
+        entry.press("Enter")
+        expect(page.get_by_role("button", name="Column 1, empty")).to_be_focused()
         page.get_by_label("Message", exact=True).fill("Ready to play?")
         page.get_by_role("button", name="Send", exact=True).click()
         expect(page.get_by_role("status")).to_contain_text("Could not confirm")
@@ -298,8 +301,10 @@ def main():
             composer.fill("Still typing")
             drop_snapshot = True
             retry = page.get_by_role("button", name="Reconnect to match")
-            retry.click()
+            retry.focus()
+            retry.press("Enter")
             expect(page.get_by_role("status")).to_contain_text("Could not confirm")
+            expect(retry).to_be_focused()
             expect(page.get_by_label("Message", exact=True)).to_be_hidden()
             assert page.locator("#online-board button").count() == 0
             retry.click()
