@@ -645,6 +645,10 @@
   }
   function openModal(id) {
     haptic(12);
+    if (id === 'setup-modal') {
+      Object.assign(draft, cfg);
+      renderOptions();
+    }
     document.getElementById(id).classList.add('active');
   }
   function closeModal(id) {
@@ -664,6 +668,7 @@
     [3,4,5,2,8,6,1,7,9]
   ];
   const cfg = { diff: 'easy', time: 0, errLimit: 0 };
+  const draft = { ...cfg };
   let solution = [];
   let board = [];
   let given = [];
@@ -679,13 +684,19 @@
 
   function setOpt(grp, val) {
     haptic(12);
-    cfg[grp] = val;
-    document.querySelectorAll(`.seg-btn[data-grp="${grp}"]`).forEach(b => {
-      b.classList.toggle('selected', String(b.dataset.val) === String(val));
-    });
-    const tLabel = cfg.time === 0 ? '∞' : `${cfg.time / 60} MIN`;
+    draft[grp] = val;
+    renderOptions();
+  }
+
+  function renderOptions() {
+    for (const button of document.querySelectorAll('.seg-btn[data-grp]')) {
+      const selected = String(draft[button.dataset.grp]) === button.dataset.val;
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    }
+    const tLabel = draft.time === 0 ? '∞' : `${draft.time / 60} MIN`;
     document.getElementById('setup-summary').textContent =
-      `Difficulty: ${cfg.diff.toUpperCase()} • Time: ${tLabel} • Error Limit: ${cfg.errLimit ? 'ON (3)' : 'OFF'}`;
+      `Difficulty: ${draft.diff.toUpperCase()} • Time: ${tLabel} • Error Limit: ${draft.errLimit ? 'ON (3)' : 'OFF'}`;
   }
 
   // Each 28-clue mask uniquely determines BASE_SOLUTION. Digit relabeling and
@@ -732,6 +743,7 @@
   }
 
   function startSudoku() {
+    Object.assign(cfg, draft);
     closeModal('setup-modal');
     generatePuzzle();
     finished = false;
@@ -739,7 +751,6 @@
     errors = 0;
     elapsed = 0;
     sel = { r: 0, c: 0 };
-    const tLabel = cfg.time === 0 ? '∞' : fmtTime(cfg.time);
     document.getElementById('top-mode-badge').textContent =
       `${cfg.diff.toUpperCase()} • ${cfg.time === 0 ? '∞ TIME' : (cfg.time / 60) + 'M'}`;
     if (timerId) clearInterval(timerId);

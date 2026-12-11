@@ -102,11 +102,21 @@ def main():
         page.get_by_role("button", name="ON (MAX 3)", exact=True).click()
         page.get_by_role("button", name="Start Sudoku").click()
         clues = [int(v or 0) for v in cells.all_text_contents()]
+        page.get_by_role("button", name="New / Setup", exact=False).click()
+        page.get_by_role("button", name="OFF", exact=True).click()
+        page.get_by_role("button", name="10 MIN", exact=True).click()
+        page.get_by_role("button", name="Cancel", exact=True).click()
+        page.get_by_role("button", name="New / Setup", exact=False).click()
+        expect(page.get_by_role("button", name="ON (MAX 3)", exact=True)).to_have_attribute("aria-pressed", "true")
+        expect(page.get_by_role("button", name="∞", exact=True)).to_have_attribute("aria-pressed", "true")
+        page.locator("#setup-modal").get_by_role("button", name="Close").click()
         first = clues.index(0)
         answer = completions(clues)[0][first]
         cells.nth(first).click()
-        for wrong in [d for d in range(1,10) if d != answer][:3]:
+        for n, wrong in enumerate([d for d in range(1,10) if d != answer][:3], start=1):
             page.locator(".num-btn").nth(wrong-1).click()
+            expect(page.locator("#hud-errors")).to_have_text(f"{n} / 3", timeout=1000)
+            expect(page.locator("#hud-time")).to_contain_text(" / ∞")
         expect(page.locator("#go-title")).to_have_text("3 Errors Reached!")
         page.locator("#gameover-modal").get_by_role("button", name="Close", exact=True).click()
         undo.click()
