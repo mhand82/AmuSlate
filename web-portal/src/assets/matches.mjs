@@ -187,13 +187,15 @@ async function reconnect(id) {
   if (delivered) messageReceipt(id, null);
   if (delivered || pendingMessage?.matchId !== id) pendingMessage = null;
   byId('send-message').elements.body.value = pendingMessage?.body ?? '';
+  const opponent = snapshot.seats.find(seat =>
+    seat.seat_index !== snapshot.your_seat && seat.status === 'active' && !seat.is_ai);
   for (const message of messages) {
     const item = document.createElement('li');
-    item.textContent = (message.mine ? 'You' : 'Opponent') + ' · ' + (message.body ?? message.quick_reply_code);
+    item.textContent = (message.mine ? 'You' : (opponent?.display_name ?? 'Opponent')) + ' · ' + (message.body ?? message.quick_reply_code);
     byId('messages').append(item);
   }
   byId('send-message').hidden = chatUnavailable || snapshot.status !== 'active' ||
-    !snapshot.seats.some(s => s.seat_index !== snapshot.your_seat && s.status === 'active' && !s.is_ai);
+    !opponent;
   match = snapshot;
   const seat = index => snapshot.seats.find(s => s.seat_index === index)?.display_name ?? 'Player ' + (index + 1);
   byId('turn-info').textContent = snapshot.status === 'active' ? seat(snapshot.active_seat) + ' to play.'

@@ -168,7 +168,7 @@ def main():
         assert not next(row for row in rpc("get_my_catalog_controls", {}, player) if row["id"] == "connect_four")["active"]
         page.get_by_role("button", name="Open Connect Four to new matches").click()
         expect(page.get_by_role("button", name="Close Connect Four to new matches")).to_be_visible()
-        rpc("register_player_account", {"p_first_name": "River", "p_last_name": "Moss",
+        rpc("register_player_account", {"p_first_name": "Robin", "p_last_name": "Moss",
             "p_username": "console_river"}, console)
         assert rpc("get_my_human_game_alerts", {}, player) == []
         turn_email = page.get_by_role("group", name="Your turn").get_by_label("Email")
@@ -222,8 +222,6 @@ def main():
         assert len(rpc("read_my_match_messages", args, player)) == 2
         assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}' "
                    f"and account_id='{second}' and event_type='message' and channel='email'") == "1"
-        page.get_by_role("button", name="Column 4, empty").click()
-        expect(page.get_by_role("status")).to_contain_text("Could not confirm")
         with TemporaryDirectory() as flash:
             def firmware(operation, **fields):
                 result = subprocess.run([Path(os.environ["RUNNER_TEMP"]) / "amuslate-host-match"],
@@ -232,6 +230,25 @@ def main():
                     cwd=flash, text=True, capture_output=True, check=True, timeout=15)
                 return json.loads(result.stdout)
 
+            # Change each player's own preference and read the labels through both clients.
+            rpc("set_my_display_preference", {"p_display_preference":"first_name"}, console)
+            preference = page.get_by_label("Show at the table")
+            preference.select_option("first_name")
+            page.get_by_role("button", name="Save profile").click()
+            expect(page.get_by_role("status")).to_have_text("Profile saved.")
+            page.get_by_role("button", name="Reconnect to match").click()
+            expect(page.locator("#turn-info")).to_have_text("Robin Vale to play.")
+            expect(page.get_by_label("Match messages")).to_contain_text("Robin Moss · Your move!")
+            named = firmware("snapshot")["data"]
+            assert [seat["display_name"] for seat in named["seats"]] == ["Robin Vale","Robin Moss"]
+            assert rpc("find_player_by_username", {"p_username":"online_robin"}, console) == {
+                "account_id": first, "username":"online_robin"}
+            preference.select_option("username")
+            page.get_by_role("button", name="Save profile").click()
+            expect(page.get_by_role("status")).to_have_text("Profile saved.")
+            rpc("set_my_display_preference", {"p_display_preference":"username"}, console)
+            page.get_by_role("button", name="Column 4, empty").click()
+            expect(page.get_by_role("status")).to_contain_text("Could not confirm")
             observed = firmware("snapshot")
             assert observed["accepted"]
             snapshot = observed["data"]
@@ -260,7 +277,7 @@ def main():
             expect(page.get_by_role("button", name="Column 4, dark, light")).to_be_enabled()
             expect(page.get_by_label("Message", exact=True)).to_be_hidden()
             retry.click()
-            expect(page.get_by_label("Match messages")).to_contain_text("Opponent · Your move!")
+            expect(page.get_by_label("Match messages")).to_contain_text("console_river · Your move!")
             expect(page.get_by_label("Message", exact=True)).to_be_visible()
             assert len(commands) == 2 and commands[0] == commands[1]
             assert rpc("get_authoritative_match", args, console)["public_state"]["history"] == [3, 3]
