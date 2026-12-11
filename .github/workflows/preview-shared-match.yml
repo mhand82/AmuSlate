@@ -148,3 +148,6 @@ jobs:
       - name: Play Hearts and Spades rounds through moon, nil and bag settlement
         if: success() || failure()
         run: python web-portal/test/integration/trick_table_browser.py
+      - name: Independently solve all Mahjong Match layouts and recover stalled shuffles
+        if: success() || failure()
+        run: python web-portal/test/integration/mahjong_match_browser.py

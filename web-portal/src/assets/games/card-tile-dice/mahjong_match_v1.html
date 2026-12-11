@@ -155,8 +155,14 @@ html, body {
     .mj-tile.blocked { background:var(--ink-light); color:var(--ink-mid); cursor:not-allowed; }
     .mj-tile.sel { background:var(--ink-dark); color:var(--ink-white); }
     .mj-tile.hint { outline:2px dashed var(--ink-dark); outline-offset:2px; }
+    .mj-board { overflow: auto; }
+    @media (max-width: 700px) {
+      .mj-board { flex: none; height: min(65dvh,410px); }
+      .workspace > div:first-child { flex-wrap: wrap; gap: 4px; }
+    }
     </style>
 <link rel="stylesheet" href="phone-dialogs.css">
+<link rel="stylesheet" href="dice-phone.css">
 </head>
 <body>
 <div id="amuslate-viewport">
@@ -181,7 +187,7 @@ html, body {
         <div class="rail-group">
           <button class="rail-btn" onclick="openModal('modal-setup')">NEW / SETUP</button>
           <button class="rail-btn" onclick="openModal('modal-rules')">RULES</button>
-          <button class="rail-btn" onclick="undoPair()">UNDO PAIR</button>
+          <button class="rail-btn" id="undo-pair" onclick="undoPair()">UNDO PAIR</button>
           <button class="rail-btn shaded" onclick="showHint()">HINT</button>
           <button class="rail-btn" onclick="shuffleFree()">SHUFFLE</button>
         </div>
@@ -190,7 +196,7 @@ html, body {
       <div class="workspace">
         <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:900;">
           <span id="mj-remaining">TILES REMAINING: 72 · FREE PAIRS: 0</span>
-          <span id="mj-status">SELECT ANY UNBLOCKED MATCHING PAIR</span>
+          <span id="mj-status" role="status">SELECT ANY UNBLOCKED MATCHING PAIR</span>
         </div>
         <div class="mj-board" id="mj-board"></div>
       </div>
@@ -388,17 +394,11 @@ function renderSuitSVG(suit, size=14) {
     function startMatch(){
       const count = cfg.layout==='PYRAMID'?56:(cfg.layout==='FORTRESS'?80:72);
       document.getElementById('mode-badge').textContent=`${cfg.layout} LAYOUT · ${count} TILES`;
-      const deck=[];
-      for(let i=0;i<count/2;i++){ const f=FACES[i%FACES.length]; deck.push({...f},{...f}); }
-      deck.sort(()=>Math.random()-0.5);
-      tiles=[]; selId=null; history=[]; hintPair=[];
-      const cols = 12;
-      deck.forEach((f, idx)=>{
-        const z = idx >= count - 12 ? 1 : 0;
-        const r = Math.floor((idx % (count-12)) / cols);
-        const c = idx % cols;
-        tiles.push({id:idx, face:f, r, c, z, removed:false});
-      });
+      tiles=Array.from({length:count},(_,id)=>({
+        id, r:Math.floor((id%(count-12))/12), c:id%12, z:Number(id>=count-12), removed:false
+      }));
+      selId=null; history=[]; hintPair=[]; logEntries=[];
+      dealPairs();
       render();
     }
     function isFree(t){
@@ -408,6 +408,41 @@ function renderSuitSVG(suit, size=14) {
       const left = tiles.some(o=>!o.removed && o.z===t.z && o.r===t.r && o.c===t.c-1);
       const right = tiles.some(o=>!o.removed && o.z===t.z && o.r===t.r && o.c===t.c+1);
       return !left || !right;
+    }
+    function shuffle(items){
+      for(let i=items.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [items[i],items[j]]=[items[j],items[i]];
+      }
+      return items;
+    }
+    function dealPairs(){
+      // Choose a legal removal order before assigning faces. Temporary flags
+      // are reset before dealing; no answer key is stored on the board.
+      let order=[];
+      for(let attempt=0;attempt<8 && order.length<tiles.length;attempt++){
+        tiles.forEach(t=>t.removed=false);
+        order=[];
+        while(order.length<tiles.length){
+          const free=shuffle(tiles.filter(isFree));
+          if(free.length<2) break;
+          for(const t of free.slice(0,2)){t.removed=true; order.push(t);}
+        }
+      }
+      if(order.length<tiles.length){
+        // Each row in these three layouts has an even length. Peel both
+        // exposed ends of each row, from the upper layer down.
+        order=[];
+        const groups=new Map();
+        for(const t of [...tiles].sort((a,b)=>b.z-a.z || a.r-b.r || a.c-b.c)){
+          const key=t.z+','+t.r;
+          if(!groups.has(key)) groups.set(key,[]);
+          groups.get(key).push(t);
+        }
+        for(const row of groups.values()) while(row.length) order.push(row.shift(),row.pop());
+      }
+      const faces=shuffle(Array.from({length:tiles.length/2},(_,i)=>FACES[i%FACES.length]));
+      order.forEach((t,i)=>{t.face=faces[Math.floor(i/2)]; t.removed=false;});
     }
     function findAvailablePairs(){
       const free = tiles.filter(isFree);
@@ -422,16 +457,25 @@ function renderSuitSVG(suit, size=14) {
       const rem=tiles.filter(t=>!t.removed);
       const pairs=findAvailablePairs();
       document.getElementById('mj-remaining').textContent=`TILES REMAINING: ${rem.length} · FREE PAIRS: ${pairs.length}`;
+      const focused=document.activeElement.dataset.tile;
+      document.getElementById('undo-pair').disabled=!history.length;
+      document.getElementById('mj-status').textContent=!rem.length ? 'Board cleared.' :
+        !pairs.length ? (tiles.filter(isFree).length<2 ? 'No two tiles are free. Undo a pair.' : 'No free pairs. Shuffle or undo a pair.') :
+        hintPair.length ? 'Hint: match the two marked '+tiles.find(t=>t.id===hintPair[0]).face.k+' tiles.' :
+        selId===null ? 'Select a free matching pair.' : 'Choose its matching tile.';
       board.innerHTML = rem.map(t=>{
         const free=isFree(t);
         const left = 45 + t.c*48 - t.z*4;
         const top = 16 + t.r*60 - t.z*4;
-        return `<div class="mj-tile ${free?'':'blocked'} ${selId===t.id?'sel':''} ${hintPair.includes(t.id)?'hint':''}" style="left:${left}px;top:${top}px;z-index:${10+t.z};" onclick="tapTile(${t.id})">
+        return `<button type="button" data-tile="${t.id}" aria-label="${t.face.top} ${t.face.bot}, row ${t.r+1}, column ${t.c+1}, layer ${t.z+1}" aria-pressed="${selId===t.id}" ${free?'':'disabled'} class="mj-tile ${free?'':'blocked'} ${selId===t.id?'sel':''} ${hintPair.includes(t.id)?'hint':''}" style="left:${left}px;top:${top}px;z-index:${10+t.z};" onclick="tapTile(${t.id})">
           <div style="font-size:8px;align-self:flex-start;">${t.face.top}</div>
           <div style="font-size:15px;">${t.face.mid}</div>
           <div style="font-size:7px;">${t.face.bot}</div>
-        </div>`;
+        </button>`;
       }).join('');
+      if(focused && !document.querySelector('.modal-backdrop.active')){
+        (board.querySelector('[data-tile="'+focused+'"]:enabled') || board.querySelector('button:enabled'))?.focus({preventScroll:true});
+      }
     }
     function tapTile(id){
       const t=tiles.find(x=>x.id===id);
@@ -457,7 +501,7 @@ function renderSuitSVG(suit, size=14) {
       const last=history.pop();
       if(!last) return;
       last.forEach(id=>tiles.find(x=>x.id===id).removed=false);
-      selId=null; render();
+      selId=null; hintPair=[]; render();
     }
     function showHint(){
       const pairs=findAvailablePairs();
@@ -465,8 +509,15 @@ function renderSuitSVG(suit, size=14) {
     }
     function shuffleFree(){
       const rem=tiles.filter(t=>!t.removed);
-      const faces=rem.map(t=>t.face).sort(()=>Math.random()-0.5);
+      const free=tiles.filter(isFree);
+      if(free.length<2) return;
+      const faces=shuffle(rem.map(t=>t.face));
       rem.forEach((t,i)=>t.face=faces[i]);
+      if(!findAvailablePairs().length){
+        const [first,second]=shuffle(free);
+        const mate=rem.find(t=>t!==first && t.face.k===first.face.k);
+        [mate.face,second.face]=[second.face,mate.face];
+      }
       selId=null; hintPair=[]; triggerHaptic(14); render();
     }
     startMatch();
