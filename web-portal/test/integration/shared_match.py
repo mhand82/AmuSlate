@@ -283,7 +283,10 @@ def main():
             snapshot = observed["data"]
             assert snapshot["version"] == 4 and snapshot["public_state"]["board"][3] == 1
             stale = firmware("move", version=3, column=1)
-            assert stale["refresh"] and not stale["cleared"]
+            if not stale["refresh"] or stale["cleared"]:
+                print(f"::error::Stale move returned HTTP {stale['httpStatus']} "
+                      f"with code {stale['responseCode']} and retry={stale['retry']}.")
+                raise AssertionError("Console failed to classify the stale move")
             assert firmware("snapshot")["data"] == snapshot
             assert not firmware("discard", action=str(uuid4()))["cleared"]
             assert firmware("retry")["action"] == stale["action"]

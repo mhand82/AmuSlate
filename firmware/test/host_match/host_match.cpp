@@ -6,6 +6,7 @@
 
 namespace {
 bool loseResponse = false;
+std::string responseCode;
 
 size_t appendResponse(char* bytes, size_t size, size_t count, void* context) {
     auto& response = *static_cast<std::string*>(context);
@@ -42,7 +43,9 @@ AmuslateHttps::Outcome AmuslateHttps::postJson(const char*, const char* path, co
     curl_easy_cleanup(curl);
     if (transfer != CURLE_OK || (loseResponse && httpStatus == 200)) return Outcome::Unavailable;
     status = static_cast<int>(httpStatus);
-    return deserializeJson(payload, response) ? Outcome::Unavailable : Outcome::Response;
+    if (deserializeJson(payload, response)) return Outcome::Unavailable;
+    if (status >= 400) responseCode = payload["code"] | "";
+    return Outcome::Response;
 }
 
 int main() {
@@ -73,6 +76,8 @@ int main() {
         client.submit(session, match, MatchAction::Quit, input["version"], -1, result);
     } else return 3;
     JsonDocument output;
+    output["httpStatus"] = result.httpStatus;
+    output["responseCode"] = responseCode;
     output["accepted"] = result.status == MatchRequestStatus::Accepted;
     output["accessDenied"] = result.status == MatchRequestStatus::AccessDenied;
     output["refresh"] = result.status == MatchRequestStatus::RefreshMatch;
