@@ -5,6 +5,8 @@ returns jsonb language sql stable security definer set search_path='' as $$
   select coalesce(jsonb_agg(lobby order by lobby.created_at desc, lobby.match_id desc),'[]'::jsonb)
   from (
     select m.id as match_id, m.created_at, m.version, own.status as seat_status,
+      case when own.status='invited' then
+        private.get_authoritative_match_seats(m.id)->0->>'display_name' end as invited_by,
       m.creator_id=auth.uid() and own.seat_index=0 and opponent.status='active' as can_start
     from public.matches m
     join public.match_players own on own.match_id=m.id and own.user_id=auth.uid()
@@ -16,6 +18,23 @@ returns jsonb language sql stable security definer set search_path='' as $$
     order by m.created_at desc,m.id desc limit 50
   ) lobby
 $$;
-revoke all on function public.list_my_connect_four_lobbies() from public, anon, service_role;
-grant execute on function public.list_my_connect_four_lobbies() to authenticated;
+create function public.decline_connect_four_invitation(p_match_id uuid)
+returns boolean language plpgsql security definer set search_path='' as $$
+declare current_status text;
+begin
+  select m.status into current_status
+  from public.matches m
+  where m.id=p_match_id and m.game_id='connect_four' and m.game_mode='online'
+    and m.engine_id is null and exists (select 1 from public.match_players p
+      where p.match_id=m.id and p.user_id=auth.uid() and p.seat_index=1 and not p.is_ai and p.status='invited')
+  for update;
+  if not found or not exists (select 1 from public.match_players p where p.match_id=p_match_id
+     and p.user_id=auth.uid() and p.seat_index=1 and not p.is_ai and p.status='invited') then raise exception 'invitation_unavailable' using errcode='42501'; end if;
+  if current_status='cancelled' then return true; end if;
+  if current_status<>'pending' then raise exception 'match_not_pending' using errcode='55000'; end if;
+  update public.matches set status='cancelled', version=version+1, updated_at=now() where id=p_match_id;
+  return true;
+end $$;
+revoke all on function public.list_my_connect_four_lobbies(),public.decline_connect_four_invitation(uuid) from public, anon, service_role;
+grant execute on function public.list_my_connect_four_lobbies(),public.decline_connect_four_invitation(uuid) to authenticated;
 commit;

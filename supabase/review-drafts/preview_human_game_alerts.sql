@@ -71,6 +71,8 @@ begin
       and status='active' and not is_ai and user_id<>new.sender_id loop
       perform private.stage_human_game_alert(new.match_id,recipient,'message',new.id::text);
     end loop;
+  elsif old.status='pending' and new.status='cancelled' then
+    delete from private.human_game_alert_events where match_id=new.id and event_type='invitation';
   elsif new.engine_id is not null then
     if new.status='active' and (old.status<>new.status or old.active_seat is distinct from new.active_seat) then
       select user_id into recipient from public.match_players where match_id=new.id and seat_index=new.active_seat;

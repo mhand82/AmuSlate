@@ -115,6 +115,7 @@ async function list() {
   for (const lobby of accepted(await client.lobbies())) {
     const item = document.createElement('li');
     item.textContent = 'Connect Four · ' + lobby.match_id.slice(0,8) + ' ';
+    if (lobby.invited_by) item.append('Invitation from ' + lobby.invited_by + ' ');
     if (lobby.seat_status === 'invited' || lobby.can_start) {
       const button = document.createElement('button');
       const start = lobby.can_start;
@@ -125,6 +126,17 @@ async function list() {
         await list();
       });
       item.append(button);
+      if (!start) {
+        const decline = document.createElement('button');
+        decline.textContent = 'Decline invitation';
+        decline.onclick = () => task(async () => {
+          if (!confirm('Decline this Connect Four invitation?')) return;
+          accepted(await client.declineInvitation(lobby.match_id));
+          await list();
+          status.textContent = 'Invitation declined.';
+        });
+        item.append(decline);
+      }
     } else {
       item.append('Waiting for the other player.');
     }

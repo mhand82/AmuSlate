@@ -175,6 +175,26 @@ def main():
         expect(page.get_by_role("button", name="Close Connect Four to new matches")).to_be_visible()
         rpc("register_player_account", {"p_first_name": "Robin", "p_last_name": "Moss",
             "p_username": "console_river"}, console)
+        rpc("set_my_human_game_alert", {"p_event":"invitation","p_channel":"email","p_enabled":True}, player)
+        unwanted = rpc("create_match", {"p_action_id":str(uuid4()), "p_game_id":"connect_four",
+                       "p_game_mode":"online", "p_invited_users":[first]}, console)["match_id"]
+        invitation = {"p_match_id":unwanted}
+        for unauthorized in (console, other):
+            rpc("decline_connect_four_invitation", invitation, unauthorized, status=403, code="42501")
+        page.get_by_role("button", name="Refresh matches").click()
+        expect(page.get_by_label("Pending matches")).to_contain_text("Invitation from console_river")
+        decline = page.get_by_role("button", name="Decline invitation")
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        decline.click()
+        expect(decline).to_be_visible()
+        page.once("dialog", lambda dialog: dialog.accept())
+        decline.click()
+        expect(page.get_by_role("status")).to_have_text("Invitation declined.")
+        assert rpc("decline_connect_four_invitation", invitation, player) is True
+        rpc("accept_match_invitation", invitation, player, status=400, code="55000")
+        assert rpc("list_my_connect_four_lobbies", {}, console) == []
+        assert sql(f"select count(*) from private.human_game_alert_events where match_id='{unwanted}'") == "0"
+        rpc("set_my_human_game_alert", {"p_event":"invitation","p_channel":"email","p_enabled":False}, player)
         assert rpc("get_my_human_game_alerts", {}, player) == []
         turn_email = page.get_by_role("group", name="Your turn").get_by_label("Email")
         turn_email.check()
