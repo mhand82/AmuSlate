@@ -188,6 +188,19 @@ async function list() {
     } else {
       item.append('Waiting for the other player.');
     }
+    if (lobby.can_withdraw) {
+      const withdraw = document.createElement('button');
+      withdraw.textContent = 'Withdraw invitation';
+      withdraw.onclick = () => task(async () => {
+        if (!confirm('Withdraw this Connect Four invitation?')) return;
+        const result = await client.withdrawInvitation(lobby.match_id);
+        if (result.status === 'rejected' && result.code === '55000') {
+          await list();
+          status.textContent = 'Invitation changed. Review your updated matches.';
+        } else await refreshAfterLobbyAction(result, 'Invitation withdrawn.');
+      });
+      item.append(withdraw);
+    }
     pending.append(item);
   }
   await appendMatchPage();

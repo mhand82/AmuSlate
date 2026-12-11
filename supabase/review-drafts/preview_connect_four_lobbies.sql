@@ -7,6 +7,7 @@ returns jsonb language sql stable security definer set search_path='' as $$
     select m.id as match_id, m.created_at, m.version, own.status as seat_status,
       case when own.status='invited' then
         private.get_authoritative_match_seats(m.id)->0->>'display_name' end as invited_by,
+      m.creator_id=auth.uid() and own.seat_index=0 and opponent.status='invited' as can_withdraw,
       m.creator_id=auth.uid() and own.seat_index=0 and opponent.status='active' as can_start
     from public.matches m
     join public.match_players own on own.match_id=m.id and own.user_id=auth.uid()
@@ -35,6 +36,28 @@ begin
   update public.matches set status='cancelled', version=version+1, updated_at=now() where id=p_match_id;
   return true;
 end $$;
+-- Acceptance and authoritative start take the same match row lock.
+create function public.withdraw_connect_four_invitation(p_match_id uuid)
+returns boolean language plpgsql security definer set search_path='' as $$
+declare current_status text;
+begin
+  select m.status into current_status from public.matches m
+    where m.id=p_match_id and m.creator_id=auth.uid() and m.game_id='connect_four' and m.game_mode='online'
+      and exists(select 1 from public.match_players p where p.match_id=m.id and p.seat_index=0
+        and p.user_id=auth.uid() and p.status='active' and not p.is_ai)
+    for update;
+  if not found then raise exception 'invitation_unavailable' using errcode='42501'; end if;
+  if not exists(select 1 from public.match_players p where p.match_id=p_match_id and p.seat_index=1
+      and p.status='invited' and not p.is_ai) then
+    raise exception 'invitation_not_pending' using errcode='55000';
+  end if;
+  if current_status='cancelled' then return true; end if;
+  if current_status<>'pending' then raise exception 'invitation_not_pending' using errcode='55000'; end if;
+  update public.matches set status='cancelled',version=version+1,updated_at=now() where id=p_match_id;
+  return true;
+end $$;
+revoke all on function public.withdraw_connect_four_invitation(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.withdraw_connect_four_invitation(uuid) to authenticated;
 revoke all on function public.list_my_connect_four_lobbies(),public.decline_connect_four_invitation(uuid) from public, anon, service_role;
 grant execute on function public.list_my_connect_four_lobbies(),public.decline_connect_four_invitation(uuid) to authenticated;
 commit;

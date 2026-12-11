@@ -278,6 +278,25 @@ def main():
         assert rpc("get_my_human_game_alerts", {}, console) == []
         for event, channel in (("invitation", "sms"), ("message", "email")):
             assert rpc("set_my_human_game_alert", {"p_event": event, "p_channel": channel, "p_enabled": True}, console)
+        # An outgoing unaccepted invitation can be withdrawn only by its creator.
+        to_withdraw = rpc("create_match", {"p_action_id":str(uuid4()), "p_game_id":"connect_four",
+                          "p_game_mode":"online", "p_invited_users":[second]}, player)["match_id"]
+        withdrawn_args = {"p_match_id":to_withdraw}
+        for bearer in (console, other):
+            rpc("withdraw_connect_four_invitation", withdrawn_args, bearer, status=403, code="42501")
+        page.get_by_role("button", name="Refresh matches").click()
+        withdraw = page.get_by_role("button", name="Withdraw invitation")
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        withdraw.click()
+        expect(withdraw).to_be_visible()
+        lose_response.add("withdraw_connect_four_invitation")
+        page.once("dialog", lambda dialog: dialog.accept())
+        withdraw.click()
+        expect(page.get_by_role("status")).to_contain_text("Review your updated matches.")
+        expect(withdraw).to_have_count(0)
+        assert rpc("withdraw_connect_four_invitation", withdrawn_args, player) is True
+        assert rpc("list_my_connect_four_lobbies", {}, console) == []
+        assert sql(f"select count(*) from private.human_game_alert_events where match_id='{to_withdraw}'") == "0"
         page.get_by_label("Opponent’s username").fill("console_river")
         page.get_by_role("button", name="Invite to Connect Four").click()
         expect(page.get_by_label("Pending matches")).to_contain_text("Waiting for the other player")
@@ -296,6 +315,12 @@ def main():
         acceptance = rpc("accept_match_invitation", args, console)
         assert rpc("accept_match_invitation", args, console) == acceptance
         assert sql(alert_count) == "0"
+        # Browser still shows the pre-acceptance action. The server keeps the accepted seats.
+        page.once("dialog", lambda dialog: dialog.accept())
+        withdraw.click()
+        expect(page.get_by_role("status")).to_have_text("Invitation changed. Review your updated matches.")
+        expect(withdraw).to_have_count(0)
+        expect(page.get_by_role("button", name="Start match")).to_be_visible()
         preferences = rpc("get_my_human_game_alerts", {}, console)
         assert {"event":"invitation","channel":"sms"} in preferences
         assert {"event":"invitation","channel":"email"} in preferences
@@ -323,6 +348,7 @@ def main():
                 "p_expected_version":before["version"], "p_command":{"column":0}}),
             ("read_my_match_messages", args),
             ("send_human_match_message", {**args, "p_message_id":str(uuid4()), "p_body":"Guest message"}),
+            ("withdraw_connect_four_invitation", args),
             ("get_my_account", {}),
             ("get_my_human_game_alerts", {}),
             ("set_my_human_game_alert", {"p_event":"message","p_channel":"sms","p_enabled":True}),

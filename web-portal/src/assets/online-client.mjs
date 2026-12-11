@@ -278,6 +278,11 @@ export class AmuslateOnlineClient {
       p_game_mode: "online", p_invited_users: [inviteeId] });
   }
 
+  withdrawInvitation(matchId) {
+    if (!UUID.test(matchId)) return Promise.resolve({ status: "invalid-request" });
+    return this.#rpc("withdraw_connect_four_invitation", { p_match_id: matchId });
+  }
+
   declineInvitation(matchId) {
     if (!UUID.test(matchId)) return Promise.resolve({ status: "invalid-request" });
     return this.#rpc("decline_connect_four_invitation", { p_match_id: matchId });
