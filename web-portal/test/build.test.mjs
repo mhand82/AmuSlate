@@ -16,6 +16,7 @@ async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'amuslate-build-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   await cp(new URL('../build.mjs', import.meta.url), join(root, 'build.mjs'));
+  await cp(new URL('../game-haptics-build.mjs', import.meta.url), join(root, 'game-haptics-build.mjs'));
   await mkdir(join(root, 'src', 'pages'), { recursive: true });
   await mkdir(join(root, 'src', 'assets'), { recursive: true });
   await writeFile(join(root, 'src', 'layout.html'), '<title>{{title}}</title>{{content}}');

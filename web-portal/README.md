@@ -41,3 +41,7 @@ From a trusted terminal, supply the following beta-only values through environme
 The script prints one private link and sends no email. Give that link only to the intended tester. Opening the link shows the password form. Submitting it consumes the one-time invitation. The tester can then sign in, set a display name and leave feedback from Online matches. Only the site owner can read the inbox. A tester's account email appears on a report only if the tester opts in to follow-up.
 
 Before inviting the group, rehearse with two disposable accounts on iPhone Safari and Android Chrome. Verify invite and sign-in, an online Connect Four invitation and move, resuming after sign-in, and an owner-visible feedback report. Keep email/SMS game notification delivery disabled for this round.
+
+### Mobile game haptics
+
+Generated game pages keep the existing catalog URLs and adapt the original semantic haptic hooks at build time; the 29 source HTML exports are not rewritten. Compatible coarse-pointer touch devices use the Vibration API, with a browser-local on/off preference shared across games and defaulting on. Desktop and unsupported browsers hide the toggle; unsupported mobile devices use a brief grayscale border instead of vibration. Browser permissions and user activation can limit vibration. No audio is added. Real Android and iPhone testing remains necessary.

@@ -1,6 +1,7 @@
 import { cp, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { adaptGameHaptics } from './game-haptics-build.mjs';
 
 const source = new URL('./src/', import.meta.url);
 const output = new URL('./dist/', import.meta.url);
@@ -48,6 +49,14 @@ try {
     await writeFile(new URL(page.file, staging), html);
   }
   await cp(new URL('assets/', source), new URL('assets/', staging), { recursive: true });
+  // Keep catalog URLs and original exports unchanged.
+  const catalog = await read('pages/player.html');
+  const gamePaths = new Set([...catalog.matchAll(/href="(assets\/games\/[^"]+\.html)"/g)].map(match => match[1]));
+  for (const path of gamePaths) {
+    if (!/^assets\/games\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.html$/.test(path)) throw new Error('Invalid game path: ' + path);
+    const target = new URL(path, staging);
+    await writeFile(target, adaptGameHaptics(await readFile(target, 'utf8'), path));
+  }
   await writeFile(new URL('assets/preview-services.json', staging), JSON.stringify(services));
   await rename(staging, output);
 } finally {

@@ -118,6 +118,7 @@ def main():
         for link in links:
             assert page.goto(link).status == 200
             assert page.title().strip()
+            expect(page.locator("#haptics-toggle,#haptics-btn,#btn-haptic-toggle")).to_be_hidden()
             controls = page.locator(".modal-backdrop:is(.active,.open) button:visible")
             sizes = controls.evaluate_all("buttons => buttons.map(b => [b.getBoundingClientRect().width, b.getBoundingClientRect().height])")
             assert sizes and all(min(size) >= 44 for size in sizes), (link, sizes)
@@ -155,6 +156,10 @@ def main():
         play_othello(page, next(link for link in links if link.endswith("/othello_v1.html")))
         phone = browser.new_page(viewport={"width":320, "height":568}, is_mobile=True, has_touch=True)
         phone.on("pageerror", lambda error: errors.append((phone.url, str(error))))
+        # Simulated mobile API, not a claim of physical vibration.
+        phone.add_init_script("""Object.defineProperty(navigator, 'vibrate', {
+            configurable: true, value: pattern => { window.lastVibration = pattern; return true; }
+        });""")
         for link in links:
             phone.goto(link)
             if "/card-tile-dice/" in link:
@@ -172,6 +177,21 @@ def main():
             start.click()
             expect(setup).to_be_hidden()
             assert phone.evaluate("document.documentElement.scrollWidth <= innerWidth"), link
+        toggle = phone.locator("#haptics-toggle,#haptics-btn,#btn-haptic-toggle")
+        expect(toggle).to_be_visible()
+        expect(toggle).to_have_text("HAPTICS: ON")
+        toggle.click()
+        expect(toggle).to_have_text("HAPTICS: OFF")
+        phone.goto(next(link for link in links if link.endswith("/uno_v1.html")))
+        expect(toggle).to_have_text("HAPTICS: OFF")
+        phone.reload()
+        expect(toggle).to_have_text("HAPTICS: OFF")
+        phone.evaluate("window.AmuslateHaptics.effect(47)")
+        assert phone.evaluate("window.lastVibration === undefined")
+        phone.locator("#modal-setup .modal-footer button").last.click()
+        toggle.click()
+        expect(toggle).to_have_text("HAPTICS: ON")
+        assert phone.evaluate("window.lastVibration") == 18
         assert not errors, errors
         browser.close()
         server.shutdown()
