@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amuslate Othello (V.1)</title>
+  <style>
+/* Amuslate 800x480 4-Level Grayscale E-Ink Base Stylesheet */
+:root {
+  --ink-white: #FFFFFF;
+  --ink-light: #CCCCCC;
+  --ink-mid:   #666666;
+  --ink-dark:  #111111;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: var(--ink-light); color: var(--ink-dark);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex; align-items: center; justify-content: center;
+}
+#viewport-wrap {
+  width: 800px; height: 480px; transform-origin: center center;
+  background: var(--ink-white); border: 3px solid var(--ink-dark);
+  display: grid; grid-template-rows: 42px 1fr; overflow: hidden; position: relative;
+}
+#viewport-wrap.eink-flash { filter: invert(1); }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 10px; border-bottom: 2px solid var(--ink-dark);
+  background: var(--ink-white); font-weight: 700; font-size: 13px;
+}
+.tb-group { display: flex; align-items: center; gap: 8px; }
+.badge {
+  border: 2px solid var(--ink-dark); padding: 2px 7px; font-size: 11px;
+  background: var(--ink-light); font-weight: 800; letter-spacing: 0.3px;
+}
+.btn {
+  min-height: 36px; min-width: 44px; padding: 0 10px;
+  border: 2px solid var(--ink-dark); background: var(--ink-white); color: var(--ink-dark);
+  font-weight: 800; font-size: 12px; cursor: pointer; display: inline-flex;
+  align-items: center; justify-content: center; gap: 5px;
+}
+.btn:active, .btn.active { background: var(--ink-dark); color: var(--ink-white); }
+.btn.lg { min-height: 44px; font-size: 13px; padding: 0 14px; }
+.bat-box { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; }
+.bat-icon {
+  width: 24px; height: 12px; border: 2px solid var(--ink-dark); position: relative; padding: 1px;
+}
+.bat-icon::after {
+  content: ""; position: absolute; right: -4px; top: 2px; width: 2px; height: 4px; background: var(--ink-dark);
+}
+.bat-fill { height: 100%; width: 94%; background: var(--ink-dark); }
+.main-area { display: grid; grid-template-columns: 146px 1fr 186px; height: 438px; overflow: hidden; }
+.left-rail {
+  border-right: 2px solid var(--ink-dark); background: var(--ink-light);
+  padding: 8px; display: flex; flex-direction: column; gap: 7px;
+}
+.left-rail .btn { width: 100%; min-height: 44px; justify-content: flex-start; text-align: left; }
+.board-zone {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 6px; position: relative; background: var(--ink-white); overflow: hidden;
+}
+.right-hud {
+  border-left: 2px solid var(--ink-dark); padding: 8px;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+  background: var(--ink-white); font-size: 12px;
+}
+.hud-card { border: 2px solid var(--ink-dark); padding: 7px; background: var(--ink-white); }
+.hud-card.inverted { background: var(--ink-dark); color: var(--ink-white); }
+.hud-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; }
+.modal-backdrop {
+  position: absolute; inset: 42px 0 0 0; background: rgba(255,255,255,0.94);
+  display: none; align-items: center; justify-content: center; z-index: 30; padding: 12px;
+}
+.modal-backdrop.open { display: flex; }
+.modal-box {
+  width: 100%; max-width: 680px; border: 3px solid var(--ink-dark);
+  background: var(--ink-white); box-shadow: 5px 5px 0 var(--ink-dark);
+  padding: 12px; display: flex; flex-direction: column; gap: 10px;
+}
+.modal-hdr {
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 2px solid var(--ink-dark); padding-bottom: 6px; font-weight: 900; font-size: 15px;
+}
+.setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.opt-group { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.log-list {
+  max-height: 220px; overflow-y: auto; border: 2px solid var(--ink-dark);
+  padding: 6px; font-family: monospace; font-size: 12px; background: var(--ink-white);
+}
+.popout-dice {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  border: 3px solid var(--ink-dark); background: var(--ink-white);
+  box-shadow: 6px 6px 0 var(--ink-dark); padding: 12px 18px; z-index: 25;
+  display: none; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+}
+.popout-dice.open { display: flex; }
+
+
+.oth-grid { display: grid; grid-template-columns: repeat(8, 48px); grid-template-rows: repeat(8, 48px); border: 3px solid var(--ink-dark); background: var(--ink-light); gap: 1px; }
+.osq { width: 48px; height: 48px; background: var(--ink-white); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.osq.valid::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--ink-mid); }
+.odisc { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--ink-dark); }
+.odisc.b { background: var(--ink-dark); }
+.odisc.w { background: var(--ink-white); }
+
+  </style>
+</head>
+<body>
+  <div id="viewport-wrap">
+    <header class="topbar">
+      <div class="tb-group">
+        <span>AMUSLATE · OTHELLO</span>
+        <span class="badge" id="mode-badge">V.1</span>
+      </div>
+      <div class="tb-group">
+        <button class="btn active" id="haptics-toggle" type="button">HAPTICS: ON</button>
+        <button class="btn" id="refresh-btn" type="button">REFRESH</button>
+        <div class="bat-box" aria-label="Battery 94 percent">
+          <div class="bat-icon"><div class="bat-fill"></div></div>
+          <span>94%</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="main-area">
+      <aside class="left-rail">
+        <button class="btn" onclick="AmuslateShell.openModal('setupModal')">NEW / SETUP</button>
+        <button class="btn" onclick="renderOthLog();AmuslateShell.openModal('logModal')">MOVE LOG</button>
+        <button class="btn" onclick="AmuslateShell.openModal('undoModal')">UNDO MOVE</button>
+        <button class="btn" onclick="othFlip=!othFlip;renderOth()">FLIP BOARD</button>
+        <button class="btn" onclick="AmuslateShell.openModal('quitModal')">QUIT GAME</button>
+      </aside>
+      <main class="board-zone"><div id="othBoard" class="oth-grid"></div></main>
+      <aside class="right-hud">
+        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="othTurn">BLACK TO MOVE</div></div>
+        <div class="hud-card"><div class="hud-title">DISC COUNT</div><div id="othScore">BLACK: 2 | WHITE: 2</div></div>
+        <div class="hud-card"><div class="hud-title">MODE</div><div id="othMode">1P vs AI (Intermediate)</div></div>
+      </aside>
+    </div>
+    <div class="modal-backdrop open" id="setupModal">
+      <div class="modal-box">
+        <div class="modal-hdr"><span>OTHELLO / REVERSI — SETUP</span><span>8×8 BOARD</span></div>
+        <div class="setup-grid">
+          <div class="hud-card"><div class="hud-title">MODE</div>
+            <div class="opt-group">
+              <button class="btn lg active" id="om-ai" onclick="setOMode('ai')">1P VS AI</button>
+              <button class="btn lg" id="om-2p" onclick="setOMode('2p')">TWO-PLAYER</button>
+            </div>
+            <div class="hud-title" style="margin-top:8px;">AI TIER / LINK</div>
+            <div class="opt-group" id="oSubOpts">
+              <button class="btn" onclick="setOSub('Beginner',this)">BEGINNER</button>
+              <button class="btn active" onclick="setOSub('Intermediate',this)">INTERMEDIATE</button>
+              <button class="btn" onclick="setOSub('Pro',this)">PRO</button>
+              <button class="btn" onclick="setOSub('Master',this)">MASTER</button>
+            </div>
+          </div>
+          <div class="hud-card"><div class="hud-title">RULES</div>
+            <p style="font-size:12px;line-height:1.4;">Outflank opponent discs horizontally, vertically, or diagonally to flip them. Automatic pass logged when no legal flips exist.</p>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <button class="btn lg" onclick="AmuslateShell.closeModal('setupModal')">CANCEL</button>
+          <button class="btn lg active" onclick="startOth()">START MATCH</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-backdrop" id="logModal"><div class="modal-box"><div class="modal-hdr"><span>OTHELLO MOVE LOG</span><button class="btn" onclick="AmuslateShell.closeModal('logModal')">CLOSE</button></div><div class="log-list" id="oLog"></div></div></div>
+    <div class="modal-backdrop" id="undoModal"><div class="modal-box"><div class="modal-hdr"><span>UNDO MOVE?</span></div><p>Revert previous turn?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('undoModal')">CANCEL</button><button class="btn lg active" onclick="undoOth()">CONFIRM</button></div></div></div>
+    <div class="modal-backdrop" id="quitModal"><div class="modal-box"><div class="modal-hdr"><span>QUIT GAME?</span></div><p>Return to setup?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('quitModal')">KEEP PLAYING</button><button class="btn lg active" onclick="AmuslateShell.closeModal('quitModal');AmuslateShell.openModal('setupModal')">QUIT</button></div></div></div>
+    <div class="modal-backdrop" id="endModal"><div class="modal-box"><div class="modal-hdr"><span id="oEndTitle">MATCH OVER</span></div><p id="oEndDesc"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('endModal');AmuslateShell.openModal('setupModal')">NEW GAME</button><button class="btn lg active" onclick="AmuslateShell.closeModal('endModal')">MAIN MENU</button></div></div></div>
+
+  </div>
+  <script>
+/* Amuslate Shared E-Ink Shell Controller */
+(function(){
+  window.AmuslateShell = {
+    hapticsOn: true,
+    init: function(gameTitle) {
+      const wrap = document.getElementById('viewport-wrap');
+      function fit() {
+        const sx = window.innerWidth / 800;
+        const sy = window.innerHeight / 480;
+        const s = Math.min(sx, sy, 1.35);
+        wrap.style.transform = 'scale(' + s.toFixed(4) + ')';
+      }
+      window.addEventListener('resize', fit);
+      fit();
+      const hapBtn = document.getElementById('haptics-toggle');
+      if (hapBtn) {
+        hapBtn.addEventListener('click', () => {
+          this.hapticsOn = !this.hapticsOn;
+          hapBtn.textContent = this.hapticsOn ? 'HAPTICS: ON' : 'HAPTICS: OFF';
+          hapBtn.classList.toggle('active', this.hapticsOn);
+          this.pulse(1);
+        });
+      }
+      const refBtn = document.getElementById('refresh-btn');
+      if (refBtn) {
+        refBtn.addEventListener('click', () => this.refreshScreen());
+      }
+    },
+    pulse: function(effectId) {
+      if (!this.hapticsOn) return;
+      if (navigator.vibrate) {
+        const ms = effectId === 47 ? [30, 30, 30] : effectId === 52 ? [60, 40, 80] : [18];
+        navigator.vibrate(ms);
+      }
+    },
+    refreshScreen: function() {
+      const wrap = document.getElementById('viewport-wrap');
+      if (!wrap) return;
+      wrap.classList.add('eink-flash');
+      setTimeout(() => wrap.classList.remove('eink-flash'), 120);
+    },
+    openModal: function(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('open');
+      this.pulse(1);
+    },
+    closeModal: function(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('open');
+      this.pulse(1);
+    }
+  };
+})();
+
+
+AmuslateShell.init('Othello');
+let ob=[], oturn='b', omode='ai', osub='Intermediate', othFlip=false, ohist=[], olog=[];
+const DIRS=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+function setOMode(m){
+  omode=m; document.getElementById('om-ai').classList.toggle('active',m==='ai'); document.getElementById('om-2p').classList.toggle('active',m==='2p');
+  const box=document.getElementById('oSubOpts');
+  if(m==='ai'){osub='Intermediate';box.innerHTML=['Beginner','Intermediate','Pro','Master'].map(d=>`<button class="btn ${d===osub?'active':''}" onclick="setOSub('${d}',this)">${d.toUpperCase()}</button>`).join('');}
+  else{osub='Single Screen';box.innerHTML=['Single Screen','Amuslate Net','Local Net'].map(d=>`<button class="btn ${d===osub?'active':''}" onclick="setOSub('${d}',this)">${d.toUpperCase()}</button>`).join('');}
+}
+function setOSub(s,el){osub=s;el.parentElement.querySelectorAll('.btn').forEach(b=>b.classList.remove('active'));el.classList.add('active');}
+function startOth(){
+  ob=Array.from({length:8},()=>Array(8).fill(''));
+  ob[3][3]='w'; ob[3][4]='b'; ob[4][3]='b'; ob[4][4]='w';
+  oturn='b'; ohist=[]; olog=[];
+  document.getElementById('othMode').textContent=(omode==='ai'?'1P vs AI':'2P')+' ('+osub+')';
+  AmuslateShell.closeModal('setupModal'); AmuslateShell.refreshScreen(); renderOth();
+}
+function flipsFor(b,r,c,side){
+  if(b[r][c]) return [];
+  const opp=side==='b'?'w':'b', all=[];
+  for(const [dr,dc] of DIRS){
+    let nr=r+dr, nc=c+dc, line=[];
+    while(nr>=0&&nr<8&&nc>=0&&nc<8&&b[nr][nc]===opp){ line.push([nr,nc]); nr+=dr; nc+=dc; }
+    if(line.length&&nr>=0&&nr<8&&nc>=0&&nc<8&&b[nr][nc]===side) all.push(...line);
+  }
+  return all;
+}
+function validOth(b,side){
+  const out=[];
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++){ const f=flipsFor(b,r,c,side); if(f.length) out.push({r,c,flips:f}); }
+  return out;
+}
+function playOth(r,c){
+  if(omode==='ai'&&oturn==='w') return;
+  execOth(r,c);
+}
+function execOth(r,c){
+  const f=flipsFor(ob,r,c,oturn); if(!f.length){ AmuslateShell.pulse(47); return; }
+  ohist.push({ob:ob.map(x=>x.slice()), oturn, olog:olog.slice()});
+  ob[r][c]=oturn; f.forEach(([fr,fc])=>ob[fr][fc]=oturn);
+  olog.push(`${oturn.toUpperCase()}: ${'ABCDEFGH'[c]}${r+1} (+${f.length})`);
+  AmuslateShell.pulse(14);
+  oturn=oturn==='b'?'w':'b';
+  if(!validOth(ob,oturn).length){
+    olog.push(`${oturn.toUpperCase()}: PASS`);
+    oturn=oturn==='b'?'w':'b';
+    if(!validOth(ob,oturn).length){
+      renderOth();
+      let bc=0, wc=0;
+      for(let i=0;i<8;i++) for(let j=0;j<8;j++){ if(ob[i][j]==='b')bc++; if(ob[i][j]==='w')wc++; }
+      document.getElementById('oEndTitle').textContent=bc===wc?'DRAW GAME!':(bc>wc?'BLACK WINS!':'WHITE WINS!');
+      document.getElementById('oEndDesc').textContent=`Final Disc Count — Black: ${bc}, White: ${wc}`;
+      AmuslateShell.pulse(52); AmuslateShell.openModal('endModal'); return;
+    }
+  }
+  renderOth();
+  if(omode==='ai'&&oturn==='w') setTimeout(()=>{
+    const v=validOth(ob,'w'); if(!v.length) return;
+    v.sort((a,b)=>{
+      const ca=(a.r===0||a.r===7)&&(a.c===0||a.c===7)?20:0;
+      const cb2=(b.r===0||b.r===7)&&(b.c===0||b.c===7)?20:0;
+      return (cb2+b.flips.length)-(ca+a.flips.length);
+    });
+    execOth(v[0].r,v[0].c);
+  },240);
+}
+function undoOth(){ AmuslateShell.closeModal('undoModal'); if(!ohist.length)return; const p=ohist.pop(); ob=p.ob; oturn=p.oturn; olog=p.olog; renderOth(); }
+function renderOthLog(){ document.getElementById('oLog').innerHTML=olog.length?olog.map((x,i)=>`<div>${i+1}. ${x}</div>`).join(''):'No moves yet.'; }
+function renderOth(){
+  const g=document.getElementById('othBoard'); g.innerHTML='';
+  const valids=validOth(ob,oturn);
+  let bc=0, wc=0;
+  for(let vr=0;vr<8;vr++) for(let vc=0;vc<8;vc++){
+    const r=othFlip?7-vr:vr, c=othFlip?7-vc:vc;
+    if(ob[r][c]==='b')bc++; if(ob[r][c]==='w')wc++;
+    const sq=document.createElement('div');
+    sq.className='osq'+(valids.some(v=>v.r===r&&v.c===c)?' valid':'');
+    if(ob[r][c]){ const d=document.createElement('div'); d.className='odisc '+ob[r][c]; sq.appendChild(d); }
+    sq.onclick=()=>playOth(r,c);
+    g.appendChild(sq);
+  }
+  document.getElementById('othTurn').textContent=(oturn==='b'?'BLACK':'WHITE')+' TO MOVE';
+  document.getElementById('othScore').textContent=`BLACK: ${bc} | WHITE: ${wc}`;
+}
+startOth();
+AmuslateShell.openModal('setupModal');
+
+  </script>
+</body>
+</html>
