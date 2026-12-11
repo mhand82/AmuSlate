@@ -381,7 +381,8 @@ def main():
                 tested_full = False
                 for index, column in enumerate(history):
                     if winner == 1 and index == 0:
-                        # Another session submitted the move while this browser showed version three.
+                        # Wait until this browser has actually painted version three before advancing the server.
+                        expect(page.get_by_role("button", name="Column 2, empty")).to_be_enabled()
                         rpc("apply_authoritative_command", {**args, "p_action_id": str(uuid4()),
                             "p_expected_version":3, "p_command":{"column":column}}, player)
                         page.locator("#online-board button").nth(1).click()
