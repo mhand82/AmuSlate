@@ -1,0 +1,28 @@
+@media (max-width: 700px) {
+  html, body { display: block; height: auto; min-height: 100%; overflow: auto; }
+  #amuslate-viewport {
+    width: 100%; height: auto; min-height: 100dvh;
+    transform: none !important; overflow: visible;
+  }
+  .top-bar { height: auto; flex-wrap: wrap; padding: 4px; }
+  .top-left, .top-right { flex-wrap: wrap; }
+  .top-btn, .btn { min-height: 44px; min-width: 44px; }
+  .main-body { flex-direction: column; overflow: visible; }
+  .left-rail {
+    width: 100%; display: grid; grid-template-columns: repeat(4,minmax(0,1fr));
+    border-right: 0; border-bottom: 2px solid var(--ink-dark);
+  }
+  .rail-group { display: contents; }
+  .workspace { overflow: visible; }
+  .score-cols { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .sc-table { font-size: 12px; }
+  button.sc-row { min-height: 44px; align-items: center; text-align: left; }
+  .dice-tray { order: -1; height: auto; flex-wrap: wrap; gap: 4px; }
+  .dice-tray #dice-row { flex-wrap: wrap; }
+  #ai-score { font-weight: bold; }
+  .snl-layout { grid-template-columns: minmax(0,1fr); overflow: visible; }
+  .snl-board { height: auto; aspect-ratio: 1; grid-template-columns: repeat(10,minmax(0,1fr)); }
+  .snl-cell { font-size: clamp(9px,2.5vw,12px); overflow-wrap: anywhere; }
+  .tok-dot { padding: 0 1px; }
+  #snl-standings .status-badge { white-space: normal; overflow-wrap: anywhere; }
+}

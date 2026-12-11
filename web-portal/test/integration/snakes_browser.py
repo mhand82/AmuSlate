@@ -23,6 +23,11 @@ def main():
             roll.click()
 
         start.click()
+        for width in (320,390):
+            page.set_viewport_size({"width":width,"height":700})
+            rect = roll.bounding_box()
+            assert rect["width"] >= 44 and rect["height"] >= 44
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         die(3)
         expect(roll).to_be_disabled(timeout=1000)
         expect(standings).to_contain_text("PLAYER 1: SQ 14")

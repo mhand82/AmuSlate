@@ -25,6 +25,11 @@ def main():
         ]
         hand(scores[0][1])
         page.get_by_role("button", name="START MATCH").click()
+        for width in (320,390):
+            page.set_viewport_size({"width":width,"height":700})
+            rect = row("Aces").bounding_box()
+            assert rect["width"] >= 44 and rect["height"] >= 44
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         for i, (label, dice, points) in enumerate(scores):
             if label == "Aces":
                 for die in page.locator(".die-btn").all():
