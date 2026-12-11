@@ -4,6 +4,8 @@ const byId = id => document.getElementById(id);
 const status = byId('online-status');
 const credentials = byId('credentials');
 const profile = byId('profile');
+const matchPageSize = 10;
+let nextMatchPage;
 let pendingMessage;
 let config, session, client, match, registered = false, busy = false;
 
@@ -18,6 +20,8 @@ function clearMatch() {
 }
 
 function signOut() {
+  nextMatchPage = null;
+  byId('older-matches').hidden = true;
   pendingMessage = null;
   byId('send-message').reset();
   session = null;
@@ -84,8 +88,9 @@ function previousMatch(id) {
 async function list() {
   clearMatch();
   byId('resume').hidden = !previousMatch();
-  const matchList = byId('match-list');
-  matchList.replaceChildren();
+  byId('match-list').replaceChildren();
+  nextMatchPage = null;
+  byId('older-matches').hidden = true;
   const pending = byId('lobbies');
   pending.replaceChildren();
   for (const lobby of accepted(await client.lobbies())) {
@@ -106,7 +111,12 @@ async function list() {
     }
     pending.append(item);
   }
-  const rows = accepted(await client.list({ limit: 50 }));
+  await appendMatchPage();
+}
+
+async function appendMatchPage() {
+  const matchList = byId('match-list');
+  const rows = accepted(await client.list({ limit: matchPageSize, ...nextMatchPage }));
   for (const row of rows.filter(row => row.game_id === 'connect_four')) {
     const item = document.createElement('li');
     const button = document.createElement('button');
@@ -115,7 +125,12 @@ async function list() {
     item.append(button);
     matchList.append(item);
   }
-  status.textContent = matchList.children.length || pending.children.length ? 'Your matches are up to date.' : 'No Connect Four matches in your latest matches.';
+  const last = rows.at(-1);
+  nextMatchPage = rows.length === matchPageSize
+    ? {beforeCreatedAt: last.created_at, beforeMatchId: last.match_id} : null;
+  byId('older-matches').hidden = !nextMatchPage;
+  status.textContent = matchList.children.length || byId('lobbies').children.length
+    ? 'Your matches are up to date.' : 'No Connect Four matches in your latest matches.';
 }
 
 async function reconnect(id) {
@@ -369,6 +384,7 @@ byId('quit-match').onclick = () => task(() => leaveMatch('quit'));
 byId('end-match').onclick = () => task(() => leaveMatch('cancel'));
 byId('resume').onclick = () => task(() => reconnect(previousMatch()));
 byId('refresh-devices').onclick = () => task(loadOwnerControls);
+byId('older-matches').onclick = () => task(appendMatchPage);
 byId('refresh').onclick = () => task(list);
 
 try {

@@ -286,6 +286,27 @@ def main():
             page.get_by_role("button", name="End for everyone").click()
             expect(page.get_by_role("status")).to_have_text("Match ended for everyone.")
             assert rpc("get_authoritative_match", args, player)["status"] == "cancelled"
+        # Older matches remain reachable when this account has more than one page.
+        for _ in range(8):
+            invite = rpc("create_match", {"p_action_id": str(uuid4()), "p_game_id": "connect_four",
+                         "p_game_mode": "online", "p_invited_users": [second]}, player)
+            match_args = {"p_match_id": invite["match_id"]}
+            rpc("accept_match_invitation", match_args, console)
+            rpc("start_authoritative_match", {**match_args, "p_action_id": str(uuid4()),
+                                               "p_expected_version": 2}, player)
+        expected = rpc("list_authoritative_matches", {"p_limit": 50}, player)
+        assert 10 < len(expected) < 20
+        page.get_by_role("button", name="Refresh matches").click()
+        entries = page.locator("#match-list button")
+        expect(entries).to_have_count(10)
+        older = page.get_by_role("button", name="Load older matches")
+        older.click()
+        expect(entries).to_have_count(len(expected))
+        assert entries.all_text_contents() == [
+            f"Connect Four · {row['status']} · {row['match_id'][:8]}" for row in expected]
+        expect(older).to_be_hidden()
+        entries.last.click()
+        expect(page.locator("#turn-info")).to_have_text("online_robin wins.")
         page.get_by_role("button", name="Sign out").click()
         expect(page.get_by_label("Password")).to_be_visible()
         expect(page.get_by_label("Drop a disc")).to_be_hidden()
