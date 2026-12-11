@@ -442,7 +442,7 @@ function renderSuitSVG(suit, size=14) {
     }
     function startHand() {
       deck = makeDeck(); comm = []; pot = 30; street = 0; currentBet = 20; raiseTo = 40;
-      players.forEach((p,i)=>{ p.folded = p.stack<=0; p.bet = i===0?10:(i===1?20:0); p.stack -= p.bet; p.hand = [deck.pop(), deck.pop()]; });
+      players.forEach((p,i)=>{ p.startingStack = p.stack; p.folded = p.stack<=0; p.bet = i===0?10:(i===1?20:0); p.stack -= p.bet; p.hand = [deck.pop(), deck.pop()]; });
       turn = 0;
       addLog("New Texas Hold'em hand dealt. Blinds $10/$20.");
       render();
@@ -450,16 +450,54 @@ function renderSuitSVG(suit, size=14) {
     function renderCard(c) {
       return `<div class="std-card"><div style="font-size:11px;font-weight:900;">${c.r}</div><div style="align-self:center;">${renderSuitSVG(c.s,18)}</div><div style="font-size:11px;font-weight:900;text-align:right;">${c.r}</div></div>`;
     }
-    function evalSummary(cards) {
-      const counts = {};
-      cards.forEach(c=>counts[c.r]=(counts[c.r]||0)+1);
-      const vals = Object.values(counts).sort((a,b)=>b-a);
-      if (vals[0]===4) return 'FOUR OF A KIND';
-      if (vals[0]===3 && vals[1]>=2) return 'FULL HOUSE';
-      if (vals[0]===3) return 'THREE OF A KIND';
-      if (vals[0]===2 && vals[1]===2) return 'TWO PAIR';
-      if (vals[0]===2) return 'ONE PAIR';
-      return 'HIGH CARD';
+    const handNames = ['HIGH CARD', 'ONE PAIR', 'TWO PAIR', 'THREE OF A KIND',
+      'STRAIGHT', 'FLUSH', 'FULL HOUSE', 'FOUR OF A KIND', 'STRAIGHT FLUSH'];
+
+    function straightHigh(values) {
+      const ranks = new Set(values);
+      if (ranks.has(14)) ranks.add(1);
+      for (let high = 14; high >= 5; high--) {
+        if ([0,1,2,3,4].every(offset => ranks.has(high - offset))) return high;
+      }
+      return 0;
+    }
+
+    // Each category is followed by the ranks used to break ties, highest first.
+    function rankHand(cards) {
+      const values = cards.map(card => card.v).sort((a,b) => b-a);
+      const ranks = [...new Set(values)];
+      const group = size => ranks.filter(rank => values.filter(v => v === rank).length >= size);
+      const flush = SUITS.map(suit => cards.filter(card => card.s === suit))
+        .find(suited => suited.length >= 5);
+      if (flush) {
+        const suited = flush.map(card => card.v).sort((a,b) => b-a);
+        const high = straightHigh(suited);
+        if (high) return [8, high];
+        // At most seven cards means a flush cannot coexist with quads or a full house.
+        return [5, ...suited.slice(0,5)];
+      }
+      const [quad] = group(4);
+      if (quad) return [7, quad, ranks.find(v => v !== quad) ?? 0];
+      const [three] = group(3);
+      const pairs = group(2);
+      const otherPair = pairs.find(v => v !== three);
+      if (three && otherPair) return [6, three, otherPair];
+      const straight = straightHigh(values);
+      if (straight) return [4, straight];
+      if (three) return [3, three, ...ranks.filter(v => v !== three).slice(0,2)];
+      if (pairs.length >= 2) {
+        const [high, low] = pairs;
+        return [2, high, low, ranks.find(v => v !== high && v !== low) ?? 0];
+      }
+      if (pairs.length) return [1, pairs[0], ...ranks.filter(v => v !== pairs[0]).slice(0,3)];
+      return [0, ...ranks.slice(0,5)];
+    }
+
+    function compareHands(left, right) {
+      for (let i = 0; i < left.length; i++) {
+        if (left[i] !== right[i]) return left[i] - right[i];
+      }
+      return 0;
     }
     function render() {
       document.getElementById('seats-strip').innerHTML = players.map((p,i)=>`<div class="seat-pill ${i===turn?'active':''}"><span>${p.name}${p.folded?' (FOLD)':''}</span><span>$${p.stack}</span></div>`).join('');
@@ -471,7 +509,7 @@ function renderSuitSVG(suit, size=14) {
       document.getElementById('comm-row').innerHTML = commHTML;
       const cur = players[turn];
       document.getElementById('active-player-label').textContent = `${cur.name} · STACK $${cur.stack}`;
-      document.getElementById('hand-eval-badge').textContent = hideCards ? 'HIDDEN' : evalSummary([...cur.hand, ...comm]);
+      document.getElementById('hand-eval-badge').textContent = hideCards ? 'HIDDEN' : handNames[rankHand([...cur.hand, ...comm])[0]];
       document.getElementById('hole-cards-row').innerHTML = hideCards
         ? `<div class="std-card back"></div><div class="std-card back"></div>`
         : cur.hand.map(renderCard).join('');
@@ -531,14 +569,32 @@ function renderSuitSVG(suit, size=14) {
       }
     }
     function resolveShowdown() {
-      const contenders = players.filter(p=>!p.folded);
-      contenders.sort((a,b)=>Math.max(...b.hand.map(c=>c.v)) - Math.max(...a.hand.map(c=>c.v)));
-      const winner = contenders[0];
-      winner.stack += pot;
+      const paid = players.map(p => p.startingStack - p.stack);
+      const live = players.map((p,i) => p.folded ? -1 : i).filter(i => i >= 0);
+      const highestLive = Math.max(...live.map(i => paid[i]));
+      const levels = [...new Set(paid)].filter(level => level > 0).sort((a,b) => a-b);
+      const scores = players.map(p => rankHand([...p.hand, ...comm]));
+      const payouts = [];
+      let previous = 0;
+      for (const level of levels) {
+        const contributors = players.map((_,i) => i).filter(i => paid[i] >= level);
+        const amount = (level - previous) * contributors.length;
+        previous = level;
+        const eligible = live.filter(i => paid[i] >= Math.min(level, highestLive));
+        const best = eligible.reduce((a,b) => compareHands(scores[a], scores[b]) >= 0 ? a : b);
+        const winners = eligible.filter(i => compareHands(scores[i], scores[best]) === 0);
+        winners.forEach((seat,index) => {
+          players[seat].stack += Math.floor(amount / winners.length) + (index < amount % winners.length ? 1 : 0);
+        });
+        const names = winners.map(i => players[i].name).join(' and ');
+        payouts.push(names + (winners.length > 1 ? ' split $' : ' won $') + amount + ' (' + handNames[scores[best][0]] + ').');
+      }
+      pot = 0;
+      render();
       triggerHaptic(52);
-      addLog(`Showdown! ${winner.name} wins $${pot} (${evalSummary([...winner.hand,...comm])}).`);
+      addLog('Showdown! ' + payouts.join(' '));
       document.getElementById('gameover-title').textContent = 'HAND SHOWDOWN';
-      document.getElementById('gameover-summary').textContent = `${winner.name} won the $${pot} pot with ${evalSummary([...winner.hand,...comm])}!`;
+      document.getElementById('gameover-summary').textContent = payouts.join(' ');
       openModal('modal-gameover');
     }
     startMatch();

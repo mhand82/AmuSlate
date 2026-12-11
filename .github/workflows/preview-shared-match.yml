@@ -96,3 +96,6 @@ jobs:
       - name: Verify blackjack settlement and soft 17 options
         if: success() || failure()
         run: python web-portal/test/integration/blackjack_browser.py
+      - name: Verify Texas Hold'em showdowns and split pots
+        if: success() || failure()
+        run: python web-portal/test/integration/holdem_browser.py

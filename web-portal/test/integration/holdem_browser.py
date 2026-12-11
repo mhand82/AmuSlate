@@ -1,0 +1,54 @@
+"""Deal fixed cards, then play the final betting round through the phone UI."""
+import shutil
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+
+def main():
+    game, = Path("web-portal/dist").rglob("texas_holdem_v1.html")
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=shutil.which("google-chrome"))
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        def finish(board, hands, expected_stacks, label):
+            page.goto(game.resolve().as_uri())
+            page.get_by_role("button", name="2P PASS & PLAY").click()
+            page.get_by_role("button", name="START MATCH").click()
+            page.evaluate("""([board, hands]) => {
+                const cards = text => text.split(' ').map(code => {
+                    const r = code.slice(0, -1);
+                    return {r, s:code.slice(-1), v:RANKS.indexOf(r)+2};
+                });
+                comm = cards(board);
+                players.forEach((p,i) => {
+                    p.hand = cards(hands[i]); p.stack = 980; p.bet = 0;
+                });
+                pot = 40; street = 3; currentBet = 0; render();
+            }""", [board, hands])
+            page.get_by_role("button", name="CHECK", exact=True).click()
+            page.get_by_role("button", name="TAP TO REVEAL HAND").click()
+            page.get_by_role("button", name="CHECK", exact=True).click()
+            expect(page.locator("#gameover-summary")).to_contain_text(label)
+            assert page.evaluate("players.map(p => p.stack)") == expected_stacks
+
+        finish("2C 3D 4H 5S 9C", ["6D 7H", "AS KD"], [1020, 980], "STRAIGHT")
+        finish("2H 3H 8H KS KC", ["AH QH", "KD AD"], [1020, 980], "FLUSH")
+        finish("10S JS QS KS AS", ["2D 3H", "AC AD"], [1000, 1000], "STRAIGHT FLUSH")
+        finish("8C 8D 3H 3S 2C", ["AH 4S", "KH QS"], [1020, 980], "TWO PAIR")
+        finish("2C 3D 4H 5S QC", ["AD KH", "QD JH"], [1020, 980], "STRAIGHT")
+        # A short-stack winner can take only the main pot. The folded seat's chips stay in play.
+        stacks = page.evaluate("""() => {
+            const card = code => ({r:code[0], s:code[1], v:RANKS.indexOf(code[0])+2});
+            comm = '2C 3D 4H 8S QC'.split(' ').map(card);
+            players = ['AS 5H', 'QD JH', 'KS KD', '8C 8D'].map((hand,i) => ({
+                name:'Seat '+i, startingStack:1000, stack:i === 0 ? 960 : 900,
+                hand:hand.split(' ').map(card), folded:i === 3, bet:0
+            }));
+            pot = 340; resolveShowdown(); return players.map(p => p.stack);
+        }""")
+        assert stacks == [1120, 900, 1080, 900], stacks
+        browser.close()
+
+
+if __name__ == "__main__":
+    main()
