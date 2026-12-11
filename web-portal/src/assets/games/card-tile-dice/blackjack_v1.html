@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=800, height=480, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Amuslate · BLACKJACK</title>
 <style>
 :root {
@@ -149,6 +149,19 @@ html, body {
     .bj-zone { display:flex; flex-direction:column; align-items:center; gap:4px; }
     .cards-row { display:flex; gap:6px; min-height:80px; align-items:center; }
     .bj-controls { height:56px; border:2px solid var(--ink-dark); border-radius:5px; padding:6px; display:flex; align-items:center; justify-content:space-between; gap:6px; }
+    @media (max-width:700px) {
+      html, body { display:block; overflow:auto; background:white; }
+      #amuslate-viewport { width:100%; height:auto; min-height:100%; transform:none !important; }
+      .top-bar, .top-left, .top-right { height:auto; flex-wrap:wrap; }
+      .main-body { display:block; }
+      .left-rail, .rail-group { width:auto; flex-direction:row; flex-wrap:wrap; }
+      .bj-controls, .cards-row { height:auto; flex-wrap:wrap; }
+      .modal-backdrop { position:fixed; }
+      .modal-card { max-height:95vh; }
+      .modal-body { overflow-y:auto; }
+      .setup-grid { grid-template-columns:1fr; }
+      .pill-btn, .btn { min-height:44px; }
+    }
     </style>
 </head>
 <body>
@@ -185,7 +198,7 @@ html, body {
             <div class="cards-row" id="dealer-cards"></div>
           </div>
           <div style="text-align:center;">
-            <span class="status-badge" style="font-size:11px;padding:3px 10px;" id="bj-banner">PLACE YOUR WAGER & DEAL</span>
+            <span class="status-badge" style="font-size:11px;padding:3px 10px;" id="bj-banner" role="status">PLACE YOUR WAGER & DEAL</span>
           </div>
           <div class="bj-zone">
             <div class="cards-row" id="player-cards"></div>
@@ -395,27 +408,37 @@ function renderSuitSVG(suit, size=14) {
     const SUITS=['S','H','C','D'], RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
     let cfg={payout:'3:2',s17:true}, shoe=[], dealer=[], player=[], bank=500, bet=25, inRound=false, pName='PLAYER 1';
 
-    function selectOpt(btn,k,v){ btn.parentElement.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('selected')); btn.classList.add('selected'); cfg[k]=v; }
+    const setup={...cfg};
+    function selectOpt(btn,k,v){ btn.parentElement.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('selected')); btn.classList.add('selected'); setup[k]=v; }
     function buildShoe(){
       const s=[];
       for(let d=0;d<6;d++) SUITS.forEach(su=>RANKS.forEach(r=>s.push({s:su,r})));
-      return s.sort(()=>Math.random()-0.5);
+      for(let i=s.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [s[i],s[j]]=[s[j],s[i]];
+      }
+      return s;
     }
     function startMatch(){
       pName=(document.getElementById('p1-name-input').value||'PLAYER 1').toUpperCase();
-      bank=500; bet=25; shoe=buildShoe(); inRound=false;
+      cfg={...setup}; bank=500; bet=25; shoe=buildShoe(); inRound=false;
+      dealer=[]; player=[];
+      document.getElementById('bj-banner').textContent='PLACE YOUR WAGER & DEAL';
       document.getElementById('mode-badge').textContent=`BLACKJACK ${cfg.payout} · ${cfg.s17?'S17':'H17'}`;
       render();
     }
-    function handVal(cards){
+    function handScore(cards){
       let total=0, aces=0;
       cards.forEach(c=>{ if(c.r==='A'){total+=11;aces++;} else if(['K','Q','J'].includes(c.r)) total+=10; else total+=Number(c.r); });
       while(total>21 && aces>0){ total-=10; aces--; }
-      return total;
+      return {total, soft:aces>0};
     }
+    function handVal(cards){ return handScore(cards).total; }
+    function money(value){ return Number.isInteger(value)?String(value):value.toFixed(2); }
     function cardHTML(c, hidden=false){
-      if(hidden) return `<div class="std-card back"></div>`;
-      return `<div class="std-card"><div style="font-size:11px;font-weight:900;">${c.r}</div><div style="align-self:center;">${renderSuitSVG(c.s,18)}</div><div style="font-size:11px;font-weight:900;text-align:right;">${c.r}</div></div>`;
+      if(hidden) return `<div class="std-card back" role="img" aria-label="Face-down card"></div>`;
+      const suit={S:'spades',H:'hearts',C:'clubs',D:'diamonds'}[c.s];
+      return `<div class="std-card" role="img" aria-label="${c.r} of ${suit}"><div style="font-size:11px;font-weight:900;">${c.r}</div><div style="align-self:center;">${renderSuitSVG(c.s,18)}</div><div style="font-size:11px;font-weight:900;text-align:right;">${c.r}</div></div>`;
     }
     function changeBet(d){ if(inRound) return; bet=Math.max(25, Math.min(bank, bet+d)); triggerHaptic(1); render(); }
     function dealHand(){
@@ -426,7 +449,13 @@ function renderSuitSVG(suit, size=14) {
       dealer=[shoe.pop(), shoe.pop()];
       triggerHaptic(14);
       addLog(`${pName} bet $${bet}.`);
-      if(handVal(player)===21){ resolveRound('BLACKJACK!'); return; }
+      const natural=handVal(player)===21, dealerNatural=handVal(dealer)===21;
+      if(natural || dealerNatural){
+        if(natural && dealerNatural) resolveRound('push','PUSH — BOTH HAVE BLACKJACK');
+        else if(natural) resolveRound('blackjack','BLACKJACK!');
+        else resolveRound('loss','DEALER BLACKJACK');
+        return;
+      }
       document.getElementById('bj-banner').textContent='HIT, STAND, OR DOUBLE DOWN';
       render();
     }
@@ -434,30 +463,33 @@ function renderSuitSVG(suit, size=14) {
       if(!inRound) return;
       player.push(shoe.pop());
       triggerHaptic(14);
-      if(handVal(player)>21){ resolveRound('PLAYER BUSTS — DEALER WINS'); return; }
+      if(handVal(player)>21){ resolveRound('loss','PLAYER BUSTS — DEALER WINS'); return; }
       render();
     }
     function doubleDown(){
       if(!inRound || player.length!==2 || bank<bet) return;
       bank-=bet; bet*=2;
       player.push(shoe.pop());
-      if(handVal(player)>21){ resolveRound('PLAYER BUSTS — DEALER WINS'); return; }
+      if(handVal(player)>21){ resolveRound('loss','PLAYER BUSTS — DEALER WINS'); return; }
       stand();
     }
     function stand(){
       if(!inRound) return;
-      while(handVal(dealer)<17){ dealer.push(shoe.pop()); }
+      let score=handScore(dealer);
+      while(score.total<17 || (score.total===17 && score.soft && !cfg.s17)){
+        dealer.push(shoe.pop());
+        score=handScore(dealer);
+      }
       const pv=handVal(player), dv=handVal(dealer);
-      if(dv>21) resolveRound('DEALER BUSTS — YOU WIN!');
-      else if(pv>dv) resolveRound(`${pName} WINS (${pv} VS ${dv})!`);
-      else if(dv>pv) resolveRound(`DEALER WINS (${dv} VS ${pv})`);
-      else resolveRound(`PUSH (${pv})`);
+      if(dv>21) resolveRound('win','DEALER BUSTS — YOU WIN!');
+      else if(pv>dv) resolveRound('win',`${pName} WINS (${pv} VS ${dv})!`);
+      else if(dv>pv) resolveRound('loss',`DEALER WINS (${dv} VS ${pv})`);
+      else resolveRound('push',`PUSH (${pv})`);
     }
-    function resolveRound(msg){
+    function resolveRound(outcome,msg){
       inRound=false;
-      if(msg.includes('BLACKJACK')) bank += Math.floor(bet * (cfg.payout==='3:2'?2.5:2.2));
-      else if(msg.includes('WIN')) bank += bet*2;
-      else if(msg.includes('PUSH')) bank += bet;
+      const returned={loss:0,push:1,win:2,blackjack:cfg.payout==='3:2'?2.5:2.2};
+      bank=Math.round((bank+bet*returned[outcome])*100)/100;
       document.getElementById('bj-banner').textContent=msg;
       addLog(msg); triggerHaptic(52);
       render();
@@ -470,8 +502,8 @@ function renderSuitSVG(suit, size=14) {
       document.getElementById('dealer-label').textContent = inRound ? 'DEALER HAND (?)' : `DEALER HAND (${dealer.length?handVal(dealer):0})`;
       document.getElementById('dealer-cards').innerHTML = dealer.map((c,i)=>cardHTML(c, inRound && i===1)).join('');
       document.getElementById('player-cards').innerHTML = player.map(c=>cardHTML(c,false)).join('');
-      document.getElementById('player-label').textContent = `${pName} (${player.length?handVal(player):0}) · BANK: $${bank} · BET: $${bet}`;
-      document.getElementById('deal-btn').disabled = inRound;
+      document.getElementById('player-label').textContent = `${pName} (${player.length?handVal(player):0}) · BANK: $${money(bank)} · BET: $${money(bet)}`;
+      document.getElementById('deal-btn').disabled = inRound || bank<25;
       document.getElementById('hit-btn').disabled = !inRound;
       document.getElementById('stand-btn').disabled = !inRound;
       document.getElementById('double-btn').disabled = !inRound || player.length!==2 || bank<bet;
