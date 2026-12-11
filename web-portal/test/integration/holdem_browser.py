@@ -10,6 +10,37 @@ def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("google-chrome"))
         page = browser.new_page(viewport={"width": 390, "height": 844})
+        def button(name):
+            return page.get_by_role("button", name=name, exact=True)
+        page.goto(game.resolve().as_uri())
+        button("2P PASS & PLAY").click()
+        page.locator("#p1-name-input").fill("Table <B>")
+        button("START MATCH").click()
+        button("CALL $10").click()
+        button("TAP TO REVEAL HAND").click()
+        button("BET / RAISE").click()
+        expect(page.locator("#street-badge")).to_have_text("PRE-FLOP", timeout=1000)
+        button("TAP TO REVEAL HAND").click()
+        button("CALL $20").click()
+        expect(page.locator("#street-badge")).to_have_text("FLOP")
+        expect(page.locator("#seats-strip")).to_contain_text("TABLE <B>")
+        button("TAP TO REVEAL HAND").click()
+        button("ALL-IN").click()
+        button("TAP TO REVEAL HAND").click()
+        button("CALL $960").click()
+        expect(page.locator("#gameover-title")).to_be_visible()
+        assert page.evaluate("comm.length === 5 && pot === 0 && players.reduce((sum,p) => sum+p.stack,0) === 2000")
+
+        page.goto(game.resolve().as_uri())
+        button("2P PASS & PLAY").click()
+        button("START MATCH").click()
+        button("FOLD").click()
+        expect(page.locator("#gameover-summary")).to_contain_text("PLAYER 2 won $30 uncontested")
+        button("NEXT HAND").click()
+        expect(page.locator("#shield-msg")).to_have_text("PASS TO PLAYER 2")
+        button("TAP TO REVEAL HAND").click()
+        assert page.evaluate("players.map(p => p.stack)") == [970, 1000]
+
         def finish(board, hands, expected_stacks, label):
             page.goto(game.resolve().as_uri())
             page.get_by_role("button", name="2P PASS & PLAY").click()

@@ -257,7 +257,7 @@ html, body {
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn" onclick="closeModal('modal-setup')">CANCEL</button>
+          <button class="btn" onclick="closeModal('modal-setup');if (!players.length) startMatch()">CANCEL</button>
           <button class="btn primary" onclick="closeModal('modal-setup');startMatch()">START MATCH</button>
         </div>
       </div>
@@ -308,7 +308,8 @@ html, body {
       <div class="modal-body"><p id="gameover-summary" style="font-size:12px;font-weight:800;"></p></div>
       <div class="modal-footer">
         <button class="btn" onclick="closeModal('modal-gameover');openModal('modal-setup')">MAIN MENU</button>
-        <button class="btn primary" onclick="closeModal('modal-gameover');startMatch()">NEW GAME</button>
+        <button class="btn primary" id="next-hand" onclick="closeModal('modal-gameover');startHand()">NEXT HAND</button>
+        <button class="btn" onclick="closeModal('modal-gameover');startMatch()">NEW GAME</button>
       </div>
     </div>
   </div>
@@ -422,6 +423,8 @@ function renderSuitSVG(suit, size=14) {
     let cfg = {mode:'ai', ai:'INTERMEDIATE'};
     let deck=[], players=[], comm=[], pot=0, currentBet=20, raiseTo=40, street=0, turn=0, hideCards=false;
 
+    let dealer = -1, minRaise = 20, aiTimer;
+
     function selectOpt(btn, k, v) {
       btn.parentElement.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('selected'));
       btn.classList.add('selected'); cfg[k]=v;
@@ -429,7 +432,11 @@ function renderSuitSVG(suit, size=14) {
     function makeDeck() {
       const d=[];
       SUITS.forEach(s=>RANKS.forEach((r,i)=>d.push({s,r,v:i+2})));
-      return d.sort(()=>Math.random()-0.5);
+      for (let i = d.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i+1));
+        [d[i], d[j]] = [d[j], d[i]];
+      }
+      return d;
     }
     function startMatch() {
       const p1 = (document.getElementById('p1-name-input').value || 'PLAYER 1').toUpperCase();
@@ -438,14 +445,41 @@ function renderSuitSVG(suit, size=14) {
         ? [{name:p1,isAi:false,stack:1000,bet:0,folded:false,hand:[]},{name:'AI · WEST',isAi:true,stack:1000,bet:0,folded:false,hand:[]},{name:'AI · NORTH',isAi:true,stack:1000,bet:0,folded:false,hand:[]},{name:'AI · EAST',isAi:true,stack:1000,bet:0,folded:false,hand:[]}]
         : [{name:p1,isAi:false,stack:1000,bet:0,folded:false,hand:[]},{name:p2,isAi:false,stack:1000,bet:0,folded:false,hand:[]}];
       document.getElementById('mode-badge').textContent = cfg.mode==='ai' ? `1P VS AI · ${cfg.ai}` : 'PASS & PLAY · 2P';
+      dealer = -1;
       startHand();
     }
     function startHand() {
-      deck = makeDeck(); comm = []; pot = 30; street = 0; currentBet = 20; raiseTo = 40;
-      players.forEach((p,i)=>{ p.startingStack = p.stack; p.folded = p.stack<=0; p.bet = i===0?10:(i===1?20:0); p.stack -= p.bet; p.hand = [deck.pop(), deck.pop()]; });
-      turn = 0;
+      clearTimeout(aiTimer);
+      document.getElementById('privacy-shield').classList.remove('active');
+      deck = makeDeck(); comm = []; pot = 0; street = 0; currentBet = 20; minRaise = 20;
+      for (const p of players) {
+        p.startingStack = p.stack;
+        p.folded = p.stack === 0;
+        p.bet = 0;
+        p.actedAt = null;
+        p.hand = p.folded ? [] : [deck.pop(), deck.pop()];
+      }
+      const pass = dealer !== -1;
+      dealer = nextIndex(dealer, p => !p.folded);
+      const funded = players.filter(p => !p.folded);
+      const small = funded.length === 2 ? dealer : nextIndex(dealer, p => !p.folded);
+      const big = nextIndex(small, p => !p.folded);
+      for (const [seat,blind] of [[small,10], [big,20]]) {
+        const amount = Math.min(players[seat].stack, blind);
+        players[seat].bet = amount;
+        players[seat].stack -= amount;
+        pot += amount;
+      }
       addLog("New Texas Hold'em hand dealt. Blinds $10/$20.");
-      render();
+      chooseTurn(big, pass);
+    }
+
+    function nextIndex(after, allowed) {
+      for (let step = 1; step <= players.length; step++) {
+        const seat = (after + step) % players.length;
+        if (allowed(players[seat])) return seat;
+      }
+      return -1;
     }
     function renderCard(c) {
       return `<div class="std-card"><div style="font-size:11px;font-weight:900;">${c.r}</div><div style="align-self:center;">${renderSuitSVG(c.s,18)}</div><div style="font-size:11px;font-weight:900;text-align:right;">${c.r}</div></div>`;
@@ -500,7 +534,17 @@ function renderSuitSVG(suit, size=14) {
       return 0;
     }
     function render() {
-      document.getElementById('seats-strip').innerHTML = players.map((p,i)=>`<div class="seat-pill ${i===turn?'active':''}"><span>${p.name}${p.folded?' (FOLD)':''}</span><span>$${p.stack}</span></div>`).join('');
+      const seats = players.map((p,i) => {
+        const seat = document.createElement('div');
+        seat.className = 'seat-pill' + (i === turn ? ' active' : '');
+        for (const label of [p.name + (p.folded ? ' (FOLD)' : ''), '$' + p.stack]) {
+          const span = document.createElement('span');
+          span.textContent = label;
+          seat.append(span);
+        }
+        return seat;
+      });
+      document.getElementById('seats-strip').replaceChildren(...seats);
       const names = ['PRE-FLOP','FLOP','TURN','RIVER','SHOWDOWN'];
       document.getElementById('street-badge').textContent = names[street];
       document.getElementById('pot-badge').textContent = `POT: $${pot}`;
@@ -509,65 +553,100 @@ function renderSuitSVG(suit, size=14) {
       document.getElementById('comm-row').innerHTML = commHTML;
       const cur = players[turn];
       document.getElementById('active-player-label').textContent = `${cur.name} · STACK $${cur.stack}`;
-      document.getElementById('hand-eval-badge').textContent = hideCards ? 'HIDDEN' : handNames[rankHand([...cur.hand, ...comm])[0]];
-      document.getElementById('hole-cards-row').innerHTML = hideCards
+      document.getElementById('hand-eval-badge').textContent = (hideCards || cur.isAi) ? 'HIDDEN' : handNames[rankHand([...cur.hand, ...comm])[0]];
+      document.getElementById('hole-cards-row').innerHTML = (hideCards || cur.isAi)
         ? `<div class="std-card back"></div><div class="std-card back"></div>`
         : cur.hand.map(renderCard).join('');
       const toCall = Math.max(0, currentBet - cur.bet);
       document.getElementById('call-btn').textContent = toCall>0 ? `CALL $${toCall}` : 'CHECK';
       document.getElementById('raise-amt').textContent = raiseTo;
+      const openRaise = players.some(p => p !== cur && !p.folded && p.stack > 0) &&
+        (cur.actedAt === null || currentBet - cur.actedAt >= minRaise);
+      document.querySelector('[onclick="playerAction(\'raise\')"]').disabled = !openRaise || cur.stack <= toCall;
+      document.querySelector('[onclick="playerAction(\'allin\')"]').disabled = !openRaise && cur.stack > toCall;
     }
-    function adjRaise(d) { raiseTo = Math.max(currentBet+20, raiseTo+d); render(); }
+    function adjRaise(d) {
+      raiseTo = Math.min(players[turn].bet + players[turn].stack, Math.max(currentBet + minRaise, raiseTo + d));
+      render();
+    }
     function toggleHideCards() { hideCards = !hideCards; triggerHaptic(1); render(); }
     function playerAction(act) {
-      const cur = players[turn];
-      if (cur.isAi) return;
-      if (act === 'fold') { cur.folded = true; addLog(`${cur.name} folded.`); triggerHaptic(14); }
-      else if (act === 'call') {
-        const diff = Math.min(cur.stack, Math.max(0, currentBet - cur.bet));
-        cur.stack -= diff; cur.bet += diff; pot += diff;
-        addLog(`${cur.name} ${diff>0?'called $'+diff:'checked'}.`); triggerHaptic(14);
-      } else if (act === 'raise' || act === 'allin') {
-        const target = act==='allin' ? cur.stack + cur.bet : Math.min(cur.stack + cur.bet, raiseTo);
-        const diff = Math.max(0, target - cur.bet);
-        cur.stack -= diff; cur.bet += diff; pot += diff; currentBet = Math.max(currentBet, cur.bet);
-        addLog(`${cur.name} raised to $${cur.bet}.`); triggerHaptic(14);
-      }
-      nextSeat();
+      if (!players[turn].isAi && street < 4) takeAction(act);
     }
-    function nextSeat() {
-      const active = players.filter(p=>!p.folded);
-      if (active.length === 1) {
-        active[0].stack += pot;
-        addLog(`${active[0].name} won $${pot} uncontested.`);
-        triggerHaptic(52);
-        startHand(); return;
-      }
-      turn = (turn + 1) % players.length;
-      if (turn === 0) {
-        street++;
-        players.forEach(p=>p.bet=0); currentBet=0; raiseTo=20;
-        if (street === 1) comm.push(deck.pop(), deck.pop(), deck.pop());
-        else if (street === 2 || street === 3) comm.push(deck.pop());
-        else if (street >= 4) { resolveShowdown(); return; }
-      }
+    function takeAction(act) {
       const cur = players[turn];
-      if (!cur.isAi && cfg.mode === 'pnp') {
-        document.getElementById('shield-msg').textContent = `PASS TO ${cur.name}`;
+      if (act === 'fold') {
+        cur.folded = true;
+        addLog(cur.name + ' folded.');
+      } else {
+        const limit = cur.stack + cur.bet;
+        const target = Math.min(limit, act === 'call' ? currentBet : act === 'allin' ? limit : raiseTo);
+        if (target > currentBet) {
+          if (cur.actedAt !== null && currentBet - cur.actedAt < minRaise) return;
+          const increase = target - currentBet;
+          if (increase < minRaise && target !== limit) return;
+          if (increase >= minRaise) minRaise = increase;
+          currentBet = target;
+        }
+        const amount = Math.max(0, target - cur.bet);
+        cur.stack -= amount; cur.bet += amount; pot += amount;
+        cur.actedAt = currentBet;
+        addLog(cur.name + (amount ? ' put in $' + amount + '.' : ' checked.'));
+      }
+      triggerHaptic(14);
+      chooseTurn(turn, true);
+    }
+
+    function chooseTurn(after, pass) {
+      const live = players.filter(p => !p.folded);
+      if (live.length === 1) {
+        live[0].stack += pot;
+        const summary = live[0].name + ' won $' + pot + ' uncontested.';
+        pot = 0; finishHand(summary);
+        return;
+      }
+      const canBet = live.filter(p => p.stack > 0);
+      if (canBet.length === 1) {
+        currentBet = Math.max(...live.filter(p => p !== canBet[0]).map(p => p.bet));
+      }
+      const seat = nextIndex(after, p => !p.folded && p.stack > 0 &&
+        (p.bet < currentBet || (canBet.length > 1 && p.actedAt === null)));
+      if (seat < 0) {
+        if (street === 3 || canBet.length < 2) {
+          while (comm.length < 5) comm.push(deck.pop());
+          resolveShowdown();
+          return;
+        }
+        street++;
+        const count = street === 1 ? 3 : 1;
+        for (let i=0; i<count; i++) comm.push(deck.pop());
+        players.forEach(p => { p.bet = 0; p.actedAt = null; });
+        currentBet = 0; minRaise = 20;
+        chooseTurn(dealer, true);
+        return;
+      }
+      turn = seat;
+      raiseTo = Math.min(players[seat].stack + players[seat].bet, currentBet + minRaise);
+      if (pass && cfg.mode === 'pnp') {
+        document.getElementById('shield-msg').textContent = 'PASS TO ' + players[seat].name;
         document.getElementById('privacy-shield').classList.add('active');
       }
       render();
-      if (cur.isAi) {
-        setTimeout(()=>{
-          if (!cur.folded) {
-            const diff = Math.min(cur.stack, Math.max(0, currentBet - cur.bet));
-            cur.stack -= diff; cur.bet += diff; pot += diff;
-            addLog(`${cur.name} ${diff>0?'called $'+diff:'checked'}.`);
-          }
-          nextSeat();
-        }, 420);
-      }
+      if (players[seat].isAi) aiTimer = setTimeout(() => takeAction('call'), 420);
     }
+
+    function finishHand(summary) {
+      street = 4;
+      render();
+      triggerHaptic(52);
+      addLog(summary);
+      const ongoing = players.filter(p => p.stack > 0).length > 1;
+      document.getElementById('gameover-title').textContent = ongoing ? 'HAND COMPLETE' : 'MATCH COMPLETE';
+      document.getElementById('gameover-summary').textContent = summary;
+      document.getElementById('next-hand').hidden = !ongoing;
+      openModal('modal-gameover');
+    }
+
     function resolveShowdown() {
       const paid = players.map(p => p.startingStack - p.stack);
       const live = players.map((p,i) => p.folded ? -1 : i).filter(i => i >= 0);
@@ -590,14 +669,8 @@ function renderSuitSVG(suit, size=14) {
         payouts.push(names + (winners.length > 1 ? ' split $' : ' won $') + amount + ' (' + handNames[scores[best][0]] + ').');
       }
       pot = 0;
-      render();
-      triggerHaptic(52);
-      addLog('Showdown! ' + payouts.join(' '));
-      document.getElementById('gameover-title').textContent = 'HAND SHOWDOWN';
-      document.getElementById('gameover-summary').textContent = payouts.join(' ');
-      openModal('modal-gameover');
+      finishHand(payouts.join(' '));
     }
-    startMatch();
     </script>
 </body>
 </html>
