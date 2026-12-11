@@ -104,6 +104,21 @@ html, body {
 .c4-cell.p2 { background: var(--ink-light); box-shadow: inset 0 0 0 3px var(--ink-dark); }
 .c4-cell.win { outline: 3px dashed var(--ink-dark); outline-offset: 1px; }
 
+.c4-column { display: grid; grid-template-rows: repeat(var(--rows), 1fr); gap: 4px; background: none; border: 0; cursor: pointer; }
+.c4-column:focus-visible { outline: 3px dashed var(--ink-dark); }
+.c4-board { grid-template-columns: repeat(var(--cols), minmax(0,1fr)); width: min(100%, 450px); aspect-ratio: var(--cols) / var(--rows); }
+@media (max-width: 700px) {
+  html, body { display: block; overflow: auto; }
+  #viewport-wrap { width: 100%; height: auto; min-height: 100%; transform: none !important; display: block; }
+  .topbar, .tb-group { flex-wrap: wrap; gap: 4px; }
+  .main-area { display: flex; flex-direction: column; height: auto; }
+  .left-rail { display: grid; grid-template-columns: 1fr 1fr; }
+  .board-zone { padding: 4px; }
+  .right-hud { border: 0; }
+  .modal-backdrop { position: fixed; inset: 0; overflow-y: auto; }
+  .modal-box { margin: auto; }
+  .setup-grid { grid-template-columns: 1fr; }
+}
   </style>
 </head>
 <body>
@@ -132,7 +147,7 @@ html, body {
       </aside>
       <main class="board-zone"><div id="c4Board" class="c4-board"></div></main>
       <aside class="right-hud">
-        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="c4Turn">P1 (DARK)</div></div>
+        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="c4Turn" role="status">P1 (DARK)</div></div>
         <div class="hud-card"><div class="hud-title">TARGET LINE</div><div id="c4Target">4 IN A ROW (7×6)</div></div>
         <div class="hud-card"><div class="hud-title">RULES & INFO</div><div>Tap any column to drop your disc. Connect N horizontally, vertically, or diagonally to win.</div></div>
       </aside>
@@ -227,9 +242,12 @@ html, body {
 
 AmuslateShell.init('Connect Four');
 let c4N=4, c4Rows=6, c4Cols=7, c4Grid=[], c4Turn=1, c4Mode='ai', c4Hist=[], c4WinCells=[];
-function setC4Mode(m){ c4Mode=m; document.getElementById('c4m-ai').classList.toggle('active',m==='ai'); document.getElementById('c4m-2p').classList.toggle('active',m==='2p'); }
-function setC4N(n){ c4N=n; [4,5,6].forEach(x=>document.getElementById('n'+x).classList.toggle('active',x===n)); }
+let setupMode='ai', setupN=4, aiTimer;
+function setC4Mode(m){ setupMode=m; document.getElementById('c4m-ai').classList.toggle('active',m==='ai'); document.getElementById('c4m-2p').classList.toggle('active',m==='2p'); }
+function setC4N(n){ setupN=n; [4,5,6].forEach(x=>document.getElementById('n'+x).classList.toggle('active',x===n)); }
 function startC4(){
+  clearTimeout(aiTimer);
+  c4Mode=setupMode; c4N=setupN;
   c4Cols = c4N===4?7:(c4N===5?8:9);
   c4Rows = c4N===4?6:(c4N===5?7:8);
   c4Grid = Array.from({length:c4Rows},()=>Array(c4Cols).fill(0));
@@ -251,8 +269,8 @@ function checkWin(g, player){
   }
   return null;
 }
-function dropCol(col){
-  if(c4WinCells.length) return;
+function dropCol(col, fromAI=false){
+  if(c4WinCells.length || (c4Mode==='ai' && c4Turn===2) !== fromAI) return;
   let row=-1;
   for(let r=c4Rows-1;r>=0;r--) if(!c4Grid[r][col]){row=r;break;}
   if(row<0){ AmuslateShell.pulse(47); return; }
@@ -273,7 +291,7 @@ function dropCol(col){
     AmuslateShell.openModal('endModal'); return;
   }
   c4Turn = c4Turn===1?2:1; renderC4();
-  if(c4Mode==='ai'&&c4Turn===2) setTimeout(aiC4, 240);
+  if(c4Mode==='ai'&&c4Turn===2) aiTimer=setTimeout(aiC4, 240);
 }
 function aiC4(){
   const valid=[]; for(let c=0;c<c4Cols;c++) if(!c4Grid[0][c]) valid.push(c);
@@ -282,29 +300,54 @@ function aiC4(){
     for(const c of valid){
       let r=c4Rows-1; while(r>=0&&c4Grid[r][c]) r--;
       c4Grid[r][c]=p; const w=checkWin(c4Grid,p); c4Grid[r][c]=0;
-      if(w){ dropCol(c); return; }
+      if(w){ dropCol(c,true); return; }
     }
   }
   valid.sort((a,b)=>Math.abs(a-c4Cols/2)-Math.abs(b-c4Cols/2));
-  dropCol(valid[0]);
+  dropCol(valid[0],true);
 }
 function undoC4(){
   AmuslateShell.closeModal('undoModal');
   if(!c4Hist.length) return;
-  const last=c4Hist.pop(); c4Grid[last.r][last.c]=0; c4Turn=last.p; c4WinCells=[]; renderC4();
+  clearTimeout(aiTimer);
+  let last;
+  do {
+    last = c4Hist.pop();
+    c4Grid[last.r][last.c] = 0;
+  } while (c4Mode === 'ai' && last.p === 2 && c4Hist.length);
+  c4Turn = last.p;
+  c4WinCells = [];
+  renderC4();
 }
 function renderC4Log(){ document.getElementById('c4Log').innerHTML=c4Hist.length?c4Hist.map((x,i)=>`<div>${i+1}. P${x.p} -> Col ${x.c+1}</div>`).join(''):'No drops yet.'; }
 function renderC4(){
-  const b=document.getElementById('c4Board'); b.innerHTML='';
-  const sz = Math.floor(370 / c4Rows);
-  b.style.gridTemplateColumns=`repeat(${c4Cols}, ${sz}px)`;
-  b.style.gridTemplateRows=`repeat(${c4Rows}, ${sz}px)`;
-  for(let r=0;r<c4Rows;r++) for(let c=0;c<c4Cols;c++){
-    const cell=document.createElement('div');
-    cell.className='c4-cell'+(c4Grid[r][c]===1?' p1':(c4Grid[r][c]===2?' p2':''));
-    if(c4WinCells.some(([wr,wc])=>wr===r&&wc===c)) cell.classList.add('win');
-    cell.onclick=()=>dropCol(c);
-    b.appendChild(cell);
+  const board = document.getElementById('c4Board');
+  const focused = board.contains(document.activeElement) ? document.activeElement.dataset.column : null;
+  board.replaceChildren();
+  board.style.setProperty('--rows', c4Rows);
+  board.style.setProperty('--cols', c4Cols);
+  for (let c = 0; c < c4Cols; c++) {
+    const column = document.createElement('button');
+    column.type = 'button';
+    column.className = 'c4-column';
+    column.dataset.column = c;
+    const discs = [];
+    for (let r = 0; r < c4Rows; r++) {
+      const player = c4Grid[r][c];
+      const cell = document.createElement('span');
+      cell.className = 'c4-cell';
+      if (player) {
+        cell.classList.add('p' + player);
+        discs.unshift(player === 1 ? 'dark' : 'light');
+      }
+      if (c4WinCells.some(([row, col]) => row === r && col === c)) cell.classList.add('win');
+      column.append(cell);
+    }
+    column.setAttribute('aria-label', 'Column ' + (c+1) + ', ' + (discs.join(', ') || 'empty'));
+    column.setAttribute('aria-disabled', String(Boolean(c4Grid[0][c] || c4WinCells.length || (c4Mode==='ai' && c4Turn===2))));
+    column.onclick = () => dropCol(c);
+    board.append(column);
+    if (focused === column.dataset.column) column.focus();
   }
   document.getElementById('c4Turn').textContent=c4Turn===1?'P1 (DARK)':(c4Mode==='ai'?'AI (LIGHT)':'P2 (LIGHT)');
 }
