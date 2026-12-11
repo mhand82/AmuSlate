@@ -136,3 +136,6 @@ jobs:
       - name: Solve all six offline Crosswords packs through the keyboard
         if: success() || failure()
         run: python web-portal/test/integration/crosswords_browser.py
+      - name: Verify Klondike stock recycling, tableau runs, foundation win and undo
+        if: success() || failure()
+        run: python web-portal/test/integration/solitaire_browser.py

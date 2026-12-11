@@ -488,6 +488,24 @@
     padding: 2px 6px;
     border-radius: 3px;
   }
+  #stock-pile { border: 0; background: transparent; }
+  .tableau-row { overflow: auto; }
+  @media (max-width: 700px) {
+    html, body { display: block; height: auto; min-height: 100%; overflow: auto; }
+    #viewport-wrap, #screen { width: 100%; min-height: 100dvh; height: auto; transform: none !important; }
+    #topbar { flex-wrap: wrap; height: auto; padding: 4px; }
+    #workspace { height: auto; flex-direction: column; }
+    #left-rail { width: 100%; border-right: 0; }
+    .rail-group { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+    .sol-top-row { flex-wrap: wrap; height: auto; gap: 6px; }
+    .stock-waste-grp, .foundations-grp { gap: 4px; }
+    .hud-pill-bar { order: -1; width: 100%; }
+    .tableau-row { min-height: 330px; grid-template-columns: repeat(7,minmax(44px,1fr)); gap: 2px; }
+    .playing-card, .card-slot, .tab-card-wrap, .tab-facedown, .card-back { width: 44px; }
+    .card-slot, .playing-card, .card-back { height: 66px; }
+    .playing-card { padding: 2px; }
+    .card-center-suit svg { width: 20px; height: 20px; }
+  }
 </style>
 <link rel="stylesheet" href="../puzzle-phone.css">
 </head>
@@ -520,7 +538,7 @@
         <div class="rail-group">
           <button class="rail-btn primary" type="button" onclick="openModal('setup-modal')">New / Setup<span class="rail-sub">Draw 1 / Draw 3</span></button>
           <button class="rail-btn" type="button" onclick="autoSendAll()">Auto-Send<span class="rail-sub">To Foundations</span></button>
-          <button class="rail-btn" type="button" onclick="undoMove()">Undo Move<span class="rail-sub">Revert Step</span></button>
+          <button class="rail-btn" type="button" id="undo-move" onclick="undoMove()">Undo Move<span class="rail-sub">Revert Step</span></button>
           <button class="rail-btn" type="button" onclick="openLogModal()">Action Log<span class="rail-sub">History</span></button>
           <button class="rail-btn" type="button" onclick="openModal('quit-modal')">Quit Game<span class="rail-sub">End Deal</span></button>
         </div>
@@ -533,7 +551,7 @@
       <section class="sol-arena">
         <div class="sol-top-row">
           <div class="stock-waste-grp">
-            <div id="stock-pile" onclick="drawStock()"></div>
+            <button type="button" id="stock-pile" onclick="drawStock()"></button>
             <div id="waste-pile"></div>
           </div>
           <div class="hud-pill-bar">
@@ -678,6 +696,8 @@
   const SUITS = ['S', 'C', 'H', 'D']; // S,C = dark solid; H,D = crisp outline
   const RANKS = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
   const cfg = { draw: 1 };
+  let dealDraw = 1;
+  const suitName = {S: 'spades', C: 'clubs', H: 'hearts', D: 'diamonds'};
   let stock = [], waste = [], foundations = { S: [], C: [], H: [], D: [] }, tableau = [[],[],[],[],[],[],[]];
   let selected = null; // { zone: 'waste'|'tab', col, idx }
   let history = [], logs = [], moves = 0;
@@ -711,7 +731,7 @@
   }
 
   function saveSnapshot() {
-    history.push(JSON.stringify({ stock, waste, foundations, tableau, moves }));
+    history.push(JSON.stringify({ stock, waste, foundations, tableau, moves, logLength: logs.length }));
   }
 
   function undoMove() {
@@ -723,12 +743,14 @@
     foundations = snap.foundations;
     tableau = snap.tableau;
     moves = snap.moves;
+    logs.length = snap.logLength;
     selected = null;
     renderAll();
   }
 
   function startSolitaire() {
     closeModal('setup-modal');
+    dealDraw = cfg.draw;
     const deck = [];
     SUITS.forEach(s => {
       RANKS.forEach((r, idx) => deck.push({ suit: s, rank: r, val: idx + 1, up: false }));
@@ -752,21 +774,21 @@
     history = [];
     logs = ["New Klondike deal started."];
     moves = 0;
-    document.getElementById('top-mode-badge').textContent = `KLONDIKE • DRAW ${cfg.draw}`;
+    document.getElementById('top-mode-badge').textContent = `KLONDIKE • DRAW ${dealDraw}`;
     renderAll();
   }
 
   function drawStock() {
+    if (!stock.length && !waste.length) return;
     haptic(14);
     saveSnapshot();
     selected = null;
     if (stock.length === 0) {
-      if (waste.length === 0) return;
       stock = waste.reverse().map(c => ({ ...c, up: false }));
       waste = [];
       logs.push("Recycled waste back into stock.");
     } else {
-      const n = Math.min(cfg.draw, stock.length);
+      const n = Math.min(dealDraw, stock.length);
       for (let i = 0; i < n; i++) {
         const c = stock.pop();
         c.up = true;
@@ -883,6 +905,7 @@
 
   function autoSendAll() {
     haptic(18);
+    const before = moves;
     let movedAny = false;
     let loop = true;
     while (loop) {
@@ -906,17 +929,19 @@
         }
       }
     }
+    if (movedAny) logs.push(`Auto-sent ${moves-before} card(s) to foundations.`);
     selected = null;
     renderAll();
-    checkWin();
+    if (movedAny) checkWin();
   }
 
   function checkWin() {
     const total = SUITS.reduce((acc, s) => acc + foundations[s].length, 0);
     if (total === 52) {
       document.getElementById('go-moves').textContent = moves;
-      document.getElementById('go-draw').textContent = cfg.draw;
-      setTimeout(() => openModal('gameover-modal'), 240);
+      document.getElementById('go-draw').textContent = dealDraw;
+      openModal('gameover-modal');
+      document.querySelector('#gameover-modal button').focus();
     }
   }
 
@@ -925,23 +950,27 @@
     openModal('log-modal');
   }
 
-  function buildCardHTML(card, isSel) {
+  function buildCardHTML(card, isSel, label) {
     return `
-      <div class="playing-card ${isSel ? 'selected' : ''}">
-        <div class="card-corner"><span>${card.rank}</span>${suitSVG(card.suit, 13, isSel)}</div>
-        <div class="card-center-suit">${suitSVG(card.suit, 30, isSel)}</div>
-        <div class="card-corner" style="align-self:flex-end;">${suitSVG(card.suit, 13, isSel)}<span>${card.rank}</span></div>
-      </div>
+      <button type="button" aria-label="${label}" data-card="${card.suit}${card.val}" class="playing-card ${isSel ? 'selected' : ''}">
+        <span class="card-corner"><span>${card.rank}</span>${suitSVG(card.suit, 13, isSel)}</span>
+        <span class="card-center-suit">${suitSVG(card.suit, 30, isSel)}</span>
+        <span class="card-corner" style="align-self:flex-end;">${suitSVG(card.suit, 13, isSel)}<span>${card.rank}</span></span>
+      </button>
     `;
   }
 
   function renderAll() {
     document.getElementById('stat-moves').textContent = moves;
+    const focused = document.activeElement?.dataset.card;
+    document.getElementById('undo-move').disabled = !history.length;
     const fCount = SUITS.reduce((acc, s) => acc + foundations[s].length, 0);
     document.getElementById('stat-found').textContent = `${fCount} / 52`;
 
     // Stock (stacked engraved card-back with NO count badge)
     const stockEl = document.getElementById('stock-pile');
+    stockEl.setAttribute('aria-label', stock.length ? 'Draw from stock' : 'Recycle waste');
+    stockEl.disabled = !stock.length && !waste.length;
     if (stock.length > 0) {
       stockEl.innerHTML = `<div class="card-back"><div class="card-back-inner"><div class="card-back-medallion"></div></div></div>`;
     } else {
@@ -953,7 +982,7 @@
     if (waste.length > 0) {
       const top = waste[waste.length - 1];
       const isSel = selected && selected.zone === 'waste';
-      wasteEl.innerHTML = buildCardHTML(top, isSel);
+      wasteEl.innerHTML = buildCardHTML(top, isSel, `Waste: ${top.rank} of ${suitName[top.suit]}`);
       wasteEl.firstElementChild.onclick = onWasteClick;
     } else {
       wasteEl.innerHTML = `<div class="card-slot" style="cursor:default;"></div>`;
@@ -966,9 +995,9 @@
       const pile = foundations[s];
       const wrap = document.createElement('div');
       if (pile.length > 0) {
-        wrap.innerHTML = buildCardHTML(pile[pile.length - 1], false);
+        wrap.innerHTML = buildCardHTML(pile[pile.length - 1], false, `${suitName[s]} foundation, ${pile.at(-1).rank}`);
       } else {
-        wrap.innerHTML = `<div class="card-slot">${suitSVG(s, 24, false)}</div>`;
+        wrap.innerHTML = `<button type="button" class="card-slot" aria-label="Empty ${suitName[s]} foundation">${suitSVG(s, 24, false)}</button>`;
       }
       wrap.firstElementChild.onclick = () => onFoundationClick(s);
       fEl.appendChild(wrap.firstElementChild);
@@ -982,7 +1011,8 @@
       colDiv.className = 'tab-col';
       const pile = tableau[col];
       if (pile.length === 0) {
-        const slot = document.createElement('div');
+        const slot = document.createElement('button');
+        slot.setAttribute('aria-label', 'Empty column ' + (col+1));
         slot.className = 'card-slot';
         slot.textContent = 'K';
         slot.onclick = () => onEmptyColClick(col);
@@ -999,7 +1029,8 @@
             topOffset += 12;
           } else {
             const isSel = selected && selected.zone === 'tab' && selected.col === col && idx >= selected.idx;
-            wrap.innerHTML = buildCardHTML(card, isSel);
+            wrap.innerHTML = buildCardHTML(card, isSel, `Column ${col+1}: ${card.rank} of ${suitName[card.suit]}`);
+            wrap.firstElementChild.setAttribute('aria-pressed', String(Boolean(isSel)));
             wrap.firstElementChild.onclick = () => onTableauCardClick(col, idx);
             topOffset += step;
           }
@@ -1008,6 +1039,7 @@
       }
       tEl.appendChild(colDiv);
     }
+    if (focused) document.querySelector(`[data-card="${focused}"]`)?.focus({preventScroll:true});
   }
 
   startSolitaire();
