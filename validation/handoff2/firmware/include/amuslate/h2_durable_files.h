@@ -4,6 +4,7 @@
 #include <array>
 #include <cstring>
 #include <algorithm>
+#include <functional>
 namespace amuslate {
 // Backend must provide atomic same-filesystem replacement and durable closed writes.
 class H2DurableFiles {
@@ -13,6 +14,10 @@ public:
  virtual bool mount()=0;
  // Count primary/backup checkpoint identities without allocating a directory index.
  virtual bool checkpointSlots(size_t& count){count=0;return false;}
+ using CheckpointExclusion = std::function<bool(const std::string&)>;
+ virtual bool checkpointSlots(size_t& count, const CheckpointExclusion&) {
+  return checkpointSlots(count);
+ }
  // Return one matching file; empty result means enumeration complete.
  virtual bool firstWithPrefix(const std::string&,std::string& path){path.clear();return false;}
  virtual bool exists(const std::string& path)=0;

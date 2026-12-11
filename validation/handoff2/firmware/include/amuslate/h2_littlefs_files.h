@@ -12,13 +12,16 @@ public:
  bool mount() override {return mounted=LittleFS.begin(false, "/littlefs", 10, "littlefs");}
  bool capacity(uint64_t& total,uint64_t& used) override {if(!mounted)return false;total=LittleFS.totalBytes();used=LittleFS.usedBytes();return total>0&&used<=total;}
  bool checkpointSlots(size_t& count) override {
+  return checkpointSlots(count, {});
+ }
+ bool checkpointSlots(size_t& count, const CheckpointExclusion& exclude) override {
   count=0;if(!mounted)return false;auto root=LittleFS.open("/");if(!root||!root.isDirectory())return false;
   for(auto f=root.openNextFile();f;f=root.openNextFile()){
    std::string p=f.name();if(!p.empty()&&p[0]!='/')p="/"+p;
    if(!f.isDirectory()&&p.compare(0,5,"/h2c_")==0){
     // Conservative: count backup-only records; ignore staging files.
     if(p.size()>4&&p.substr(p.size()-4)==".bak"){if(!exists(p.substr(0,p.size()-4)))++count;}
-    else if(p.size()<6||p.substr(p.size()-6)!=".stage")++count;
+    else if ((p.size()<6||p.substr(p.size()-6)!=".stage") && (!exclude || !exclude(p))) ++count;
    }
    f.close();
   }root.close();return true;

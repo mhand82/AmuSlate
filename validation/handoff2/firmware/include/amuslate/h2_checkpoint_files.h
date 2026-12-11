@@ -35,7 +35,32 @@ public:
   }
   return Status::Ok;
  }
- Status admitSlot(const std::string& a,const std::string& m){if(!id(a,kMaxAcctLen)||!id(m,kMaxMatchLen))return Status::BadArg;auto p=path(a,m);if(fs.exists(p)||fs.exists(p+".bak"))return Status::Ok;size_t n=0;if(!fs.checkpointSlots(n))return Status::IoFail;return n<kMaxConcurrentMatches?Status::Ok:Status::NoSpace;}
+ static bool acknowledgedCompletion(const Checkpoint& checkpoint) {
+  return checkpoint.ownerAccountId != "guest" &&
+         checkpoint.topology == static_cast<uint8_t>(GameplayTopology::TurnBasedAsync) &&
+         checkpoint.lifecycle == static_cast<uint8_t>(MatchLifecycle::Completed) &&
+         checkpoint.turnState == static_cast<uint8_t>(TurnState::Resolved) &&
+         checkpoint.stateVersion > 0 && checkpoint.stateVersion == checkpoint.ackedCloudVersion;
+ }
+ bool readAcknowledgedCompletion(const std::string& primary, Checkpoint& record) {
+  std::string raw;
+  return fs.read(primary, raw, limit) && decodeH2RecordMetadata(raw, record) == Status::Ok &&
+         primary == path(record.ownerAccountId, record.matchId) && acknowledgedCompletion(record);
+ }
+ Status admitSlot(const std::string& account, const std::string& match,
+                  const H2DurableFiles::CheckpointExclusion& exclude = {},
+                  bool completedSave = false, bool onlyExisting = false) {
+  if (!id(account, kMaxAcctLen) || !id(match, kMaxMatchLen)) return Status::BadArg;
+  const auto primary = path(account, match);
+  if (fs.exists(primary)) {
+   if (!exclude || !exclude(primary) || completedSave) return Status::Ok;
+  } else if (onlyExisting || fs.exists(primary + ".bak")) {
+   return Status::Ok;
+  }
+  size_t count = 0;
+  if (!fs.checkpointSlots(count, exclude)) return Status::IoFail;
+  return count < kMaxConcurrentMatches ? Status::Ok : Status::NoSpace;
+ }
  Status save(const std::string& a,const Checkpoint& c){if(!id(a,kMaxAcctLen)||!id(c.matchId,kMaxMatchLen))return Status::BadArg;if(a!=c.ownerAccountId)return Status::AccountMismatch;std::string raw;if(!encodeH2Record(c,raw))return Status::BadArg;auto p=path(a,c.matchId);if(fs.exists(p)){std::string old;if(!fs.read(p,old,limit))return Status::IoFail;Checkpoint prev;auto st=decodeH2RecordMetadata(old,prev);if(st==Status::Ok){if(prev.ownerAccountId!=a||prev.matchId!=c.matchId)return Status::AccountMismatch;if(!durableReplace(fs,p+".bak",old,limit))return Status::IoFail;}}return durableReplace(fs,p,raw,limit)?Status::Ok:Status::IoFail;}
  Status load(const std::string& account, const std::string& match, Checkpoint& out,
              bool* backup = nullptr) {

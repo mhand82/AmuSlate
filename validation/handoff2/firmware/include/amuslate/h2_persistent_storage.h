@@ -17,6 +17,27 @@ class H2PersistentStorage final : public IH2Storage {
  static constexpr size_t cloudLimit=256;
  static bool cloudIds(const std::string& a,const std::string& g,const std::string& i){return cloudId(a,kMaxAcctLen)&&cloudId(g,kMaxSlugLen)&&cloudId(i,kMaxMatchLen);}
 
+ bool canReleaseCheckpointSlot(const std::string& path) {
+   Checkpoint record;
+   if (!saves.readAcknowledgedCompletion(path, record)) return false;
+   for (size_t index = 0; index < kMaxOutboxEntries; ++index) {
+    OutboxItem item;
+    const auto status = tx.read(record.ownerAccountId, index, item);
+    if (status == Status::Ok) {
+     if (item.matchId == record.matchId) return false;
+    } else if (status != Status::NotFound && status != Status::AccountMismatch) {
+     return false;
+    }
+   }
+   return true;
+ }
+ Status admitCheckpoint(const std::string& account, const std::string& match,
+                        bool completedSave = false, bool onlyExisting = false) {
+  return saves.admitSlot(account, match,
+    [this](const std::string& path) { return canReleaseCheckpointSlot(path); },
+    completedSave, onlyExisting);
+ }
+
  Status recoverCleanup(){
   if (!fs.exists("/h2cleanup")) {
    constexpr const char* unpublished = "/h2cleanup.stage";
@@ -58,7 +79,7 @@ public:
   auto status = gate(true);
   if (status != Status::Ok) return status;
   if (account != checkpoint.ownerAccountId) return Status::AccountMismatch;
-  status = saves.admitSlot(account, checkpoint.matchId);
+  status = admitCheckpoint(account, checkpoint.matchId, H2CheckpointFiles::acknowledgedCompletion(checkpoint));
   if (status != Status::Ok) return status;
   status = saves.checkVersion(account, checkpoint);
   if (status != Status::Ok) return status;
@@ -66,7 +87,14 @@ public:
   return admission.ok ? saves.save(account, checkpoint) : admission.code;
  }
  Status loadCheckpoint(const std::string& a,const std::string& m,Checkpoint& c,bool* b=nullptr) override {auto s=gate();return s==Status::Ok?saves.load(a,m,c,b):s;}
- Status commitAtomic(const std::string& a,const Checkpoint& c,const OutboxItem* x) override {auto s=gate(true);if(s!=Status::Ok)return s;if(a!=c.ownerAccountId)return Status::AccountMismatch;s=saves.admitSlot(a,c.matchId);if(s!=Status::Ok)return s;return x?tx.commit(a,c,*x):saveCheckpoint(a,c);}
+ Status commitAtomic(const std::string& account, const Checkpoint& checkpoint, const OutboxItem* item) override {
+  if (!item) return saveCheckpoint(account, checkpoint);
+  auto status = gate(true);
+  if (status != Status::Ok) return status;
+  if (account != checkpoint.ownerAccountId) return Status::AccountMismatch;
+  status = admitCheckpoint(account, checkpoint.matchId);
+  return status == Status::Ok ? tx.commit(account, checkpoint, *item) : status;
+ }
  Status recoverJournal(const std::string&) override {if(frozen)return Status::OtaFreeze;return mount();}
  Status listOutbox(const std::string& a,std::vector<OutboxItem>& out) const override {out.clear();auto s=gate();if(s!=Status::Ok)return s;for(size_t i=0;i<kMaxOutboxEntries;i++){OutboxItem x;s=tx.read(a,i,x);if(s==Status::Ok)out.push_back(std::move(x));else if(s!=Status::NotFound&&s!=Status::AccountMismatch){out.clear();return s;}}return Status::Ok;}
  Status nextPendingMove(const std::string& account, const std::string& match, OutboxItem& out) const override {
@@ -103,7 +131,13 @@ public:
  }
  Status applyAck(const std::string& a,const AckInfo& ack,Checkpoint* c) override {auto s=gate(true);if(s!=Status::Ok)return s;s=tx.acknowledge(a,ack);if(s==Status::Ok&&c)return saves.load(a,ack.matchId,*c);return s;}
  Status markOutboxState(const std::string& a,const std::string& action,OutboxState state,int32_t error) override {auto s=gate(true);if(s!=Status::Ok)return s;if(state!=OutboxState::StaleConflict)return Status::BadArg;for(size_t i=0;i<kMaxOutboxEntries;i++){OutboxItem x;s=tx.read(a,i,x);if(s==Status::Ok&&x.actionId==action)return tx.markConflict(a,x.matchId,action,error);if(s!=Status::Ok&&s!=Status::NotFound&&s!=Status::AccountMismatch)return s;}return Status::NotFound;}
- Status enqueueOutbox(const std::string& a,const OutboxItem& x) override {auto s=gate(true);return s==Status::Ok?tx.enqueue(a,x):s;}
+ Status enqueueOutbox(const std::string& a,const OutboxItem& x) override {
+  auto status = gate(true);
+  if (status != Status::Ok) return status;
+  if (a != x.ownerAccountId) return Status::AccountMismatch;
+  status = admitCheckpoint(a, x.matchId, false, true);
+  return status == Status::Ok ? tx.enqueue(a,x) : status;
+ }
  Status rebuildOutbox(const std::string& a) override {
   auto status = gate();
   if (status != Status::Ok) return status;
