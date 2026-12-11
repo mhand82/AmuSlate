@@ -1,0 +1,398 @@
+{
+  "manifest_version": "1.0.0",
+  "platform": {
+    "name": "Amuslate",
+    "os_version": "1.0",
+    "display": {
+      "panel": "Good Display GDEY075T7-T01",
+      "resolution": {
+        "width": 800,
+        "height": 480
+      },
+      "grayscale_palette": [
+        "#FFFFFF",
+        "#CCCCCC",
+        "#666666",
+        "#111111"
+      ],
+      "scroll_policy": "zero-scroll"
+    },
+    "input_haptics": {
+      "touch_controller": "GT911",
+      "min_touch_target_px": 44,
+      "haptic_driver": "DRV2605L",
+      "actuator": "10x3mm coin LRA",
+      "audio": "none",
+      "effect_ids": {
+        "light_tap": 1,
+        "move_confirm": 14,
+        "invalid_move": 47,
+        "turn_notification": 10,
+        "game_over": 52
+      }
+    },
+    "compute_storage": {
+      "mcu": "ESP32-WROOM-32D",
+      "future_mcu": "ESP32-S3",
+      "sram_kb": 520,
+      "psram": false,
+      "flash_mb": 4,
+      "partitions": {
+        "nvs": "0x5000",
+        "otadata": "0x2000",
+        "app0": "1472 KiB",
+        "app1": "1472 KiB",
+        "littlefs": "1024 KiB",
+        "coredump": "64 KiB"
+      },
+      "external_storage": "U3 microSD (/amuslate/...)",
+      "fast_resume": "RTC slow memory"
+    },
+    "connectivity": [
+      "Single Screen (1P vs AI / Pass-and-Play)",
+      "Local Network (ESP-NOW)",
+      "Amuslate Network (Supabase wake-sync-sleep)"
+    ]
+  },
+  "os_v1_features": {
+    "top_bar": [
+      "AMUSLATE brand title + contextual status & active player badge",
+      "Clickable alert badges: Messages (envelope), Game Invites (knight), Your Turn (clock)",
+      "Standalone HAPTICS: ON/OFF toggle only (no extra status readouts)",
+      "Full-waveform ghost-clearing REFRESH button",
+      "Battery icon + percentage (no hardware chip/model labels in game UIs)"
+    ],
+    "front_menu_wifi": [
+      "Compact status cue (CONNECTED, SAVED, OFFLINE)",
+      "One-tap SCAN for nearby APs",
+      "800x480 E-Ink keypad for password entry",
+      "ADD HIDDEN for hidden SSIDs"
+    ],
+    "launcher_and_rail": {
+      "rail_order": [
+        "ALL GAMES",
+        "ACTIVE",
+        "MODE FILTER",
+        "ACCOUNT",
+        "SYSTEM"
+      ],
+      "categories": [
+        "All",
+        "Favorites",
+        "Grid & Strategy",
+        "Card & Tile",
+        "Track, Dice & Story",
+        "Deduction & Tabletop",
+        "Casual & Puzzles"
+      ],
+      "multi_deck_conventions": [
+        "3-tier AI (Beginner, Intermediate, Pro; Intermediate AI subs in on player quit)",
+        "Pass-and-Play privacy shield + Hide/Peek hand/rack toggle",
+        "Solid dark Clubs/Spades vs. outline Hearts/Diamonds",
+        "Engraved card backs without count badges"
+      ]
+    },
+    "sample_shell": {
+      "prototype_file": "simulator/amuslate_os_v1_sample.html",
+      "firmware_artifacts": [
+        "firmware/platformio.ini",
+        "partitions_amuslate_4mb.csv",
+        "firmware/include/amuslate/amuslate_config.h",
+        "firmware/include/amuslate/amuslate_types.h",
+        "firmware/include/amuslate/hardware_hal.h",
+        "firmware/include/amuslate/storage_repository.h",
+        "firmware/include/amuslate/network_adapter.h",
+        "firmware/include/amuslate/os_kernel.h",
+        "firmware/src/core/os_kernel.cpp",
+        "firmware/src/core/littlefs_storage_repository.cpp",
+        "firmware/src/hardware/amuslate_hal.cpp",
+        "firmware/src/network/supabase_sync_adapter.cpp",
+        "firmware/src/main.cpp"
+      ]
+    }
+  },
+  "games_v1": [
+    {
+      "id": "backgammon",
+      "title": "Backgammon",
+      "version": "v1",
+      "category": "Grid & Strategy",
+      "files": [
+        "backgammon_v1.html"
+      ],
+      "notes": "Pop-out digital dice roller, 3-tier AI"
+    },
+    {
+      "id": "battleship",
+      "title": "Battleship",
+      "version": "v.01",
+      "category": "Deduction & Tabletop",
+      "files": [
+        "battleship_v01.html"
+      ],
+      "notes": "5-ship fleet placement & A1-J10 combat baseline"
+    },
+    {
+      "id": "blackjack",
+      "title": "Blackjack",
+      "version": "v1",
+      "category": "Card & Tile",
+      "files": [
+        "blackjack_v1.html"
+      ],
+      "notes": "Multi-Deck 52-card conventions"
+    },
+    {
+      "id": "checkers",
+      "title": "Checkers",
+      "version": "v.1",
+      "category": "Grid & Strategy",
+      "files": [
+        "checkers_v1.html",
+        "checkers_game.html"
+      ],
+      "notes": "1-32 board notation, mandatory jumps, undo/quit modals"
+    },
+    {
+      "id": "chess",
+      "title": "Chess",
+      "version": "v.1",
+      "category": "Grid & Strategy",
+      "files": [
+        "chess_game.html"
+      ],
+      "notes": "Alpha-beta AI, move log, undo confirmation"
+    },
+    {
+      "id": "connect_four",
+      "title": "Connect Four",
+      "version": "V.1",
+      "category": "Grid & Strategy",
+      "files": [
+        "connect_four_v1.html"
+      ],
+      "notes": "4/5/6-in-a-row win conditions"
+    },
+    {
+      "id": "crosswords",
+      "title": "Crosswords",
+      "version": "v1",
+      "category": "Casual & Puzzles",
+      "files": [
+        "crosswords_v1.html"
+      ],
+      "notes": "Open-canvas multi-tier layouts, pop-out word entry drawer; repo loader deferred to v2"
+    },
+    {
+      "id": "dominoes",
+      "title": "Dominoes",
+      "version": "v1",
+      "category": "Card & Tile",
+      "files": [
+        "dominoes_v1.html"
+      ],
+      "notes": "Block, Draw, All Fives (Muggins), Double-Six & Double-Nine sets"
+    },
+    {
+      "id": "dots_and_boxes",
+      "title": "Dots and Boxes",
+      "version": "v1",
+      "category": "Grid & Strategy",
+      "files": [
+        "dots_and_boxes_v1.html"
+      ],
+      "notes": "4x4, 5x5, 6x6 grids, 3-tier AI"
+    },
+    {
+      "id": "go",
+      "title": "Go",
+      "version": "v.01",
+      "category": "Grid & Strategy",
+      "files": [
+        "go_v01.html"
+      ],
+      "notes": "9x9/13x13/19x19 boards + initial beginner How to Play tutorial"
+    },
+    {
+      "id": "gomoku",
+      "title": "Gomoku",
+      "version": "v1",
+      "category": "Grid & Strategy",
+      "files": [
+        "gomoku_v1.html"
+      ],
+      "notes": "13x13, 15x15, 19x19 boards, Standard 5+ & Exact 5"
+    },
+    {
+      "id": "hearts",
+      "title": "Hearts",
+      "version": "v1",
+      "category": "Card & Tile",
+      "files": [
+        "hearts_v1.html"
+      ],
+      "notes": "Compass table, Left/Right/Across/Keep pass cycle, Shoot the Moon, optional J-Diamonds -10"
+    },
+    {
+      "id": "liars_dice",
+      "title": "Liar's Dice",
+      "version": "v1",
+      "category": "Track, Dice & Story",
+      "files": [
+        "liars_dice_v1.html"
+      ],
+      "notes": "Pop-out cup shake, Pass-and-Play privacy shield, 1s Wild & Spot On rules"
+    },
+    {
+      "id": "mahjong_match",
+      "title": "Mahjong Match",
+      "version": "v1",
+      "category": "Card & Tile",
+      "files": [
+        "mahjong_match_v1.html"
+      ],
+      "notes": "Turtle, Pyramid, and Fortress top-down layouts, dual-coded tiles"
+    },
+    {
+      "id": "othello",
+      "title": "Othello / Reversi",
+      "version": "V.1",
+      "category": "Grid & Strategy",
+      "files": [
+        "othello_v1.html"
+      ],
+      "notes": "8x8 board, automatic pass logging, flip board"
+    },
+    {
+      "id": "phase10",
+      "title": "Phase 10",
+      "version": "v1",
+      "category": "Card & Tile",
+      "files": [
+        "phase10_v1.html"
+      ],
+      "notes": "Dual-coded grayscale suits, Full 10 / Sprint / Quick 5 variations"
+    },
+    {
+      "id": "poker",
+      "title": "Poker (Texas Hold'em)",
+      "version": "v1",
+      "category": "Card & Tile",
+      "files": [
+        "texas_holdem_v1.html",
+        "poker_v1.html"
+      ],
+      "notes": "Multi-Deck privacy shields & 3-tier AI"
+    },
+    {
+      "id": "rummikub",
+      "title": "Rummikub",
+      "version": "v1",
+      "category": "Card & Tile",
+      "files": [
+        "rummikub_v1.html"
+      ],
+      "notes": "106-tile set, 30-pt initial meld gate, table split/extend & Joker replacement"
+    },
+    {
+      "id": "scrabble",
+      "title": "Scrabble",
+      "version": "v1",
+      "category": "Card & Tile",
+      "files": [
+        "scrabble_v1.html"
+      ],
+      "notes": "15x15 premium board, 100-tile bag, Blank (?) assignment, +50 Bingo bonus"
+    },
+    {
+      "id": "snakes_and_ladders",
+      "title": "Snakes and Ladders",
+      "version": "v1",
+      "category": "Track, Dice & Story",
+      "files": [
+        "snakes_and_ladders_v1.html"
+      ],
+      "notes": "1d6 race track with ladders and chutes"
+    },
+    {
+      "id": "solitaire",
+      "title": "Solitaire",
+      "version": "v1",
+      "category": "Casual & Puzzles",
+      "files": [
+        "solitaire_v1.html"
+      ],
+      "notes": "Draw 1 / Draw 3 Klondike, solid dark Clubs/Spades vs. outline Hearts/Diamonds"
+    },
+    {
+      "id": "spades",
+      "title": "Spades",
+      "version": "v1",
+      "category": "Card & Tile",
+      "files": [
+        "spades_v1.html"
+      ],
+      "notes": "4-player partnership, Nil/Blind Nil, 10-bag -100 sandbagging penalty"
+    },
+    {
+      "id": "sudoku",
+      "title": "Sudoku",
+      "version": "v1",
+      "category": "Casual & Puzzles",
+      "files": [
+        "sudoku_v1.html"
+      ],
+      "notes": "Easy/Medium/Hard, Remaining toggle (default OFF), 10m/20m/unlimited time"
+    },
+    {
+      "id": "tictactoe",
+      "title": "Tic-Tac-Toe",
+      "version": "v1",
+      "category": "Grid & Strategy",
+      "files": [
+        "tictactoe_v1.html"
+      ],
+      "notes": "3x3, 4x4, Misere 3x3, no single-player difficulty selector; System Tutorial game"
+    },
+    {
+      "id": "uno",
+      "title": "UNO",
+      "version": "v1",
+      "category": "Card & Tile",
+      "files": [
+        "uno_v1.html"
+      ],
+      "notes": "Dual-coded geometric color emblems, optional Draw Stacking & Draw-Until-Playable"
+    },
+    {
+      "id": "word_solitaire",
+      "title": "Word Solitaire",
+      "version": "v1",
+      "category": "Casual & Puzzles",
+      "files": [
+        "word_solitaire_v1.html"
+      ],
+      "notes": "5:7 card proportions, X/Y stack totals; scheduled for future layout refinement"
+    },
+    {
+      "id": "wordle",
+      "title": "Wordle",
+      "version": "v1",
+      "category": "Casual & Puzzles",
+      "files": [
+        "wordle_v1.html"
+      ],
+      "notes": "Daily & random 5-letter puzzles, 6 tries, Hard Mode"
+    },
+    {
+      "id": "yahtzee",
+      "title": "Yahtzee",
+      "version": "v1",
+      "category": "Track, Dice & Story",
+      "files": [
+        "yahtzee_v1.html"
+      ],
+      "notes": "Pop-out 5-dice roller, +35 upper bonus, +100 Yahtzee bonus & Joker rules"
+    }
+  ]
+}
