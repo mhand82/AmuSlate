@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amuslate OS v1.0 - Sample Shell</title>
+  <style>
+    :root {
+      --ink-white: #FFFFFF;
+      --ink-light: #CCCCCC;
+      --ink-mid:   #666666;
+      --ink-dark:  #111111;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--ink-light);
+      color: var(--ink-dark);
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .screen {
+      width: 800px;
+      height: 480px;
+      background: var(--ink-white);
+      border: 3px solid var(--ink-dark);
+      display: grid;
+      grid-template-rows: 52px 1fr;
+      overflow: hidden;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      border-bottom: 2px solid var(--ink-dark);
+      background: var(--ink-white);
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .topbar-group { display: flex; align-items: center; gap: 10px; }
+    .btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 14px;
+      border: 2px solid var(--ink-dark);
+      background: var(--ink-white);
+      color: var(--ink-dark);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .battery { display: inline-block; position: relative; width: 22px; height: 12px; border: 2px solid currentColor; margin-right: 6px; vertical-align: middle; }
+    .battery::before { content: ""; position: absolute; inset: 1px 2px 1px 1px; background: currentColor; }
+    .battery::after { content: ""; position: absolute; right: -4px; top: 2px; width: 2px; height: 4px; background: currentColor; }
+    .btn.active { background: var(--ink-dark); color: var(--ink-white); }
+    .body {
+      display: grid;
+      grid-template-columns: 180px 1fr;
+      height: 100%;
+    }
+    .rail {
+      border-right: 2px solid var(--ink-dark);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--ink-light);
+    }
+    .stage {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card {
+      border: 2px solid var(--ink-dark);
+      padding: 12px;
+      background: var(--ink-white);
+    }
+  </style>
+</head>
+<body>
+  <div class="screen" id="amuslate-shell">
+    <header class="topbar">
+      <div class="topbar-group">
+        <span>AMUSLATE</span>
+        <span id="status-badge">HOME</span>
+      </div>
+      <div class="topbar-group">
+        <button class="btn active" id="haptics-btn" aria-pressed="true" type="button">HAPTICS: ON</button>
+        <button class="btn" id="refresh-btn" type="button">REFRESH</button>
+        <span id="battery-readout"><span class="battery" aria-hidden="true"></span>94%</span>
+      </div>
+    </header>
+    <div class="body">
+      <aside class="rail">
+        <button class="btn active" type="button">GAMES</button>
+        <button class="btn" type="button">ACTIVE</button>
+        <button class="btn" type="button">ACCOUNT</button>
+        <button class="btn" type="button">SYSTEM</button>
+      </aside>
+      <main class="stage">
+        <div class="card">
+          <strong>Game library</strong>
+          <p>Choose a game to play.</p>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script>
+    const hapticsBtn = document.getElementById("haptics-btn");
+    const statusBadge = document.getElementById("status-badge");
+    let hapticsOn = true;
+    hapticsBtn.addEventListener("click", () => {
+      hapticsOn = !hapticsOn;
+      hapticsBtn.textContent = hapticsOn ? "HAPTICS: ON" : "HAPTICS: OFF";
+      hapticsBtn.setAttribute("aria-pressed", String(hapticsOn));
+      hapticsBtn.classList.toggle("active", hapticsOn);
+    });
+    document.getElementById("refresh-btn").addEventListener("click", () => {
+      statusBadge.textContent = "REFRESHED";
+      setTimeout(() => { statusBadge.textContent = "HOME"; }, 600);
+    });
+  </script>
+</body>
+</html>
