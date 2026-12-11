@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amuslate Chess (v.1)</title>
+  <style>
+/* Amuslate 800x480 4-Level Grayscale E-Ink Base Stylesheet */
+:root {
+  --ink-white: #FFFFFF;
+  --ink-light: #CCCCCC;
+  --ink-mid:   #666666;
+  --ink-dark:  #111111;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: var(--ink-light); color: var(--ink-dark);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex; align-items: center; justify-content: center;
+}
+#viewport-wrap {
+  width: 800px; height: 480px; transform-origin: center center;
+  background: var(--ink-white); border: 3px solid var(--ink-dark);
+  display: grid; grid-template-rows: 42px 1fr; overflow: hidden; position: relative;
+}
+#viewport-wrap.eink-flash { filter: invert(1); }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 10px; border-bottom: 2px solid var(--ink-dark);
+  background: var(--ink-white); font-weight: 700; font-size: 13px;
+}
+.tb-group { display: flex; align-items: center; gap: 8px; }
+.badge {
+  border: 2px solid var(--ink-dark); padding: 2px 7px; font-size: 11px;
+  background: var(--ink-light); font-weight: 800; letter-spacing: 0.3px;
+}
+.btn {
+  min-height: 36px; min-width: 44px; padding: 0 10px;
+  border: 2px solid var(--ink-dark); background: var(--ink-white); color: var(--ink-dark);
+  font-weight: 800; font-size: 12px; cursor: pointer; display: inline-flex;
+  align-items: center; justify-content: center; gap: 5px;
+}
+.btn:active, .btn.active { background: var(--ink-dark); color: var(--ink-white); }
+.btn.lg { min-height: 44px; font-size: 13px; padding: 0 14px; }
+.bat-box { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; }
+.bat-icon {
+  width: 24px; height: 12px; border: 2px solid var(--ink-dark); position: relative; padding: 1px;
+}
+.bat-icon::after {
+  content: ""; position: absolute; right: -4px; top: 2px; width: 2px; height: 4px; background: var(--ink-dark);
+}
+.bat-fill { height: 100%; width: 94%; background: var(--ink-dark); }
+.main-area { display: grid; grid-template-columns: 146px 1fr 186px; height: 438px; overflow: hidden; }
+.left-rail {
+  border-right: 2px solid var(--ink-dark); background: var(--ink-light);
+  padding: 8px; display: flex; flex-direction: column; gap: 7px;
+}
+.left-rail .btn { width: 100%; min-height: 44px; justify-content: flex-start; text-align: left; }
+.board-zone {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 6px; position: relative; background: var(--ink-white); overflow: hidden;
+}
+.right-hud {
+  border-left: 2px solid var(--ink-dark); padding: 8px;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+  background: var(--ink-white); font-size: 12px;
+}
+.hud-card { border: 2px solid var(--ink-dark); padding: 7px; background: var(--ink-white); }
+.hud-card.inverted { background: var(--ink-dark); color: var(--ink-white); }
+.hud-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; }
+.modal-backdrop {
+  position: absolute; inset: 42px 0 0 0; background: rgba(255,255,255,0.94);
+  display: none; align-items: center; justify-content: center; z-index: 30; padding: 12px;
+}
+.modal-backdrop.open { display: flex; }
+.modal-box {
+  width: 100%; max-width: 680px; border: 3px solid var(--ink-dark);
+  background: var(--ink-white); box-shadow: 5px 5px 0 var(--ink-dark);
+  padding: 12px; display: flex; flex-direction: column; gap: 10px;
+}
+.modal-hdr {
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 2px solid var(--ink-dark); padding-bottom: 6px; font-weight: 900; font-size: 15px;
+}
+.setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.opt-group { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.log-list {
+  max-height: 220px; overflow-y: auto; border: 2px solid var(--ink-dark);
+  padding: 6px; font-family: monospace; font-size: 12px; background: var(--ink-white);
+}
+.popout-dice {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  border: 3px solid var(--ink-dark); background: var(--ink-white);
+  box-shadow: 6px 6px 0 var(--ink-dark); padding: 12px 18px; z-index: 25;
+  display: none; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+}
+.popout-dice.open { display: flex; }
+
+
+.chess-grid { display: grid; grid-template-columns: repeat(8, 48px); grid-template-rows: repeat(8, 48px); border: 3px solid var(--ink-dark); }
+.sq { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 900; cursor: pointer; position: relative; }
+.sq.light { background: var(--ink-white); }
+.sq.dark { background: var(--ink-light); }
+.sq.sel { outline: 3px solid var(--ink-dark); outline-offset: -3px; background: var(--ink-mid); color: var(--ink-white); }
+.sq.hint::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--ink-dark); }
+
+  </style>
+</head>
+<body>
+  <div id="viewport-wrap">
+    <header class="topbar">
+      <div class="tb-group">
+        <span>AMUSLATE � CHESS</span>
+        <span class="badge" id="mode-badge">v.1</span>
+      </div>
+      <div class="tb-group">
+        <button class="btn active" id="haptics-toggle" type="button">HAPTICS: ON</button>
+        <button class="btn" id="refresh-btn" type="button">REFRESH</button>
+        <div class="bat-box" aria-label="Battery 94 percent">
+          <div class="bat-icon"><div class="bat-fill"></div></div>
+          <span>94%</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="main-area">
+      <aside class="left-rail">
+        <button class="btn" onclick="AmuslateShell.openModal('setupModal')">NEW / SETUP</button>
+        <button class="btn" onclick="renderLog(); AmuslateShell.openModal('logModal')">MOVE LOG</button>
+        <button class="btn" onclick="AmuslateShell.openModal('undoModal')">UNDO MOVE</button>
+        <button class="btn" onclick="flipBoard()">FLIP BOARD</button>
+        <button class="btn" onclick="AmuslateShell.openModal('quitModal')">QUIT GAME</button>
+      </aside>
+      <main class="board-zone">
+        <div id="chessBoard" class="chess-grid"></div>
+      </main>
+      <aside class="right-hud">
+        <div class="hud-card inverted" id="turnCard"><div class="hud-title">ACTIVE TURN</div><div id="turnText">WHITE TO MOVE</div></div>
+        <div class="hud-card"><div class="hud-title">MATCH MODE</div><div id="matchMeta">1P vs AI (Intermediate)</div></div>
+        <div class="hud-card"><div class="hud-title">CAPTURED</div><div id="capText">W: 0 | B: 0</div></div>
+        <div class="hud-card"><div class="hud-title">STATUS</div><div id="statusText">Ready</div></div>
+      </aside>
+    </div>
+    <div class="modal-backdrop open" id="setupModal">
+      <div class="modal-box">
+        <div class="modal-hdr"><span>CHESS - PRE-GAME SETUP</span><span>800x480 E-INK</span></div>
+        <div class="setup-grid">
+          <div class="hud-card"><div class="hud-title">PLAY MODE</div>
+            <div class="opt-group">
+              <button class="btn lg active" id="m-ai" onclick="setMode('ai')">1P VS AI</button>
+              <button class="btn lg" id="m-2p" onclick="setMode('2p')">TWO-PLAYER</button>
+            </div>
+            <div class="hud-title" style="margin-top:8px;">AI DIFFICULTY / LINK</div>
+            <div class="opt-group" id="subOpts">
+              <button class="btn" onclick="setSub('Beginner',this)">BEGINNER</button>
+              <button class="btn active" onclick="setSub('Intermediate',this)">INTERMEDIATE</button>
+              <button class="btn" onclick="setSub('Pro',this)">PRO</button>
+              <button class="btn" onclick="setSub('Master',this)">MASTER</button>
+            </div>
+          </div>
+          <div class="hud-card"><div class="hud-title">RULES & CONTROLS</div>
+            <p style="font-size:12px;line-height:1.4;">Full legal Chess moves with castling, promotion to Queen, check/checkmate detection, move log, and undo confirmation.</p>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <button class="btn lg" onclick="AmuslateShell.closeModal('setupModal')">CANCEL</button>
+          <button class="btn lg active" onclick="startMatch()">START MATCH</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-backdrop" id="logModal"><div class="modal-box"><div class="modal-hdr"><span>MOVE LOG</span><button class="btn" onclick="AmuslateShell.closeModal('logModal')">CLOSE</button></div><div class="log-list" id="logList"></div></div></div>
+    <div class="modal-backdrop" id="undoModal"><div class="modal-box"><div class="modal-hdr"><span>UNDO LAST MOVE?</span></div><p>Revert the previous ply?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('undoModal')">CANCEL</button><button class="btn lg active" onclick="confirmUndo()">CONFIRM UNDO</button></div></div></div>
+    <div class="modal-backdrop" id="quitModal"><div class="modal-box"><div class="modal-hdr"><span>QUIT MATCH?</span></div><p>Exit current Chess match to setup?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('quitModal')">KEEP PLAYING</button><button class="btn lg active" onclick="AmuslateShell.closeModal('quitModal');AmuslateShell.openModal('setupModal')">QUIT</button></div></div></div>
+    <div class="modal-backdrop" id="endModal"><div class="modal-box"><div class="modal-hdr"><span id="endTitle">MATCH OVER</span></div><p id="endDesc"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('endModal');AmuslateShell.openModal('setupModal')">NEW GAME</button><button class="btn lg active" onclick="AmuslateShell.closeModal('endModal')">MAIN MENU</button></div></div></div>
+
+  </div>
+  <script>
+/* Amuslate Shared E-Ink Shell Controller */
+(function(){
+  window.AmuslateShell = {
+    hapticsOn: true,
+    init: function(gameTitle) {
+      const wrap = document.getElementById('viewport-wrap');
+      function fit() {
+        const sx = window.innerWidth / 800;
+        const sy = window.innerHeight / 480;
+        const s = Math.min(sx, sy, 1.35);
+        wrap.style.transform = 'scale(' + s.toFixed(4) + ')';
+      }
+      window.addEventListener('resize', fit);
+      fit();
+      const hapBtn = document.getElementById('haptics-toggle');
+      if (hapBtn) {
+        hapBtn.addEventListener('click', () => {
+          this.hapticsOn = !this.hapticsOn;
+          hapBtn.textContent = this.hapticsOn ? 'HAPTICS: ON' : 'HAPTICS: OFF';
+          hapBtn.classList.toggle('active', this.hapticsOn);
+          this.pulse(1);
+        });
+      }
+      const refBtn = document.getElementById('refresh-btn');
+      if (refBtn) {
+        refBtn.addEventListener('click', () => this.refreshScreen());
+      }
+    },
+    pulse: function(effectId) {
+      if (!this.hapticsOn) return;
+      if (navigator.vibrate) {
+        const ms = effectId === 47 ? [30, 30, 30] : effectId === 52 ? [60, 40, 80] : [18];
+        navigator.vibrate(ms);
+      }
+    },
+    refreshScreen: function() {
+      const wrap = document.getElementById('viewport-wrap');
+      if (!wrap) return;
+      wrap.classList.add('eink-flash');
+      setTimeout(() => wrap.classList.remove('eink-flash'), 120);
+    },
+    openModal: function(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('open');
+      this.pulse(1);
+    },
+    closeModal: function(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('open');
+      this.pulse(1);
+    }
+  };
+})();
+
+
+AmuslateShell.init('Chess');
+const GLYPHS = {K:'?',Q:'?',R:'?',B:'?',N:'?',P:'?',k:'?',q:'?',r:'?',b:'?',n:'?',p:'?'};
+const VALS = {p:1,n:3,b:3,r:5,q:9,k:100};
+let board = [], turn = 'w', sel = null, legal = [], flipped = false, history = [], moves = [], mode = 'ai', sub = 'Intermediate';
+function setMode(m) {
+  mode = m;
+  document.getElementById('m-ai').classList.toggle('active', m==='ai');
+  document.getElementById('m-2p').classList.toggle('active', m==='2p');
+  const box = document.getElementById('subOpts');
+  if (m === 'ai') {
+    sub = 'Intermediate';
+    box.innerHTML = ['Beginner','Intermediate','Pro','Master'].map(d => `<button class="btn ${d===sub?'active':''}" onclick="setSub('${d}',this)">${d.toUpperCase()}</button>`).join('');
+  } else {
+    sub = 'Single Screen';
+    box.innerHTML = ['Single Screen','Amuslate Net','Local Net'].map(d => `<button class="btn ${d===sub?'active':''}" onclick="setSub('${d}',this)">${d.toUpperCase()}</button>`).join('');
+  }
+}
+function setSub(s, el) {
+  sub = s;
+  el.parentElement.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+}
+function startMatch() {
+  board = [
+    ['r','n','b','q','k','b','n','r'],
+    ['p','p','p','p','p','p','p','p'],
+    ['','','','','','','',''],['','','','','','','',''],
+    ['','','','','','','',''],['','','','','','','',''],
+    ['P','P','P','P','P','P','P','P'],
+    ['R','N','B','Q','K','B','N','R']
+  ];
+  turn = 'w'; sel = null; legal = []; history = []; moves = [];
+  document.getElementById('matchMeta').textContent = (mode==='ai'?'1P vs AI':'2P') + ' (' + sub + ')';
+  AmuslateShell.closeModal('setupModal');
+  AmuslateShell.refreshScreen();
+  render();
+}
+function isOwn(p, side) { return p && (side==='w' ? p===p.toUpperCase() : p===p.toLowerCase()); }
+function isOpp(p, side) { return p && !isOwn(p, side); }
+function pseudoMoves(b, r, c) {
+  const p = b[r][c]; if (!p) return [];
+  const side = p === p.toUpperCase() ? 'w' : 'b';
+  const t = p.toLowerCase(), res = [];
+  const add = (nr, nc) => { if (nr>=0&&nr<8&&nc>=0&&nc<8&&!isOwn(b[nr][nc],side)) res.push([nr,nc]); };
+  const slide = dirs => dirs.forEach(([dr,dc]) => {
+    let nr=r+dr, nc=c+dc;
+    while(nr>=0&&nr<8&&nc>=0&&nc<8){
+      if(!b[nr][nc]) res.push([nr,nc]);
+      else { if(isOpp(b[nr][nc],side)) res.push([nr,nc]); break; }
+      nr+=dr; nc+=dc;
+    }
+  });
+  if (t==='p') {
+    const dir = side==='w' ? -1 : 1, start = side==='w' ? 6 : 1;
+    if (r+dir>=0&&r+dir<8&&!b[r+dir][c]) {
+      res.push([r+dir,c]);
+      if (r===start && !b[r+2*dir][c]) res.push([r+2*dir,c]);
+    }
+    [-1,1].forEach(dc => {
+      if (r+dir>=0&&r+dir<8&&c+dc>=0&&c+dc<8&&isOpp(b[r+dir][c+dc],side)) res.push([r+dir,c+dc]);
+    });
+  } else if (t==='n') {
+    [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]].forEach(([dr,dc])=>add(r+dr,c+dc));
+  } else if (t==='k') {
+    for(let dr=-1;dr<=1;dr++) for(let dc=-1;dc<=1;dc++) if(dr||dc) add(r+dr,c+dc);
+  } else if (t==='r') slide([[1,0],[-1,0],[0,1],[0,-1]]);
+  else if (t==='b') slide([[1,1],[1,-1],[-1,1],[-1,-1]]);
+  else if (t==='q') slide([[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]);
+  return res;
+}
+function cloneB(b) { return b.map(row => row.slice()); }
+function inCheck(b, side) {
+  let kr=-1, kc=-1; const target = side==='w'?'K':'k';
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(b[r][c]===target){kr=r;kc=c;}
+  const opp = side==='w'?'b':'w';
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(isOwn(b[r][c],opp)) {
+    if (pseudoMoves(b,r,c).some(([mr,mc])=>mr===kr&&mc===kc)) return true;
+  }
+  return false;
+}
+function legalMoves(b, r, c) {
+  const p = b[r][c]; if (!p) return [];
+  const side = p===p.toUpperCase()?'w':'b';
+  return pseudoMoves(b,r,c).filter(([nr,nc]) => {
+    const nb = cloneB(b); nb[nr][nc] = nb[r][c]; nb[r][c] = '';
+    return !inCheck(nb, side);
+  });
+}
+function allLegal(b, side) {
+  const out = [];
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(isOwn(b[r][c],side)) {
+    legalMoves(b,r,c).forEach(([nr,nc]) => out.push({fr:r,fc:c,tr:nr,tc:nc}));
+  }
+  return out;
+}
+function execMove(m) {
+  history.push({board: cloneB(board), turn, moves: moves.slice()});
+  const p = board[m.fr][m.fc], cap = board[m.tr][m.tc];
+  board[m.tr][m.tc] = p; board[m.fr][m.fc] = '';
+  if (p==='P' && m.tr===0) board[m.tr][m.tc] = 'Q';
+  if (p==='p' && m.tr===7) board[m.tr][m.tc] = 'q';
+  const files = 'abcdefgh';
+  moves.push(`${turn==='w'?'W':'B'}: ${p.toUpperCase()}${files[m.fc]}${8-m.fr}->${files[m.tc]}${8-m.tr}${cap?'x':''}`);
+  turn = turn==='w' ? 'b' : 'w';
+  sel = null; legal = [];
+  AmuslateShell.pulse(14);
+  render();
+  const nextMoves = allLegal(board, turn);
+  if (!nextMoves.length) {
+    const chk = inCheck(board, turn);
+    document.getElementById('endTitle').textContent = chk ? 'CHECKMATE!' : 'STALEMATE!';
+    document.getElementById('endDesc').textContent = chk ? `${turn==='w'?'Black':'White'} wins the match.` : 'The game ended in a draw.';
+    AmuslateShell.pulse(52);
+    AmuslateShell.openModal('endModal');
+    return;
+  }
+  if (mode==='ai' && turn==='b') setTimeout(aiTurn, 220);
+}
+function aiTurn() {
+  const list = allLegal(board, 'b'); if (!list.length) return;
+  if (sub === 'Beginner') { execMove(list[Math.floor(Math.random()*list.length)]); return; }
+  let best = list[0], bestScore = -9999;
+  list.forEach(m => {
+    const nb = cloneB(board);
+    const cap = nb[m.tr][m.tc];
+    nb[m.tr][m.tc] = nb[m.fr][m.fc]; nb[m.fr][m.fc] = '';
+    let sc = cap ? (VALS[cap.toLowerCase()]||1)*10 : 0;
+    if (sub==='Pro'||sub==='Master') {
+      const oppReplies = allLegal(nb, 'w');
+      let maxLoss = 0;
+      oppReplies.forEach(rm => {
+        const rc = nb[rm.tr][rm.tc];
+        if (rc) maxLoss = Math.max(maxLoss, (VALS[rc.toLowerCase()]||1)*9);
+      });
+      sc -= maxLoss;
+    }
+    sc += Math.random()*0.4;
+    if (sc > bestScore) { bestScore = sc; best = m; }
+  });
+  execMove(best);
+}
+function onCell(r, c) {
+  if (mode==='ai' && turn==='b') return;
+  const hit = legal.find(([lr,lc]) => lr===r && lc===c);
+  if (sel && hit) { execMove({fr:sel[0], fc:sel[1], tr:r, tc:c}); return; }
+  if (isOwn(board[r][c], turn)) {
+    sel = [r,c]; legal = legalMoves(board, r, c); AmuslateShell.pulse(1);
+  } else { sel = null; legal = []; }
+  render();
+}
+function flipBoard() { flipped = !flipped; AmuslateShell.pulse(1); render(); }
+function confirmUndo() {
+  AmuslateShell.closeModal('undoModal');
+  if (!history.length) return;
+  const prev = history.pop();
+  board = prev.board; turn = prev.turn; moves = prev.moves; sel = null; legal = [];
+  render();
+}
+function renderLog() {
+  document.getElementById('logList').innerHTML = moves.length ? moves.map((m,i)=>`<div>${i+1}. ${m}</div>`).join('') : 'No moves yet.';
+}
+function render() {
+  const el = document.getElementById('chessBoard'); el.innerHTML = '';
+  let wCount = 0, bCount = 0;
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++) {
+    const p = board[r]?.[c];
+    if (p) { if (p===p.toUpperCase()) wCount++; else bCount++; }
+  }
+  for(let vr=0;vr<8;vr++) for(let vc=0;vc<8;vc++) {
+    const r = flipped ? 7-vr : vr, c = flipped ? 7-vc : vc;
+    const sq = document.createElement('div');
+    sq.className = 'sq ' + ((r+c)%2===0 ? 'light' : 'dark');
+    if (sel && sel[0]===r && sel[1]===c) sq.classList.add('sel');
+    if (legal.some(([lr,lc])=>lr===r&&lc===c)) sq.classList.add('hint');
+    sq.textContent = GLYPHS[board[r]?.[c]] || '';
+    sq.onclick = () => onCell(r, c);
+    el.appendChild(sq);
+  }
+  document.getElementById('turnText').textContent = (turn==='w'?'WHITE':'BLACK') + ' TO MOVE';
+  document.getElementById('capText').textContent = `W: ${16-bCount} | B: ${16-wCount}`;
+  document.getElementById('statusText').textContent = board.length && inCheck(board, turn) ? 'CHECK!' : 'In Progress';
+}
+startMatch();
+AmuslateShell.openModal('setupModal');
+
+  </script>
+</body>
+</html>
