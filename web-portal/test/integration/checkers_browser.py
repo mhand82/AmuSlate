@@ -55,6 +55,21 @@ def main():
         undo()
         expect(page.get_by_role("button", name="Square 24, dark man", exact=True)).to_be_enabled()
         expect(page.locator("#turnTxt")).to_have_text("DARK TO MOVE")
+        # The left advance lets Dark capture the last light checker. Lookahead
+        # should avoid it, while the beginner still picks among legal moves.
+        choices = page.evaluate("""() => {
+            cb=Array.from({length:8},()=>Array(8).fill(''));
+            cb[2][3]='l'; cb[4][1]='d'; cturn='l'; computeMoves();
+            const before=JSON.stringify(cb);
+            const random=Math.random; Math.random=()=>0;
+            try {
+                const columns=['Beginner','Pro','Master'].map(tier=>{
+                    csub=tier; return chooseLightMove().tc;
+                });
+                return {columns, unchanged:JSON.stringify(cb)===before};
+            } finally { Math.random=random; }
+        }""")
+        assert choices == {"columns":[2,4,4],"unchanged":True}
         browser.close()
 
 

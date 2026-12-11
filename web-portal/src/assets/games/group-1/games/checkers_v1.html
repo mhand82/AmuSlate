@@ -280,25 +280,74 @@ function pieceMoves(b,r,c){
   });
   return {jumps,steps};
 }
-function computeMoves(){
-  let allJ=[], allS=[];
-  for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(cb[r][c]&&cb[r][c].toLowerCase()===cturn){
-    const pm=pieceMoves(cb,r,c); allJ.push(...pm.jumps); allS.push(...pm.steps);
+function legalCheckersMoves(board,side){
+  const jumps=[], steps=[];
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(board[r][c].toLowerCase()===side){
+    const moves=pieceMoves(board,r,c);
+    jumps.push(...moves.jumps); steps.push(...moves.steps);
   }
-  cmoves = allJ.length ? allJ : allS;
+  return jumps.length ? jumps : steps;
+}
+function computeMoves(){ cmoves=legalCheckersMoves(cb,cturn); }
+
+// Return the forced continuations. Crowning ends the turn in American checkers.
+function moveChecker(board,m){
+  const p=board[m.fr][m.fc];
+  board[m.tr][m.tc]=p; board[m.fr][m.fc]='';
+  if(m.cap) board[m.cap[0]][m.cap[1]]='';
+  if((p==='d' && m.tr===0) || (p==='l' && m.tr===7)){
+    board[m.tr][m.tc]=p.toUpperCase();
+    return [];
+  }
+  return m.cap ? pieceMoves(board,m.tr,m.tc).jumps : [];
+}
+function checkersScore(board){
+  let score=0;
+  for(let r=0;r<8;r++) for(const p of board[r]){
+    if(p==='l') score+=100+r;
+    if(p==='d') score-=100+7-r;
+    if(p==='L') score+=160;
+    if(p==='D') score-=160;
+  }
+  return score;
+}
+// Depth counts whole turns, including every compulsory jump in a capture chain.
+function scoreMove(board,side,move,depth,alpha,beta){
+  const next=board.map(row=>row.slice());
+  const chain=moveChecker(next,move);
+  const nextSide=chain.length ? side : (side==='l'?'d':'l');
+  const moves=chain.length ? chain : legalCheckersMoves(next,nextSide);
+  if(!moves.length) return nextSide==='d' ? 10000+depth : -10000-depth;
+  const left=chain.length ? depth : depth-1;
+  if(!left) return checkersScore(next);
+  let best=nextSide==='l' ? -Infinity : Infinity;
+  for(const candidate of moves){
+    const score=scoreMove(next,nextSide,candidate,left,alpha,beta);
+    if(nextSide==='l'){ best=Math.max(best,score); alpha=Math.max(alpha,best); }
+    else { best=Math.min(best,score); beta=Math.min(beta,best); }
+    if(beta<=alpha) break;
+  }
+  return best;
+}
+function chooseLightMove(){
+  if(csub==='Beginner') return cmoves[Math.floor(Math.random()*cmoves.length)];
+  const depth=csub==='Master'?3:csub==='Pro'?2:1;
+  let best=cmoves[0], value=-Infinity;
+  for(const move of cmoves){
+    const score=scoreMove(cb,'l',move,depth,value,Infinity);
+    if(score>value){ value=score; best=move; }
+  }
+  return best;
 }
 function applyChkMove(m){
   if(!jumping) chist.push({cb:cb.map(r=>r.slice()), cturn, clog:clog.slice()});
-  const p=cb[m.fr][m.fc]; cb[m.tr][m.tc]=p; cb[m.fr][m.fc]='';
-  if(m.cap) cb[m.cap[0]][m.cap[1]]='';
-  let promoted=false;
-  if(p==='d'&&m.tr===0){cb[m.tr][m.tc]='D';promoted=true;}
-  if(p==='l'&&m.tr===7){cb[m.tr][m.tc]='L';promoted=true;}
+  const more=moveChecker(cb,m);
   clog.push(`${cturn.toUpperCase()}: ${sqNum(m.fr,m.fc)}${m.cap?'x':'-'}${sqNum(m.tr,m.tc)}`);
   AmuslateShell.pulse(14);
-  if(m.cap && !promoted){
-    const more=pieceMoves(cb,m.tr,m.tc).jumps;
-    if(more.length){ jumping=true; csel=[m.tr,m.tc]; cmoves=more; render(); if(cmode==='ai'&&cturn==='l') aiTimer=setTimeout(()=>applyChkMove(more[0]),240); return; }
+  if(more.length){
+    jumping=true; csel=[m.tr,m.tc]; cmoves=more; render();
+    if(cmode==='ai' && cturn==='l') aiTimer=setTimeout(()=>applyChkMove(chooseLightMove()),240);
+    return;
   }
   jumping=false;
   cturn=cturn==='d'?'l':'d'; csel=null; computeMoves(); render();
@@ -308,8 +357,7 @@ function applyChkMove(m){
     AmuslateShell.pulse(52); AmuslateShell.openModal('endModal'); return;
   }
   if(cmode==='ai'&&cturn==='l') aiTimer=setTimeout(()=>{
-    const pick=cmoves[Math.floor(Math.random()*cmoves.length)];
-    applyChkMove(pick);
+    applyChkMove(chooseLightMove());
   },250);
 }
 function clickChk(r,c){
