@@ -54,6 +54,7 @@ function accepted(result) {
   throw new Error({
     'sign-in': 'Sign in to continue.',
     'access-denied': 'Access to this action was denied.',
+    'pending-action': 'Another match action is pending. Reconnect to finish it before playing again.',
     'refresh-match': 'The match changed. Reconnect for the latest board.',
     'rejected': 'The server declined that change.',
   }[result.status] ?? 'Could not confirm the request. Reconnect and try again.');

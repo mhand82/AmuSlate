@@ -67,6 +67,7 @@ def main():
         page = browser.new_page(viewport={"width": 390, "height": 844})
         errors = []
         commands = []
+        withheld_moves = []
         message_sends = []
         drop_alert_write = False
         drop_alert_read = False
@@ -96,6 +97,7 @@ def main():
                     return
             if drop_move and path.endswith("/apply_authoritative_command"):
                 drop_move = False
+                withheld_moves.append(req.post_data_json)
                 route.abort("failed")
                 return
             code, body = request(path.removeprefix("/rest/v1"), req.post_data_json, bearer)
@@ -138,11 +140,11 @@ def main():
         page.route("https://fixture.invalid/**", service)
         page.goto(f"http://127.0.0.1:{server.server_port}/matches.html")
 
-        def login():
-            page.get_by_label("Email", exact=True).fill("one@example.test")
-            page.get_by_label("Password").fill("fixture-password")
-            page.get_by_role("button", name="Sign in", exact=True).click()
-            expect(page.get_by_role("button", name="Connect Four · active", exact=False)).to_be_visible()
+        def login(tab=page):
+            tab.get_by_label("Email", exact=True).fill("one@example.test")
+            tab.get_by_label("Password").fill("fixture-password")
+            tab.get_by_role("button", name="Sign in", exact=True).click()
+            expect(tab.get_by_role("button", name="Connect Four · active", exact=False).first).to_be_visible()
 
         page.get_by_label("Email", exact=True).fill("one@example.test")
         page.get_by_label("Password").fill("fixture-password")
@@ -560,6 +562,39 @@ def main():
             expect(older).to_be_hidden()
             entries.last.click()
             expect(page.locator("#turn-info")).to_have_text("online_robin wins.")
+            # Two signed-in tabs share a move outbox. The second tab may reconnect
+            # the first tab's interrupted move, but cannot substitute a different column.
+            match = expected[1]["match_id"]
+            page.locator("#match-" + match).click()
+            peer = page.context.new_page()
+            peer.route("https://fixture.invalid/**", service)
+            peer.goto(page.url)
+            login(peer)
+            peer.locator("#match-" + match).click()
+            drop_move = True
+            page.get_by_role("button", name="Column 1, empty").click()
+            expect(page.get_by_role("status")).to_contain_text("Could not confirm")
+            peer.get_by_role("button", name="Column 2, empty").click()
+            expect(peer.get_by_role("status")).to_contain_text("Another match action is pending")
+            assert firmware("snapshot")["data"]["public_state"]["history"] == []
+            peer_retry = peer.get_by_role("button", name="Reconnect to match")
+            peer_retry.click()
+            expect(peer.get_by_role("button", name="Column 1, dark")).to_be_disabled()
+            assert commands[-1] == withheld_moves[-1]
+            assert firmware("snapshot")["data"]["public_state"]["history"] == [0]
+            assert firmware("move", version=4, column=6)["accepted"]
+            for tab in (page, peer):
+                tab.get_by_role("button", name="Reconnect to match").click()
+                expect(tab.get_by_role("button", name="Column 7, light")).to_be_enabled()
+            page.get_by_role("button", name="Column 3, empty").click()
+            expect(page.get_by_role("button", name="Column 3, dark")).to_be_disabled()
+            peer.get_by_role("button", name="Column 4, empty").click()
+            expect(peer.get_by_role("status")).to_contain_text("The match changed")
+            peer_retry.click()
+            expect(peer.get_by_role("button", name="Column 3, dark")).to_be_disabled()
+            expect(peer.get_by_role("button", name="Column 4, empty")).to_be_disabled()
+            assert firmware("snapshot")["data"]["public_state"]["history"] == [0,6,2]
+            peer.close()
             # A second signed-in client leaves while this browser has an unconfirmed move.
             match = expected[0]["match_id"]
             entries.first.click()
