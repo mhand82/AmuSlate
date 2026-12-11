@@ -1,4 +1,5 @@
 """One Chromium player and one firmware-format HTTP player share a disposable SQL match."""
+from datetime import datetime, timezone
 import hashlib
 import secrets
 import json
@@ -209,6 +210,32 @@ def main():
         kitchen.get_by_role("button", name="Allow recovery location").click()
         expect(kitchen).to_contain_text("Recovery location enabled.")
         consent_version = heartbeat(False)
+        observation = datetime.now(timezone.utc).isoformat()
+        def finish_scan(**extra):
+            return device_command("finishEmptyScan", observedAt=observation, **extra)
+        assert finish_scan() == {"sent":False}
+        once = kitchen.get_by_role("button", name="Request location on next wake")
+        once.click()
+        expect(kitchen.get_by_role("button", name="Cancel location request")).to_be_visible()
+        old_wake = heartbeat(True)
+        kitchen.get_by_role("button", name="Cancel location request").click()
+        expect(once).to_be_enabled()
+        once.click()
+        expect(kitchen.get_by_role("button", name="Cancel location request")).to_be_visible()
+        # The old wake completes after cancellation and a fresh one-shot request.
+        assert finish_scan()["accepted"]
+        controls = rpc("get_my_recovery_controls", {}, player)[0]
+        assert controls["requested"] and int(controls["version"]) > old_wake
+        new_wake = heartbeat(True)
+        assert finish_scan(loseResponse=True)["retry"]
+        current = rpc("get_my_recovery_controls", {}, player)[0]
+        assert not current["requested"] and int(current["version"]) > new_wake
+        assert finish_scan()["accepted"]
+        assert rpc("get_my_recovery_controls", {}, player)[0] == current
+        assert finish_scan() == {"sent":False}
+        heartbeat(False)
+        page.get_by_role("button", name="Refresh consoles").click()
+        expect(once).to_be_enabled()
         kitchen.get_by_role("button", name="Mark lost").click()
         expect(kitchen).to_contain_text("Location requested for the next wake.")
         assert heartbeat(True) > consent_version

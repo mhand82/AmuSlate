@@ -1,6 +1,7 @@
 // A single host process stands in for a powered-on console. Pairing secrets stay in RAM.
 #include "device_pairing_client.h"
 #include "HTTPClient.h"
+#include "supabase_https.h"
 #include <ArduinoJson.h>
 #include <iostream>
 #include <string>
@@ -31,6 +32,7 @@ public:
 int runDeviceSession(bool& loseResponse, const char* ca) {
     MemoryStore store;
     DevicePairingClient device(testOrigin, "fixture", ca, store);
+    uint64_t authorizedVersion = 0;
     std::string line;
     while (std::getline(std::cin, line)) {
         JsonDocument input, output;
@@ -53,6 +55,26 @@ int runDeviceSession(bool& loseResponse, const char* ca) {
             output["denied"] = status == DeviceHeartbeatStatus::AccessDenied;
             output["scanAuthorized"] = directives.scanAuthorized;
             output["version"] = directives.locationRequestVersion;
+            authorizedVersion = directives.scanAuthorized ? directives.locationRequestVersion : 0;
+        } else if (op == "finishEmptyScan") {
+            DeviceCheckinCredential credential{};
+            if (!authorizedVersion || !device.readCheckinCredential(credential)) {
+                output["sent"] = false;
+            } else {
+                // Simulate a previously authorized wake that observed zero access points.
+                JsonDocument request, response;
+                request["device_id"] = credential.deviceId;
+                request["observed_at"] = input["observedAt"];
+                request["location_request_version"] = authorizedVersion;
+                request["wifi_aps"].to<JsonArray>();
+                int httpStatus = 0;
+                const auto outcome = AmuslateHttps::postJson(testOrigin, "/functions/v1/device-check-in",
+                    "fixture", ca, nullptr, request, httpStatus, response, credential.token);
+                output["sent"] = true;
+                output["accepted"] = outcome == AmuslateHttps::Outcome::Response && httpStatus == 200;
+                output["retry"] = outcome == AmuslateHttps::Outcome::Unavailable;
+                if (outcome == AmuslateHttps::Outcome::Response) authorizedVersion = 0;
+            }
         } else return 2;
         serializeJson(output, std::cout);
         std::cout << std::endl;
