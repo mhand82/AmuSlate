@@ -818,6 +818,36 @@ def main():
         assert rpc("get_my_recovery_controls", {}, player) == []
         assert sql(f"select count(*) from public.devices where id='{device}' and "
                    "owner_id is null and credential_hash is null and not location_tracking_enabled") == "1"
+        page.get_by_role("button", name="Open Connect Four to new matches").click()
+        expect(page.get_by_role("button", name="Close Connect Four to new matches")).to_be_visible()
+        oldest = []
+        for _ in range(51):
+            invited_match = rpc("create_match", {"p_action_id":str(uuid4()), "p_game_id":"connect_four",
+                "p_game_mode":"online", "p_invited_users":[first]}, console)
+            oldest.append(invited_match["match_id"])
+        sql("update public.matches set created_at=now() where status='pending'")
+        ordered = sorted(oldest, reverse=True)
+        assert [row["match_id"] for row in rpc("list_my_connect_four_lobbies", {}, player)] == ordered[:50]
+        assert rpc("list_my_connect_four_lobbies", {}, other) == []
+        rpc("list_my_connect_four_lobbies", {"p_before_match_id":ordered[0]}, player, status=400, code="22023")
+        page.get_by_role("button", name="Refresh matches").click()
+        pending_items = page.locator("#lobbies li")
+        expect(pending_items).to_have_count(10)
+        older_invitations = page.get_by_role("button", name="Load older invitations")
+        lose_response.add("list_my_connect_four_lobbies")
+        older_invitations.click()
+        expect(page.get_by_role("status")).to_have_text("Could not load pending invitations.")
+        expect(pending_items).to_have_count(10)
+        for size in (20,30,40,50,51):
+            older_invitations.click()
+            expect(pending_items).to_have_count(size)
+        expect(older_invitations).to_be_hidden()
+        assert [label.split(" · ")[1][:8] for label in pending_items.all_text_contents()] == [mid[:8] for mid in ordered]
+        pending_items.last.get_by_role("button", name="Accept invitation").click()
+        expect(pending_items).to_have_count(10)
+        assert rpc("list_my_connect_four_lobbies", {"p_limit":1, "p_before_created_at":
+                   sql(f"select created_at from public.matches where id='{ordered[-2]}'"),
+                   "p_before_match_id":ordered[-2]}, console)[0]["can_start"]
         page.get_by_role("button", name="Sign out").click()
         expect(page.get_by_label("Password")).to_be_visible()
         expect(page.get_by_label("Drop a disc")).to_be_hidden()

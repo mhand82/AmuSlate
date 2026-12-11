@@ -5,7 +5,7 @@ const status = byId('online-status');
 const credentials = byId('credentials');
 const profile = byId('profile');
 const matchPageSize = 10;
-let nextMatchPage;
+let nextMatchPage, nextLobbyPage;
 let pendingMessage;
 let composerMatchId;
 let config, session, client, match, registered = false, busy = false;
@@ -27,6 +27,8 @@ function clearMatch(retainComposer = false) {
 }
 
 function signOut() {
+  nextLobbyPage = null;
+  byId('older-lobbies').hidden = true;
   nextMatchPage = null;
   byId('older-matches').hidden = true;
   pendingMessage = null;
@@ -154,13 +156,24 @@ async function list() {
   clearMatch();
   byId('resume').hidden = !previousMatch();
   byId('match-list').replaceChildren();
+  nextLobbyPage = null;
+  byId('older-lobbies').hidden = true;
   nextMatchPage = null;
   byId('older-matches').hidden = true;
+  byId('lobbies').replaceChildren();
+  await appendLobbyPage();
+  await appendMatchPage();
+}
+
+async function appendLobbyPage() {
   const pending = byId('lobbies');
-  pending.replaceChildren();
-  const invitations = await client.lobbies();
-  const lobbies = invitations.status === 'retry' ? [] : accepted(invitations);
+  const invitations = await client.lobbies(matchPageSize, nextLobbyPage);
   byId('lobby-warning').hidden = invitations.status !== 'retry';
+  if (invitations.status === 'retry') {
+    status.textContent = 'Could not load pending invitations.';
+    return;
+  }
+  const lobbies = accepted(invitations);
   for (const lobby of lobbies) {
     const item = document.createElement('li');
     item.textContent = 'Connect Four · ' + lobby.match_id.slice(0,8) + ' ';
@@ -203,7 +216,9 @@ async function list() {
     }
     pending.append(item);
   }
-  await appendMatchPage();
+  nextLobbyPage = lobbies.length === matchPageSize ? lobbies.at(-1) : null;
+  byId('older-lobbies').hidden = !nextLobbyPage;
+  status.textContent = lobbies.length ? 'Pending invitations updated.' : 'No more pending invitations.';
 }
 
 function matchLabel(row) {
@@ -635,6 +650,7 @@ byId('retry-alerts').onclick = () => task(async () => {
     'Notification preferences are still unavailable.';
 });
 byId('refresh-devices').onclick = () => task(loadOwnerControls);
+byId('older-lobbies').onclick = () => task(appendLobbyPage);
 byId('older-matches').onclick = () => task(appendMatchPage);
 byId('refresh').onclick = () => task(list);
 

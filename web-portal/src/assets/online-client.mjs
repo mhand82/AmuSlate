@@ -268,8 +268,10 @@ export class AmuslateOnlineClient {
     return this.#rpc("send_human_match_message", { p_match_id: matchId, p_message_id: id, p_body: body });
   }
 
-  lobbies() {
-    return this.#rpc("list_my_connect_four_lobbies", {});
+  lobbies(limit = 50, before) {
+    return this.#rpc("list_my_connect_four_lobbies", {
+      p_limit: limit, p_before_created_at: before?.created_at ?? null, p_before_match_id: before?.match_id ?? null,
+    });
   }
 
   invite(inviteeId, actionId) {
