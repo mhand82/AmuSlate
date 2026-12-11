@@ -133,3 +133,6 @@ jobs:
       - name: Verify Dominoes draws, blocked rounds and All Fives scoring
         if: success() || failure()
         run: python web-portal/test/integration/dominoes_browser.py
+      - name: Solve all six offline Crosswords packs through the keyboard
+        if: success() || failure()
+        run: python web-portal/test/integration/crosswords_browser.py

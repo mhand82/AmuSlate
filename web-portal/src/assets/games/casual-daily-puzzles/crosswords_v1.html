@@ -524,6 +524,24 @@
     font-weight: 900;
   }
   .clue-item.solved { text-decoration: line-through; opacity: 0.65; }
+  button.clue-item { text-align: left; background: var(--c0); color: var(--c3); }
+  button.clue-item.active { background: var(--c3); color: var(--c0); }
+  @media (max-width: 700px) {
+    html, body { display: block; height: auto; min-height: 100%; overflow: auto; }
+    #viewport-wrap, #screen { width: 100%; height: auto; min-height: 100dvh; transform: none !important; }
+    #topbar { height: auto; flex-wrap: wrap; padding: 4px; }
+    #workspace { height: auto; flex-direction: column; overflow: visible; }
+    #left-rail { width: 100%; border-right: 0; }
+    .rail-group { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+    .cw-center { width: 100%; min-width: 0; height: auto; gap: 6px; border: 0; }
+    #cw-board { max-width: 100%; overflow: auto; justify-content: start; }
+    .browse-hint, #entry-drawer { position: static; }
+    #entry-drawer { width: 100%; }
+    .kb-r, .word-slots { flex-wrap: wrap; }
+    .kb-k, .slot-box { min-width: 44px; min-height: 44px; }
+    .cw-right, .clue-box { overflow: visible; }
+    .clue-item, .drawer-done, .tb-btn { min-height: 44px; }
+  }
 </style>
 <link rel="stylesheet" href="../puzzle-phone.css">
 </head>
@@ -566,7 +584,7 @@
         <div id="cw-board"></div>
         <div class="browse-hint" id="browse-hint">Tap any letter square or clue to pop open word entry</div>
 
-        <div id="entry-drawer">
+        <div id="entry-drawer" tabindex="-1" role="group" aria-labelledby="drawer-clue-text">
           <div class="drawer-top">
             <div class="drawer-clue" id="drawer-clue-text">1 Across: ...</div>
             <button type="button" class="drawer-done" onclick="closeDrawer()">DONE</button>
@@ -593,9 +611,9 @@
             <div class="field-group">
               <span class="field-label">1. Clue &amp; Spelling Difficulty</span>
               <div class="seg-row">
-                <button type="button" class="seg-btn selected" data-grp="diff" data-val="easy" onclick="setOpt('diff','easy')">Easy (6 Words)</button>
+                <button type="button" class="seg-btn selected" data-grp="diff" data-val="easy" onclick="setOpt('diff','easy')">Easy (7 Words)</button>
                 <button type="button" class="seg-btn" data-grp="diff" data-val="medium" onclick="setOpt('diff','medium')">Medium (10 Words)</button>
-                <button type="button" class="seg-btn" data-grp="diff" data-val="hard" onclick="setOpt('diff','hard')">Hard (13 Words)</button>
+                <button type="button" class="seg-btn" data-grp="diff" data-val="hard" onclick="setOpt('diff','hard')">Hard (10 Words)</button>
               </div>
             </div>
             <div class="field-group">
@@ -717,15 +735,15 @@
     easy: [
       {
         title: "Easy #1 • Everyday Sky & Nature",
-        rows: 9, cols: 9,
+        rows: 9, cols: 10,
         entries: [
-          { num: 1, dir: 'A', r: 1, c: 1, ans: "STAR", clue: "Twinkling night sky point of light" },
-          { num: 1, dir: 'D', r: 1, c: 1, ans: "SNOW", clue: "White winter flakes" },
-          { num: 2, dir: 'D', r: 1, c: 3, ans: "APPLE", clue: "Crisp red or green orchard fruit" },
+          { num: 1, dir: 'A', r: 1, c: 2, ans: "STAR", clue: "Twinkling night sky point of light" },
+          { num: 1, dir: 'D', r: 1, c: 2, ans: "SNOW", clue: "White winter flakes" },
+          { num: 2, dir: 'D', r: 1, c: 4, ans: "APPLE", clue: "Crisp red or green orchard fruit" },
           { num: 3, dir: 'A', r: 3, c: 0, ans: "MOON", clue: "Earth's glowing night satellite" },
-          { num: 4, dir: 'A', r: 5, c: 3, ans: "EARTH", clue: "Third planet from the Sun" },
-          { num: 5, dir: 'D', r: 5, c: 6, ans: "TIDE", clue: "Daily rise and fall of ocean water" },
-          { num: 6, dir: 'A', r: 7, c: 5, ans: "IDEA", clue: "Sudden clever thought" }
+          { num: 4, dir: 'A', r: 5, c: 4, ans: "EARTH", clue: "Third planet from the Sun" },
+          { num: 5, dir: 'D', r: 5, c: 7, ans: "TIDE", clue: "Daily rise and fall of ocean water" },
+          { num: 6, dir: 'A', r: 7, c: 6, ans: "IDEA", clue: "Sudden clever thought" }
         ]
       },
       {
@@ -750,8 +768,8 @@
           { num: 1, dir: 'A', r: 1, c: 1, ans: "PLANET", clue: "World orbiting a star" },
           { num: 2, dir: 'D', r: 1, c: 3, ans: "ANCHOR", clue: "Heavy iron hook that holds a ship fast" },
           { num: 3, dir: 'D', r: 1, c: 6, ans: "TRAVEL", clue: "Journey across distant places" },
-          { num: 4, dir: 'A', r: 3, c: 2, ans: "MOCHA", clue: "Chocolate-infused coffee drink" },
-          { num: 5, dir: 'D', r: 3, c: 5, ans: "HARBOR", clue: "Sheltered port for docked vessels" },
+          { num: 5, dir: 'A', r: 4, c: 0, ans: "MOCHA", clue: "Chocolate-infused coffee drink" },
+          { num: 4, dir: 'D', r: 3, c: 5, ans: "HARBOR", clue: "Sheltered port for docked vessels" },
           { num: 6, dir: 'A', r: 6, c: 3, ans: "RUBLE", clue: "Currency unit of Moscow" },
           { num: 7, dir: 'D', r: 6, c: 7, ans: "EPOCH", clue: "Distinct period in history or geology" },
           { num: 8, dir: 'A', r: 8, c: 3, ans: "PARROTS", clue: "Mimicking tropical birds" },
@@ -766,8 +784,8 @@
           { num: 1, dir: 'A', r: 1, c: 1, ans: "PLANET", clue: "Saturn or Neptune, for example" },
           { num: 2, dir: 'D', r: 1, c: 3, ans: "ANCHOR", clue: "Reliable mainstay or boat weight" },
           { num: 3, dir: 'D', r: 1, c: 6, ans: "TRAVEL", clue: "Sightseeing expedition" },
-          { num: 4, dir: 'A', r: 3, c: 2, ans: "MOCHA", clue: "Rich cocoa-and-espresso blend" },
-          { num: 5, dir: 'D', r: 3, c: 5, ans: "HARBOR", clue: "Safe haven along the coast" },
+          { num: 5, dir: 'A', r: 4, c: 0, ans: "MOCHA", clue: "Rich cocoa-and-espresso blend" },
+          { num: 4, dir: 'D', r: 3, c: 5, ans: "HARBOR", clue: "Safe haven along the coast" },
           { num: 6, dir: 'A', r: 6, c: 3, ans: "RUBLE", clue: "100 kopecks" },
           { num: 7, dir: 'D', r: 6, c: 7, ans: "EPOCH", clue: "Memorable era" },
           { num: 8, dir: 'A', r: 8, c: 3, ans: "PARROTS", clue: "Colorful jungle repeaters" },
@@ -819,6 +837,7 @@
   let activeIdx = 0;
   let drawerOpen = false;
   let hintsUsed = 0;
+  let solved = false;
 
   function setOpt(grp, val) {
     haptic(12);
@@ -844,6 +863,7 @@
     puzzle = list[idx];
     cellMap = {};
     hintsUsed = 0;
+    solved = false;
     puzzle.entries.forEach(e => {
       for (let i = 0; i < e.ans.length; i++) {
         const rr = e.r + (e.dir === 'D' ? i : 0);
@@ -898,7 +918,8 @@
   function selectEntry(e) {
     haptic(12);
     activeEntry = e;
-    activeIdx = 0;
+    const empty = cfg.skip ? getEntryCells(e).findIndex(pt => !cellMap[`${pt.r},${pt.c}`].user) : 0;
+    activeIdx = Math.max(0, empty);
     openDrawer();
     renderAll();
   }
@@ -921,6 +942,7 @@
     drawerOpen = true;
     document.getElementById('entry-drawer').classList.add('open');
     document.getElementById('browse-hint').style.display = 'none';
+    document.getElementById('entry-drawer').focus();
   }
 
   function closeDrawer() {
@@ -929,10 +951,11 @@
     document.getElementById('entry-drawer').classList.remove('open');
     document.getElementById('browse-hint').style.display = 'block';
     renderAll();
+    document.querySelector('.clue-item.active')?.focus();
   }
 
   function typeChar(ch) {
-    if (!activeEntry) return;
+    if (!activeEntry || solved) return;
     haptic(14);
     const cells = getEntryCells(activeEntry);
     if (ch === 'DEL') {
@@ -981,10 +1004,11 @@
   }
 
   function revealTile() {
-    if (!activeEntry) return;
+    if (!activeEntry || solved) return;
     haptic(18);
     const pt = getEntryCells(activeEntry)[activeIdx];
     const cell = cellMap[`${pt.r},${pt.c}`];
+    if (cell.user === cell.ans) return;
     cell.user = cell.ans;
     cell.wrong = false;
     hintsUsed++;
@@ -995,11 +1019,13 @@
   function checkComplete() {
     const allSolved = Object.values(cellMap).every(c => c.user === c.ans);
     if (allSolved) {
+      solved = true;
       closeDrawer();
       document.getElementById('go-diff').textContent = cfg.diff.toUpperCase();
       document.getElementById('go-words').textContent = puzzle.entries.length;
       document.getElementById('go-hints').textContent = hintsUsed;
-      setTimeout(() => openModal('gameover-modal'), 260);
+      openModal('gameover-modal');
+      document.querySelector('#gameover-modal .btn-action').focus();
     }
   }
 
@@ -1018,14 +1044,15 @@
     for (let r = 0; r < puzzle.rows; r++) {
       for (let c = 0; c < puzzle.cols; c++) {
         const key = `${r},${c}`;
-        const div = document.createElement('div');
+        const data = cellMap[key];
+        const div = document.createElement(data ? 'button' : 'div');
         div.style.width = `${tilePx}px`;
         div.style.height = `${tilePx}px`;
-        const data = cellMap[key];
         if (!data) {
           div.className = 'cw-void';
         } else {
           div.className = 'cw-tile';
+          div.setAttribute('aria-label', `Row ${r+1}, column ${c+1}, ${data.user || 'empty'}${data.wrong ? ', incorrect' : ''}`);
           div.style.fontSize = `${Math.floor(tilePx * 0.56)}px`;
           if (activeCells.some(p => p.r === r && p.c === c)) div.classList.add('word-span');
           if (curPt && curPt.r === r && curPt.c === c) div.classList.add('active-cell');
@@ -1054,10 +1081,11 @@
     slots.innerHTML = '';
     const cells = getEntryCells(activeEntry);
     cells.forEach((pt, idx) => {
-      const box = document.createElement('div');
+      const box = document.createElement('button');
+      box.setAttribute('aria-label', `Letter ${idx+1}, ${cellMap[`${pt.r},${pt.c}`].user || 'empty'}`);
       box.className = 'slot-box' + (idx === activeIdx ? ' cur' : '');
       box.textContent = cellMap[`${pt.r},${pt.c}`].user;
-      box.onclick = () => { haptic(10); activeIdx = idx; renderAll(); };
+      box.onclick = () => { haptic(10); activeIdx = idx; renderAll(); document.getElementById('entry-drawer').focus(); };
       slots.appendChild(box);
     });
   }
@@ -1071,7 +1099,7 @@
       hdr.textContent = dir === 'A' ? 'ACROSS CLUES' : 'DOWN CLUES';
       box.appendChild(hdr);
       puzzle.entries.filter(e => e.dir === dir).forEach(e => {
-        const item = document.createElement('div');
+        const item = document.createElement('button');
         const solved = getEntryCells(e).every(p => cellMap[`${p.r},${p.c}`].user === cellMap[`${p.r},${p.c}`].ans);
         item.className = 'clue-item' + (e === activeEntry ? ' active' : '') + (solved ? ' solved' : '');
         item.textContent = `${e.num}. ${e.clue} (${e.ans.length})`;
@@ -1109,6 +1137,16 @@
     renderDrawer();
     renderClues();
   }
+
+  document.addEventListener('keydown', event => {
+    if (!drawerOpen || document.querySelector('.modal-backdrop.active') ||
+        event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    if (/^[a-z]$/i.test(event.key)) typeChar(event.key.toUpperCase());
+    else if (event.key === 'Backspace') typeChar('DEL');
+    else if (event.key === 'Escape') closeDrawer();
+    else return;
+    event.preventDefault();
+  });
 
   startCrossword();
   openModal('setup-modal');
