@@ -109,7 +109,7 @@ html, body {
   <div id="viewport-wrap">
     <header class="topbar">
       <div class="tb-group">
-        <span>AMUSLATE � TIC-TAC-TOE</span>
+        <span>AMUSLATE · TIC-TAC-TOE</span>
         <span class="badge" id="mode-badge">v1</span>
       </div>
       <div class="tb-group">
@@ -132,13 +132,13 @@ html, body {
       <main class="board-zone"><div id="tttBoard" class="ttt-grid"></div></main>
       <aside class="right-hud">
         <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="tttTurn">X TO MOVE</div></div>
-        <div class="hud-card"><div class="hud-title">VARIANT</div><div id="tttVar">Classic 3x3</div></div>
+        <div class="hud-card"><div class="hud-title">VARIANT</div><div id="tttVar">Classic 3×3</div></div>
         <div class="hud-card"><div class="hud-title">SERIES SCORE</div><div id="tttSeries">X: 0 | O: 0 | D: 0</div></div>
       </aside>
     </div>
     <div class="modal-backdrop open" id="setupModal">
       <div class="modal-box">
-        <div class="modal-hdr"><span>TIC-TAC-TOE - SETUP</span><span>3x3 / 4x4 / MISERE</span></div>
+        <div class="modal-hdr"><span>TIC-TAC-TOE — SETUP</span><span>3×3 / 4×4 / MISÈRE</span></div>
         <div class="setup-grid">
           <div class="hud-card"><div class="hud-title">PLAY MODE</div>
             <div class="opt-group">
@@ -147,13 +147,13 @@ html, body {
             </div>
             <div class="hud-title" style="margin-top:8px;">VARIANT</div>
             <div class="opt-group">
-              <button class="btn active" id="tv-3" onclick="setTVar('Classic 3x3')">CLASSIC 3x3</button>
-              <button class="btn" id="tv-4" onclick="setTVar('4x4 Grid')">4x4 GRID</button>
-              <button class="btn" id="tv-m" onclick="setTVar('Mis�re 3x3')">MISERE 3x3</button>
+              <button class="btn active" id="tv-3" onclick="setTVar('Classic 3×3')">CLASSIC 3×3</button>
+              <button class="btn" id="tv-4" onclick="setTVar('4×4 Grid')">4×4 GRID</button>
+              <button class="btn" id="tv-m" onclick="setTVar('Misère 3×3')">MISÈRE 3×3</button>
             </div>
           </div>
           <div class="hud-card"><div class="hud-title">RULES</div>
-            <p style="font-size:12px;line-height:1.4;">Classic 3x3 (3-in-a-row wins), 4x4 Grid (4-in-a-row wins), or Mis�re 3x3 (avoid making 3-in-a-row!). Single-player has no AI difficulty selector.</p>
+            <p style="font-size:12px;line-height:1.4;">Classic 3×3 (3-in-a-row wins), 4×4 Grid (4-in-a-row wins), or Misère 3×3 (avoid making 3-in-a-row!). Single-player has no AI difficulty selector.</p>
           </div>
         </div>
         <div style="display:flex;justify-content:space-between;">
@@ -225,16 +225,16 @@ html, body {
 
 
 AmuslateShell.init('Tic-Tac-Toe');
-let tMode='ai', tVar='Classic 3x3', tSz=3, tb=[], tTurn='X', tHist=[], tWin=[], series={X:0,O:0,D:0};
+let tMode='ai', tVar='Classic 3×3', tSz=3, tb=[], tTurn='X', tHist=[], tWin=[], series={X:0,O:0,D:0};
 function setTMode(m){ tMode=m; document.getElementById('tm-ai').classList.toggle('active',m==='ai'); document.getElementById('tm-2p').classList.toggle('active',m==='2p'); }
 function setTVar(v){
   tVar=v;
-  document.getElementById('tv-3').classList.toggle('active',v==='Classic 3x3');
-  document.getElementById('tv-4').classList.toggle('active',v==='4x4 Grid');
-  document.getElementById('tv-m').classList.toggle('active',v==='Mis�re 3x3');
+  document.getElementById('tv-3').classList.toggle('active',v==='Classic 3×3');
+  document.getElementById('tv-4').classList.toggle('active',v==='4×4 Grid');
+  document.getElementById('tv-m').classList.toggle('active',v==='Misère 3×3');
 }
 function startTtt(){
-  tSz = tVar==='4x4 Grid' ? 4 : 3;
+  tSz = tVar==='4×4 Grid' ? 4 : 3;
   tb = Array.from({length:tSz},()=>Array(tSz).fill(''));
   tTurn='X'; tHist=[]; tWin=[];
   document.getElementById('tttVar').textContent=tVar;
@@ -262,10 +262,10 @@ function execTtt(r,c){
   const ln=checkTttLine(tb,tTurn);
   if(ln){
     tWin=ln;
-    const winner = tVar==='Mis�re 3x3' ? (tTurn==='X'?'O':'X') : tTurn;
+    const winner = tVar==='Misère 3×3' ? (tTurn==='X'?'O':'X') : tTurn;
     series[winner]++; renderTtt();
     document.getElementById('tttEndTitle').textContent=winner+' WINS THE ROUND!';
-    document.getElementById('tttEndDesc').textContent=tVar==='Mis�re 3x3'?`${tTurn} completed 3-in-a-row in Mis�re mode!`:`${winner} connected ${tSz} in a row.`;
+    document.getElementById('tttEndDesc').textContent=tVar==='Misère 3×3'?`${tTurn} completed 3-in-a-row in Misère mode!`:`${winner} connected ${tSz} in a row.`;
     AmuslateShell.pulse(52); AmuslateShell.openModal('endModal'); return;
   }
   if(tHist.length===tSz*tSz){
@@ -281,7 +281,7 @@ function aiTtt(){
   const open=[];
   for(let r=0;r<tSz;r++) for(let c=0;c<tSz;c++) if(!tb[r][c]) open.push([r,c]);
   if(!open.length) return;
-  if(tVar==='Mis�re 3x3'){
+  if(tVar==='Misère 3×3'){
     const safe=open.filter(([r,c])=>{ tb[r][c]='O'; const bad=checkTttLine(tb,'O'); tb[r][c]=''; return !bad; });
     const pick=(safe.length?safe:open)[0]; execTtt(pick[0],pick[1]); return;
   }
