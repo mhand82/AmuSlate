@@ -227,6 +227,22 @@ export class AmuslateOnlineClient {
     return result.status === "accepted" && !Array.isArray(result.data) ? { status: "retry" } : result;
   }
 
+  catalogControls() {
+    return this.#rpc("get_my_catalog_controls", {});
+  }
+
+  setCatalogActive(gameId, active) {
+    return this.#rpc("set_catalog_game_active", { p_game_id: gameId, p_active: active });
+  }
+
+  recoveryControls() {
+    return this.#rpc("get_my_recovery_controls", {});
+  }
+
+  changeRecovery(deviceId, action) {
+    return this.#rpc("change_my_recovery_control", { p_device_id: deviceId, p_action: action });
+  }
+
   alertPreferences() {
     return this.#rpc("get_my_human_game_alerts", {});
   }

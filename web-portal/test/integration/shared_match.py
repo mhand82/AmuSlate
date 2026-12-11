@@ -97,6 +97,36 @@ def main():
         code, raw = auth_request("token?grant_type=password", {"email": "one@example.test", "password": "fixture-password"})
         assert code == 200
         player = json.loads(raw)["access_token"]
+        first = json.loads(raw)["user"]["id"]
+        device = sql(f"insert into public.devices(hardware_uid,friendly_name,owner_id) "
+                     f"values('preview-device','Kitchen console','{first}') returning id")
+        assert rpc("get_my_catalog_controls", {}, player) is None
+        edit_catalog = {"p_game_id": "connect_four", "p_active": False}
+        rpc("set_catalog_game_active", edit_catalog, player, status=403, code="42501")
+        sql(f"insert into private.preview_site_owner(account_id) values ('{first}'); "
+            f"update public.profiles set role='admin' where id='{second}'")
+        rpc("set_catalog_game_active", edit_catalog, console, status=403, code="42501")
+        assert rpc("get_my_recovery_controls", {}, console) == []
+        edit_device = {"p_device_id": device}
+        rpc("change_my_recovery_control", {**edit_device, "p_action": "enable"}, console, status=403, code="42501")
+        rpc("change_my_recovery_control", {**edit_device, "p_action": "lost"}, player, status=400, code="23514")
+        page.get_by_role("button", name="Refresh consoles").click()
+        kitchen = page.get_by_role("group", name="Kitchen console")
+        kitchen.get_by_role("button", name="Allow recovery location").click()
+        kitchen.get_by_role("button", name="Mark lost").click()
+        expect(kitchen).to_contain_text("Location requested for the next wake.")
+        kitchen.get_by_role("button", name="Mark found").click()
+        expect(kitchen).not_to_contain_text("Location requested for the next wake.")
+        kitchen.get_by_role("button", name="Request location on next wake").click()
+        kitchen.get_by_role("button", name="Turn off recovery location").click()
+        expect(kitchen).to_contain_text("Recovery location off.")
+        assert rpc("get_my_recovery_controls", {}, player) == [
+            {"id": device, "name": "Kitchen console", "consent": False, "lost": False, "requested": False}]
+        page.get_by_role("button", name="Close Connect Four to new matches").click()
+        expect(page.get_by_role("button", name="Open Connect Four to new matches")).to_be_visible()
+        assert not next(row for row in rpc("get_my_catalog_controls", {}, player) if row["id"] == "connect_four")["active"]
+        page.get_by_role("button", name="Open Connect Four to new matches").click()
+        expect(page.get_by_role("button", name="Close Connect Four to new matches")).to_be_visible()
         rpc("register_player_account", {"p_first_name": "River", "p_last_name": "Moss",
             "p_username": "console_river"}, console)
         assert rpc("get_my_human_game_alerts", {}, player) == []

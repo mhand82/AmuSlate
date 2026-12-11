@@ -19,9 +19,11 @@ for file in migrations/*.sql; do psql -Xq -v ON_ERROR_STOP=1 -f "$file"; done
 for draft in multiplayer_release_candidate match_seat_invariants match_bootstrap match_start_admission \
   connect_four_v1_engine connect_four_v1_ai match_engine_pin match_lifecycle authoritative_actions \
   authoritative_cancel authoritative_quit authoritative_ai_turns authoritative_ai_worker_access \
-  account_erasure authoritative_multiplayer_api account_profiles; do
+  account_erasure authoritative_multiplayer_api account_profiles device_location_consent scoped_admin_policy \
+  device_pairing device_recovery_permissions; do
   psql -Xq -v ON_ERROR_STOP=1 -f "review-drafts/$draft.sql"
 done
 psql -Xq -v ON_ERROR_STOP=1 -f ../../supabase/review-drafts/preview_connect_four_lobbies.sql
 psql -Xq -v ON_ERROR_STOP=1 -f ../../supabase/review-drafts/preview_match_messages.sql
 psql -Xq -v ON_ERROR_STOP=1 -f ../../supabase/review-drafts/preview_human_game_alerts.sql
+psql -Xq -v ON_ERROR_STOP=1 -f ../../supabase/review-drafts/preview_owner_controls.sql

@@ -22,6 +22,9 @@ function signOut() {
   credentials.reset();
   profile.reset();
   byId('alert-options').replaceChildren();
+  byId('device-controls').replaceChildren();
+  byId('catalog-controls').replaceChildren();
+  byId('owner-catalog').hidden = true;
   byId('invite-form').reset();
   byId('lobbies').replaceChildren();
   registered = false;
@@ -159,6 +162,54 @@ async function reconnect(id) {
   status.textContent = 'Match updated.';
 }
 
+async function loadOwnerControls() {
+  const controls = byId('device-controls');
+  controls.replaceChildren();
+  const devices = accepted(await client.recoveryControls());
+  if (!devices.length) controls.textContent = 'No paired consoles.';
+  for (const device of devices) {
+    const group = document.createElement('fieldset');
+    const name = document.createElement('legend');
+    name.textContent = device.name;
+    const summary = document.createElement('p');
+    summary.textContent = [
+      device.consent ? 'Recovery location enabled.' : 'Recovery location off.',
+      device.lost ? 'Marked lost.' : '',
+      device.requested ? 'Location requested for the next wake.' : '',
+    ].filter(Boolean).join(' ');
+    group.append(name, summary);
+    function action(label, value) {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.onclick = () => task(async () => {
+        accepted(await client.changeRecovery(device.id, value));
+        await loadOwnerControls();
+        status.textContent = 'Console settings updated.';
+      });
+      group.append(button);
+    }
+    action(device.consent ? 'Turn off recovery location' : 'Allow recovery location', device.consent ? 'disable' : 'enable');
+    if (device.consent && !device.requested) action('Request location on next wake', 'once');
+    if (device.consent && !device.lost) action('Mark lost', 'lost');
+    if (device.lost || device.requested) action(device.lost ? 'Mark found' : 'Cancel location request', 'found');
+    controls.append(group);
+  }
+  const games = accepted(await client.catalogControls());
+  const catalog = byId('catalog-controls');
+  catalog.replaceChildren();
+  byId('owner-catalog').hidden = !Array.isArray(games);
+  for (const game of games ?? []) {
+    const button = document.createElement('button');
+    button.textContent = (game.active ? 'Close ' : 'Open ') + game.title + ' to new matches';
+    button.onclick = () => task(async () => {
+      accepted(await client.setCatalogActive(game.id, !game.active));
+      await loadOwnerControls();
+      status.textContent = 'Catalog availability saved.';
+    });
+    catalog.append(button);
+  }
+}
+
 async function loadAlertPreferences() {
   const enabled = accepted(await client.alertPreferences());
   const options = byId('alert-options');
@@ -222,6 +273,7 @@ credentials.onsubmit = event => {
     profile.hidden = true;
     await loadProfile();
     await loadAlertPreferences();
+    await loadOwnerControls();
     await list();
   });
 };
@@ -275,6 +327,7 @@ byId('logout').onclick = () => task(async () => {
   status.textContent = 'Signed out of this page.';
   await auth('logout?scope=local', {}, token);
 });
+byId('refresh-devices').onclick = () => task(loadOwnerControls);
 byId('refresh').onclick = () => task(list);
 byId('retry').onclick = () => task(() => reconnect(match.match_id));
 
