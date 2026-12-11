@@ -404,6 +404,11 @@ def main():
                     turn_name = "console_river" if index % 2 == 0 else "online_robin"
                     expected = label if index == len(history)-1 else turn_name + " to play."
                     expect(page.locator("#turn-info")).to_have_text(expected)
+                    entry = page.locator(f"#match-{match}")
+                    if index == len(history)-1:
+                        expect(entry).to_contain_text("completed")
+                    else:
+                        expect(entry).to_contain_text("Waiting for opponent" if index % 2 == 0 else "Your turn")
                     slot = next(i for i in range(column,42,7) if board[i] == 0)
                     board[slot] = 1 + index % 2
                     assert firmware("snapshot")["data"]["public_state"]["board"] == board
@@ -471,7 +476,9 @@ def main():
             older.click()
             expect(entries).to_have_count(len(expected))
             assert entries.all_text_contents() == [
-                f"Connect Four · {row['status']} · {row['match_id'][:8]}" for row in expected]
+                f"Connect Four · {row['status']} · {row['match_id'][:8]}" +
+                ((" · Your turn" if row["active_seat"] == row["your_seat"] else " · Waiting for opponent")
+                 if row["status"] == "active" else "") for row in expected]
             expect(older).to_be_hidden()
             entries.last.click()
             expect(page.locator("#turn-info")).to_have_text("online_robin wins.")

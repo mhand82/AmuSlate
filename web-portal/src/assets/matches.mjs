@@ -152,13 +152,20 @@ async function list() {
   await appendMatchPage();
 }
 
+function matchLabel(row) {
+  const label = 'Connect Four · ' + row.status + ' · ' + row.match_id.slice(0,8);
+  if (row.status !== 'active' || ![0,1].includes(row.active_seat) || ![0,1].includes(row.your_seat)) return label;
+  return label + (row.active_seat === row.your_seat ? ' · Your turn' : ' · Waiting for opponent');
+}
+
 async function appendMatchPage() {
   const matchList = byId('match-list');
   const rows = accepted(await client.list({ limit: matchPageSize, ...nextMatchPage }));
   for (const row of rows.filter(row => row.game_id === 'connect_four')) {
     const item = document.createElement('li');
     const button = document.createElement('button');
-    button.textContent = 'Connect Four · ' + row.status + ' · ' + row.match_id.slice(0,8);
+    button.id = 'match-' + row.match_id;
+    button.textContent = matchLabel(row);
     button.onclick = () => task(() => reconnect(row.match_id), true);
     item.append(button);
     matchList.append(item);
@@ -229,6 +236,8 @@ async function reconnect(id) {
   if (snapshot.status !== 'active' || !opponent) composer.value = '';
   byId('send-message').hidden = chatUnavailable || snapshot.status !== 'active' || !opponent;
   match = snapshot;
+  const entry = byId('match-' + id);
+  if (entry) entry.textContent = matchLabel(snapshot);
   const seat = index => snapshot.seats.find(s => s.seat_index === index)?.display_name ?? 'Player ' + (index + 1);
   byId('turn-info').textContent = snapshot.status === 'active' ? seat(snapshot.active_seat) + ' to play.'
     : state.outcome === 'win' ? seat(state.winner_seat) + ' wins.'
