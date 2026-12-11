@@ -60,13 +60,15 @@ def main():
         errors = []
         commands = []
         message_sends = []
+        drop_alert_write = False
+        drop_alert_read = False
         drop_move = False
         drop_snapshot = False
         drop_messages = False
         page.on("pageerror", lambda error: errors.append(str(error)))
 
         def service(route):
-            nonlocal drop_snapshot, drop_messages, drop_move
+            nonlocal drop_snapshot, drop_messages, drop_move, drop_alert_write, drop_alert_read
             req = route.request
             path = req.url.removeprefix("https://fixture.invalid")
             if path.startswith("/auth/v1/"):
@@ -86,6 +88,14 @@ def main():
                 route.abort("failed")
                 return
             code, body = request(path.removeprefix("/rest/v1"), req.post_data_json, bearer)
+            if drop_alert_write and path.endswith("/set_my_human_game_alert") and code == 200:
+                drop_alert_write = False
+                route.abort("failed")
+                return
+            if drop_alert_read and path.endswith("/get_my_human_game_alerts") and code == 200:
+                drop_alert_read = False
+                route.abort("failed")
+                return
             if path.endswith("/send_human_match_message") and len(message_sends) in (2, 3) and code == 200:
                 route.abort("failed")
                 return
@@ -198,8 +208,10 @@ def main():
         rpc("set_my_human_game_alert", {"p_event":"invitation","p_channel":"email","p_enabled":False}, player)
         assert rpc("get_my_human_game_alerts", {}, player) == []
         turn_email = page.get_by_role("group", name="Your turn").get_by_label("Email")
+        drop_alert_write = True
         turn_email.check()
-        expect(page.get_by_role("status")).to_have_text("Your turn preference saved.")
+        expect(page.get_by_role("status")).to_have_text("Your turn preference reloaded from your account.")
+        expect(turn_email).to_be_checked()
         assert rpc("get_my_human_game_alerts", {}, player) == [{"event": "your_turn", "channel": "email"}]
         assert rpc("get_my_human_game_alerts", {}, console) == []
         for event, channel in (("invitation", "sms"), ("message", "email")):
@@ -338,8 +350,13 @@ def main():
             assert len(commands) == 2 and commands[0] == commands[1]
             assert rpc("get_authoritative_match", args, console)["public_state"]["history"] == [3, 3]
             assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}' and account_id='{first}'") == "2"
-            page.get_by_role("group", name="Your turn").get_by_label("Email").uncheck()
-            expect(page.get_by_role("status")).to_have_text("Your turn preference saved.")
+            drop_alert_write = drop_alert_read = True
+            turn_email.uncheck()
+            expect(page.get_by_role("status")).to_contain_text("Could not confirm the change")
+            expect(turn_email).to_have_count(0)
+            page.get_by_role("button", name="Refresh notification preferences").click()
+            expect(turn_email).not_to_be_checked()
+            expect(page.get_by_role("status")).to_have_text("Notification preferences reloaded from your account.")
             assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}' and account_id='{first}'") == "0"
             page.get_by_role("group", name="Game over").get_by_label("SMS").check()
             expect(page.get_by_role("status")).to_have_text("Game over preference saved.")

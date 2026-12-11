@@ -32,6 +32,7 @@ function signOut() {
   credentials.reset();
   profile.reset();
   byId('alert-options').replaceChildren();
+  byId('retry-alerts').hidden = true;
   byId('device-controls').replaceChildren();
   byId('catalog-controls').replaceChildren();
   byId('owner-catalog').hidden = true;
@@ -329,9 +330,15 @@ async function loadOwnerControls() {
 }
 
 async function loadAlertPreferences() {
-  const enabled = accepted(await client.alertPreferences());
   const options = byId('alert-options');
   options.replaceChildren();
+  const result = await client.alertPreferences();
+  byId('retry-alerts').hidden = result.status !== 'retry';
+  if (result.status === 'retry') {
+    options.textContent = 'Notification preferences are unavailable.';
+    return false;
+  }
+  const enabled = accepted(result);
   for (const [event, label] of Object.entries({
     invitation: 'Game invitation', your_turn: 'Your turn', message: 'Match message', game_over: 'Game over',
   })) {
@@ -347,8 +354,12 @@ async function loadAlertPreferences() {
       box.onchange = () => task(async () => {
         const desired = box.checked;
         try {
-          if (accepted(await client.setAlertPreference(event, channel, desired)) !== desired) {
-            throw new Error('Could not confirm the preference.');
+          const result = await client.setAlertPreference(event, channel, desired);
+          if (result.status === 'retry' || accepted(result) !== desired) {
+            const loaded = await loadAlertPreferences();
+            status.textContent = loaded ? label + ' preference reloaded from your account.' :
+              'Could not confirm the change. Refresh notification preferences.';
+            return;
           }
           status.textContent = label + ' preference saved.';
         } catch (error) {
@@ -361,6 +372,7 @@ async function loadAlertPreferences() {
     }
     options.append(group);
   }
+  return true;
 }
 
 async function loadProfile() {
@@ -483,6 +495,10 @@ byId('pair-form').onsubmit = event => {
     status.textContent = 'Console paired.';
   });
 };
+byId('retry-alerts').onclick = () => task(async () => {
+  status.textContent = await loadAlertPreferences() ? 'Notification preferences reloaded from your account.' :
+    'Notification preferences are still unavailable.';
+});
 byId('refresh-devices').onclick = () => task(loadOwnerControls);
 byId('older-matches').onclick = () => task(appendMatchPage);
 byId('refresh').onclick = () => task(list);
