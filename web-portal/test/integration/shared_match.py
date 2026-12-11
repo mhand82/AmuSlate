@@ -137,6 +137,8 @@ def main():
         expect(page.get_by_role("status")).to_have_text("Your turn preference saved.")
         assert rpc("get_my_human_game_alerts", {}, player) == [{"event": "your_turn", "channel": "email"}]
         assert rpc("get_my_human_game_alerts", {}, console) == []
+        for event, channel in (("invitation", "sms"), ("message", "email")):
+            assert rpc("set_my_human_game_alert", {"p_event": event, "p_channel": channel, "p_enabled": True}, console)
         page.get_by_label("Opponent’s username").fill("console_river")
         page.get_by_role("button", name="Invite to Connect Four").click()
         expect(page.get_by_label("Pending matches")).to_contain_text("Waiting for the other player")
@@ -145,6 +147,8 @@ def main():
         assert rpc("list_my_connect_four_lobbies", {}, other) == []
         match = invited[0]["match_id"]
         args = {"p_match_id": match}
+        assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}' "
+                   f"and account_id='{second}' and event_type='invitation' and channel='sms'") == "1"
         rpc("accept_match_invitation", args, console)
         page.get_by_role("button", name="Refresh matches").click()
         page.get_by_role("button", name="Start match").click()
@@ -163,6 +167,8 @@ def main():
         assert rpc("send_human_match_message", reply, console) == reply["p_message_id"]
         assert rpc("send_human_match_message", reply, console) == reply["p_message_id"]
         assert len(rpc("read_my_match_messages", args, player)) == 2
+        assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}' "
+                   f"and account_id='{second}' and event_type='message' and channel='email'") == "1"
         page.get_by_role("button", name="Column 4, empty").click()
         expect(page.get_by_role("status")).to_contain_text("Could not confirm")
         with TemporaryDirectory() as flash:
@@ -183,16 +189,35 @@ def main():
             replay = firmware("retry")
             assert replay["accepted"] and replay["cleared"] and replay["action"] == interrupted["action"]
             assert replay["data"]["version"] == 5
-        page.reload()
-        login()
-        page.get_by_role("button", name="Connect Four · active", exact=False).click()
-        expect(page.get_by_role("button", name="Column 4, dark, light")).to_be_enabled()
-        assert len(commands) == 2 and commands[0] == commands[1]
-        assert rpc("get_authoritative_match", args, console)["public_state"]["history"] == [3, 3]
-        assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}'") == "2"
-        page.get_by_role("group", name="Your turn").get_by_label("Email").uncheck()
-        expect(page.get_by_role("status")).to_have_text("Your turn preference saved.")
-        assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}'") == "0"
+            page.reload()
+            login()
+            page.get_by_role("button", name="Connect Four · active", exact=False).click()
+            expect(page.get_by_role("button", name="Column 4, dark, light")).to_be_enabled()
+            assert len(commands) == 2 and commands[0] == commands[1]
+            assert rpc("get_authoritative_match", args, console)["public_state"]["history"] == [3, 3]
+            assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}' and account_id='{first}'") == "2"
+            page.get_by_role("group", name="Your turn").get_by_label("Email").uncheck()
+            expect(page.get_by_role("status")).to_have_text("Your turn preference saved.")
+            assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}' and account_id='{first}'") == "0"
+            page.get_by_role("group", name="Game over").get_by_label("SMS").check()
+            expect(page.get_by_role("status")).to_have_text("Game over preference saved.")
+            for column in (0, 1):
+                page.get_by_role("button", name=f"Column {column + 1}, empty").click()
+                expect(page.get_by_role("button", name=f"Column {column + 1}, dark")).to_be_disabled()
+                state = firmware("snapshot")["data"]
+                ack = firmware("move", version=state["version"], column=6)
+                assert ack["accepted"] and ack["cleared"]
+                page.get_by_role("button", name="Reconnect to match").click()
+                expect(page.get_by_role("button", name="Column 3, empty")).to_be_enabled()
+            page.get_by_role("button", name="Column 3, empty").click()
+            expect(page.locator("#turn-info")).to_have_text("online_robin wins.")
+            assert page.locator("#online-board button:disabled").count() == 7
+            terminal = firmware("snapshot")["data"]
+            assert terminal["status"] == "completed" and terminal["active_seat"] is None
+            assert terminal["public_state"]["history"] == [3,3,0,6,1,6,2]
+            assert terminal["public_state"]["winner_seat"] == 0
+            assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}' "
+                       f"and account_id='{first}' and event_type='game_over' and channel='sms'") == "1"
         page.get_by_role("button", name="Sign out").click()
         expect(page.get_by_label("Password")).to_be_visible()
         expect(page.get_by_label("Drop a disc")).to_be_hidden()

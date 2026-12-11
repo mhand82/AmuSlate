@@ -1,16 +1,25 @@
 # Amuslate website preview
 
-The browser companion lives in `web-portal/`. Player and admin pages share a static layout and a stylesheet. The existing `games/` directory is reserved for browser games that share the firmware game rules and state schema.
-
-Run from the repository root with Node.js and Python 3:
+Build the static site and serve it from the repository root with Node.js 24 and Python 3.
 
 ```sh
-npm --prefix web-portal run build
-python3 -m http.server 8080 --directory web-portal/dist
+node --test web-portal/test/*.test.mjs
+node web-portal/build.mjs
+python3 -m http.server 8080 --bind 127.0.0.1 --directory web-portal/dist
 ```
 
-Open [localhost:8080](http://localhost:8080/). Output in `dist/` includes the landing page, player preview, admin preview and local assets. If an authorized Cloudflare account and the Amuslate zone are verified, publish that directory to a free-tier Cloudflare Pages preview and use its generated preview hostname.
+The [player page](http://127.0.0.1:8080/player.html) opens the 29 local game exports, the console tour and the practice table. The practice table keeps its nine-cell board and two display names in page memory. The default build serves the local games and shows account services as offline.
 
-The player preview includes a two-player Tic-tac-toe game on one screen. You can edit both practice profiles while playing. Each profile has a first name, last name, username and a display preference. When both players choose the same first name, each appears by their full name. A round reset keeps the current display names. Moves and profile edits live in page memory and are reset on reload.
+## Shared matches
 
-The practice board uses nine row-major characters (`X`, `O`, or `-` for an empty square), matching the Amuslate Tic-tac-toe backend board representation. The player and admin routes use only local examples. Live accounts, multiplayer and admin tools require authenticated services and server-side authorization.
+The [match room](http://127.0.0.1:8080/matches.html) uses the authenticated human account for profile settings, invitations, Connect Four turns, match messages and console recovery controls. The server owns the board, seats, version and outcome. Each client sends a column, expected version and action UUID. After a lost response, reconnecting replays the pending action and reads a fresh snapshot. Browser bearer tokens stay in memory. Reloading requires sign-in, and pending moves in IndexedDB are scoped to the account and match.
+
+The site owner is assigned in the isolated database. That account can change game availability. Paired-console owners can grant or revoke recovery location consent, request one location on the next wake, mark a console lost and mark it found. Human game alert preferences default to off for each event and channel. The test database records eligible events and removes pending events on opt-out. Email and SMS delivery are offline.
+
+## Verification
+
+The preview build workflow runs the Node tests and uploads the static site as an Actions artifact. Its Chromium test covers Connect Four at phone width, both winners, draw, turn ownership, undo and restart.
+
+The browser and console workflow builds a separate account-enabled site and runs GoTrue, PostgREST and PostgreSQL on the runner. It applies the pinned development SQL contracts and the preview review drafts to this disposable database. The workflow also opens all 29 game pages in Chromium. The firmware integration compiles the pinned `AuthoritativeMatchClient` and identifier routines with ArduinoJson. Host files and loopback HTTP stand in for LittleFS flash and the ESP32 network stack. This exercises command serialization, durable retries and acknowledgements. Physical flash, Wi-Fi/TLS, touch and panel refresh still require a console.
+
+Account-enabled builds use `AMUSLATE_PREVIEW_AUTH_ORIGIN` and `AMUSLATE_PREVIEW_PUBLISHABLE_KEY`. CI supplies an isolated origin and a public fixture key. Public artifacts use the default offline configuration.
