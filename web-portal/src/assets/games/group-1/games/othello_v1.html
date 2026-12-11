@@ -105,7 +105,12 @@ html, body {
 .odisc.b { background: var(--ink-dark); }
 .odisc.w { background: var(--ink-white); }
 
-  </style>
+  #othBoard { width: min(100%, 396px); aspect-ratio: 1; grid-template: repeat(8,minmax(0,1fr)) / repeat(8,minmax(0,1fr)); }
+.osq { width: 100%; height: 100%; border: 0; }
+.osq:focus-visible { outline-offset: -4px; outline: 3px solid #111; }
+.osq .odisc { max-width: 82%; max-height: 82%; }
+</style>
+  <link rel="stylesheet" href="../phone.css">
 </head>
 <body>
   <div id="viewport-wrap">
@@ -134,7 +139,7 @@ html, body {
       </aside>
       <main class="board-zone"><div id="othBoard" class="oth-grid"></div></main>
       <aside class="right-hud">
-        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="othTurn">BLACK TO MOVE</div></div>
+        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="othTurn" role="status">BLACK TO MOVE</div></div>
         <div class="hud-card"><div class="hud-title">DISC COUNT</div><div id="othScore">BLACK: 2 | WHITE: 2</div></div>
         <div class="hud-card"><div class="hud-title">MODE</div><div id="othMode">1P vs AI (Intermediate)</div></div>
       </aside>
@@ -148,7 +153,7 @@ html, body {
               <button class="btn lg active" id="om-ai" onclick="setOMode('ai')">1P VS AI</button>
               <button class="btn lg" id="om-2p" onclick="setOMode('2p')">TWO-PLAYER</button>
             </div>
-            <div class="hud-title" style="margin-top:8px;">AI TIER / LINK</div>
+            <div class="hud-title" style="margin-top:8px;">PLAY STYLE</div>
             <div class="opt-group" id="oSubOpts">
               <button class="btn" onclick="setOSub('Beginner',this)">BEGINNER</button>
               <button class="btn active" onclick="setOSub('Intermediate',this)">INTERMEDIATE</button>
@@ -231,14 +236,17 @@ html, body {
 AmuslateShell.init('Othello');
 let ob=[], oturn='b', omode='ai', osub='Intermediate', othFlip=false, ohist=[], olog=[];
 const DIRS=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+let setupMode=omode, setupTier=osub, aiTimer;
 function setOMode(m){
-  omode=m; document.getElementById('om-ai').classList.toggle('active',m==='ai'); document.getElementById('om-2p').classList.toggle('active',m==='2p');
+  setupMode=m; document.getElementById('om-ai').classList.toggle('active',m==='ai'); document.getElementById('om-2p').classList.toggle('active',m==='2p');
   const box=document.getElementById('oSubOpts');
-  if(m==='ai'){osub='Intermediate';box.innerHTML=['Beginner','Intermediate','Pro','Master'].map(d=>`<button class="btn ${d===osub?'active':''}" onclick="setOSub('${d}',this)">${d.toUpperCase()}</button>`).join('');}
-  else{osub='Single Screen';box.innerHTML=['Single Screen','Amuslate Net','Local Net'].map(d=>`<button class="btn ${d===osub?'active':''}" onclick="setOSub('${d}',this)">${d.toUpperCase()}</button>`).join('');}
+  if(m==='ai'){setupTier='Intermediate';box.innerHTML=['Beginner','Intermediate','Pro','Master'].map(d=>`<button class="btn ${d===setupTier?'active':''}" onclick="setOSub('${d}',this)">${d.toUpperCase()}</button>`).join('');}
+  else{setupTier='Single Screen';box.innerHTML=['Single Screen'].map(d=>`<button class="btn ${d===setupTier?'active':''}" onclick="setOSub('${d}',this)">${d.toUpperCase()}</button>`).join('');}
 }
-function setOSub(s,el){osub=s;el.parentElement.querySelectorAll('.btn').forEach(b=>b.classList.remove('active'));el.classList.add('active');}
+function setOSub(s,el){setupTier=s;el.parentElement.querySelectorAll('.btn').forEach(b=>b.classList.remove('active'));el.classList.add('active');}
 function startOth(){
+  clearTimeout(aiTimer);
+  omode=setupMode; osub=setupTier;
   ob=Array.from({length:8},()=>Array(8).fill(''));
   ob[3][3]='w'; ob[3][4]='b'; ob[4][3]='b'; ob[4][4]='w';
   oturn='b'; ohist=[]; olog=[];
@@ -284,32 +292,78 @@ function execOth(r,c){
     }
   }
   renderOth();
-  if(omode==='ai'&&oturn==='w') setTimeout(()=>{
-    const v=validOth(ob,'w'); if(!v.length) return;
-    v.sort((a,b)=>{
-      const ca=(a.r===0||a.r===7)&&(a.c===0||a.c===7)?20:0;
-      const cb2=(b.r===0||b.r===7)&&(b.c===0||b.c===7)?20:0;
-      return (cb2+b.flips.length)-(ca+a.flips.length);
-    });
-    execOth(v[0].r,v[0].c);
-  },240);
+  if(omode==='ai' && oturn==='w') aiTimer=setTimeout(playWhite,240);
 }
-function undoOth(){ AmuslateShell.closeModal('undoModal'); if(!ohist.length)return; const p=ohist.pop(); ob=p.ob; oturn=p.oturn; olog=p.olog; renderOth(); }
+function afterMove(board,move,side){
+  const next=board.map(row=>row.slice());
+  next[move.r][move.c]=side;
+  for(const [r,c] of move.flips) next[r][c]=side;
+  return next;
+}
+function whiteScore(board){
+  let discs=0, corners=0;
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++){
+    const value=board[r][c]==='w'?1:board[r][c]==='b'?-1:0;
+    discs+=value;
+    if((r===0 || r===7) && (c===0 || c===7)) corners+=value;
+  }
+  const mobility=validOth(board,'w').length-validOth(board,'b').length;
+  return corners*30+mobility*4+discs;
+}
+function playWhite(){
+  if(omode!=='ai' || oturn!=='w') return;
+  const moves=validOth(ob,'w');
+  if(!moves.length) return;
+  let best=moves[0];
+  if(osub==='Beginner') best=moves[Math.floor(Math.random()*moves.length)];
+  else {
+    let high=-Infinity;
+    for(const move of moves){
+      let score=move.flips.length;
+      if(osub==='Intermediate'){
+        if((move.r===0 || move.r===7) && (move.c===0 || move.c===7)) score+=20;
+      } else {
+        const next=afterMove(ob,move,'w');
+        const replies=osub==='Master'?validOth(next,'b'):[];
+        score=replies.length ? Math.min(...replies.map(reply=>whiteScore(afterMove(next,reply,'b')))) : whiteScore(next);
+      }
+      if(score>high){ high=score; best=move; }
+    }
+  }
+  execOth(best.r,best.c);
+}
+function undoOth(){
+  AmuslateShell.closeModal('undoModal');
+  if(!ohist.length) return;
+  clearTimeout(aiTimer);
+  let previous;
+  do { previous=ohist.pop(); } while(omode==='ai' && previous.oturn==='w' && ohist.length);
+  ob=previous.ob; oturn=previous.oturn; olog=previous.olog;
+  renderOth();
+}
 function renderOthLog(){ document.getElementById('oLog').innerHTML=olog.length?olog.map((x,i)=>`<div>${i+1}. ${x}</div>`).join(''):'No moves yet.'; }
 function renderOth(){
-  const g=document.getElementById('othBoard'); g.innerHTML='';
+  const g=document.getElementById('othBoard');
+  const focused=document.activeElement.dataset.square;
+  g.replaceChildren();
   const valids=validOth(ob,oturn);
   let bc=0, wc=0;
   for(let vr=0;vr<8;vr++) for(let vc=0;vc<8;vc++){
     const r=othFlip?7-vr:vr, c=othFlip?7-vc:vc;
     if(ob[r][c]==='b')bc++; if(ob[r][c]==='w')wc++;
-    const sq=document.createElement('div');
-    sq.className='osq'+(valids.some(v=>v.r===r&&v.c===c)?' valid':'');
+    const sq=document.createElement('button');
+    sq.type='button';
+    sq.dataset.square='ABCDEFGH'[c]+(r+1);
+    const legal=valids.some(v=>v.r===r && v.c===c);
+    sq.setAttribute('aria-label',sq.dataset.square+', '+(ob[r][c]==='w'?'white':ob[r][c]==='b'?'black':'empty'));
+    sq.setAttribute('aria-disabled',String(!legal || (omode==='ai' && oturn==='w')));
+    sq.className='osq'+(legal?' valid':'');
     if(ob[r][c]){ const d=document.createElement('div'); d.className='odisc '+ob[r][c]; sq.appendChild(d); }
     sq.onclick=()=>playOth(r,c);
     g.appendChild(sq);
+    if(sq.dataset.square===focused) sq.focus();
   }
-  document.getElementById('othTurn').textContent=(oturn==='b'?'BLACK':'WHITE')+' TO MOVE';
+  document.getElementById('othTurn').textContent=valids.length ? (oturn==='b'?'BLACK':'WHITE')+' TO MOVE' : 'MATCH OVER';
   document.getElementById('othScore').textContent=`BLACK: ${bc} | WHITE: ${wc}`;
 }
 startOth();

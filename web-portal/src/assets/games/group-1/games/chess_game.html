@@ -245,7 +245,7 @@ function setMode(m) {
     box.innerHTML = ['Beginner','Intermediate','Pro','Master'].map(d => `<button class="btn ${d===sub?'active':''}" onclick="setSub('${d}',this)">${d.toUpperCase()}</button>`).join('');
   } else {
     sub = 'Single Screen';
-    box.innerHTML = ['Single Screen','Amuslate Net','Local Net'].map(d => `<button class="btn ${d===sub?'active':''}" onclick="setSub('${d}',this)">${d.toUpperCase()}</button>`).join('');
+    box.innerHTML = ['Single Screen'].map(d => `<button class="btn ${d===sub?'active':''}" onclick="setSub('${d}',this)">${d.toUpperCase()}</button>`).join('');
   }
 }
 function setSub(s, el) {

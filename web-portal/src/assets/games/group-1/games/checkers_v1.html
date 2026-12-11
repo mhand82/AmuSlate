@@ -241,7 +241,7 @@ function setCMode(m){
   document.getElementById('cm-2p').classList.toggle('active',m==='2p');
   const box=document.getElementById('cSubOpts');
   if(m==='ai'){csub='Intermediate';box.innerHTML=['Beginner','Intermediate','Pro','Master'].map(d=>`<button class="btn ${d===csub?'active':''}" onclick="setCSub('${d}',this)">${d.toUpperCase()}</button>`).join('');}
-  else{csub='Single Screen';box.innerHTML=['Single Screen','Amuslate Net','Local Net'].map(d=>`<button class="btn ${d===csub?'active':''}" onclick="setCSub('${d}',this)">${d.toUpperCase()}</button>`).join('');}
+  else{csub='Single Screen';box.innerHTML=['Single Screen'].map(d=>`<button class="btn ${d===csub?'active':''}" onclick="setCSub('${d}',this)">${d.toUpperCase()}</button>`).join('');}
 }
 function setCSub(s,el){csub=s;el.parentElement.querySelectorAll('.btn').forEach(b=>b.classList.remove('active'));el.classList.add('active');}
 function sqNum(r,c){ return Math.floor((r*8+c)/2)+1; }
