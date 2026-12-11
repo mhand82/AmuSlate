@@ -77,6 +77,8 @@ def main():
         lose_response = {"get_my_account", "get_my_recovery_controls", "get_my_catalog_controls"}
         expire_request = set()
         renewed_accounts = []
+        tab_grants = {}
+        interrupt_logout = set()
         lose_request = set()
         page.on("pageerror", lambda error: errors.append(str(error)))
 
@@ -86,6 +88,12 @@ def main():
             if path.startswith("/auth/v1/"):
                 code, raw = auth_request(path.removeprefix("/auth/v1/"), req.post_data_json,
                                          req.headers.get("authorization", "").removeprefix("Bearer "))
+                if code == 200 and ("grant_type=" in path or path.endswith("/signup")):
+                    tab_grants[req.frame.page] = json.loads(raw)["access_token"]
+                if req.frame.page in interrupt_logout and path.startswith("/auth/v1/logout") and code in (200,204):
+                    interrupt_logout.remove(req.frame.page)
+                    route.abort("failed")
+                    return
                 if path.endswith("grant_type=refresh_token") and code == 200:
                     renewed_accounts.append(json.loads(raw)["user"]["id"])
                 route.fulfill(status=code, body=raw, content_type="application/json")
@@ -718,6 +726,19 @@ def main():
             expect(peer.get_by_role("button", name="Column 3, dark")).to_be_disabled()
             expect(peer.get_by_role("button", name="Column 4, empty")).to_be_disabled()
             assert firmware("snapshot")["data"]["public_state"]["history"] == [0,6,2]
+            # Revoking only this tab's refresh grant leaves the other tab's match intact.
+            code, _ = auth_request("logout?scope=local", {}, tab_grants.pop(peer))
+            assert code in (200,204)
+            expire_request.add("get_authoritative_match")
+            peer_retry.click()
+            expect(peer.get_by_role("status")).to_have_text("Sign in to continue.")
+            expect(peer.locator("#member")).to_be_hidden()
+            expect(peer.locator("#online-board button")).to_have_count(0)
+            expect(peer.locator("#messages li")).to_have_count(0)
+            expect(peer.get_by_label("Password")).to_have_value("")
+            page.get_by_role("button", name="Reconnect to match").click()
+            expect(page.get_by_role("button", name="Column 3, dark")).to_be_visible()
+            assert firmware("snapshot")["data"]["public_state"]["history"] == [0,6,2]
             peer.close()
             # A second signed-in client leaves while this browser has an unconfirmed move.
             match = expected[0]["match_id"]
@@ -939,7 +960,9 @@ def main():
         assert rpc("list_my_connect_four_lobbies", {"p_limit":1, "p_before_created_at":
                    sql(f"select created_at from public.matches where id='{ordered[-2]}'"),
                    "p_before_match_id":ordered[-2]}, console)[0]["can_start"]
+        interrupt_logout.add(page)
         page.get_by_role("button", name="Sign out").click()
+        expect(page.get_by_role("status")).to_have_text("Signed out of this page. The account service could not confirm sign-out.")
         expect(page.get_by_label("Password")).to_be_visible()
         expect(page.get_by_label("Drop a disc")).to_be_hidden()
         assert not errors, errors

@@ -682,7 +682,11 @@ byId('logout').onclick = () => task(async () => {
   const token = session.accessToken;
   signOut();
   status.textContent = 'Signed out of this page.';
-  await auth('logout?scope=local', {}, token);
+  try {
+    await auth('logout?scope=local', {}, token);
+  } catch {
+    status.textContent = 'Signed out of this page. The account service could not confirm sign-out.';
+  }
 });
 async function leaveMatch(kind) {
   const { match_id: id, version } = match;
