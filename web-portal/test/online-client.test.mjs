@@ -115,6 +115,22 @@ test("drops a response when the human session changes during a request", async (
   assert.equal(records.size, 1);
 });
 
+test("an interrupted move reports sign-in when the active account changed in flight", async () => {
+  const { client, records, calls, setSession } = fixture(({ payload }, model) => {
+    if (model.calls.length === 1) {
+      model.setSession(session(B));
+      throw new TypeError("connection interrupted");
+    }
+    return ack(payload);
+  });
+  assert.deepEqual(await client.submit(MOVE), { status: "sign-in" });
+  assert.deepEqual(await client.retry(MATCH), { status: "no-pending-action" });
+  setSession(session(A));
+  assert.equal((await client.retry(MATCH)).status, "accepted");
+  assert.deepEqual(calls[0].payload, calls[1].payload);
+  assert.equal(records.size, 0);
+});
+
 test("uses the server snapshot and forwards an exact pagination cursor", async () => {
   const { client, calls } = fixture(({ url }) => url.endsWith("/list_authoritative_matches")
     ? Response.json([{ match_id: MATCH, version: 8 }])

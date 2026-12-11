@@ -510,6 +510,7 @@ export class AmuslateOnlineClient {
       if (["22023", "23505", "55000"].includes(data?.code)) return { status: "rejected", code: data.code };
       return { status: "retry" };
     } catch {
+      if ((await this.#session())?.accountId !== session.accountId) return { status: "sign-in" };
       return { status: "retry" };
     }
   }
