@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amuslate Checkers (v.1)</title>
+  <style>
+/* Amuslate 800x480 4-Level Grayscale E-Ink Base Stylesheet */
+:root {
+  --ink-white: #FFFFFF;
+  --ink-light: #CCCCCC;
+  --ink-mid:   #666666;
+  --ink-dark:  #111111;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: var(--ink-light); color: var(--ink-dark);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex; align-items: center; justify-content: center;
+}
+#viewport-wrap {
+  width: 800px; height: 480px; transform-origin: center center;
+  background: var(--ink-white); border: 3px solid var(--ink-dark);
+  display: grid; grid-template-rows: 42px 1fr; overflow: hidden; position: relative;
+}
+#viewport-wrap.eink-flash { filter: invert(1); }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 10px; border-bottom: 2px solid var(--ink-dark);
+  background: var(--ink-white); font-weight: 700; font-size: 13px;
+}
+.tb-group { display: flex; align-items: center; gap: 8px; }
+.badge {
+  border: 2px solid var(--ink-dark); padding: 2px 7px; font-size: 11px;
+  background: var(--ink-light); font-weight: 800; letter-spacing: 0.3px;
+}
+.btn {
+  min-height: 36px; min-width: 44px; padding: 0 10px;
+  border: 2px solid var(--ink-dark); background: var(--ink-white); color: var(--ink-dark);
+  font-weight: 800; font-size: 12px; cursor: pointer; display: inline-flex;
+  align-items: center; justify-content: center; gap: 5px;
+}
+.btn:active, .btn.active { background: var(--ink-dark); color: var(--ink-white); }
+.btn.lg { min-height: 44px; font-size: 13px; padding: 0 14px; }
+.bat-box { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; }
+.bat-icon {
+  width: 24px; height: 12px; border: 2px solid var(--ink-dark); position: relative; padding: 1px;
+}
+.bat-icon::after {
+  content: ""; position: absolute; right: -4px; top: 2px; width: 2px; height: 4px; background: var(--ink-dark);
+}
+.bat-fill { height: 100%; width: 94%; background: var(--ink-dark); }
+.main-area { display: grid; grid-template-columns: 146px 1fr 186px; height: 438px; overflow: hidden; }
+.left-rail {
+  border-right: 2px solid var(--ink-dark); background: var(--ink-light);
+  padding: 8px; display: flex; flex-direction: column; gap: 7px;
+}
+.left-rail .btn { width: 100%; min-height: 44px; justify-content: flex-start; text-align: left; }
+.board-zone {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 6px; position: relative; background: var(--ink-white); overflow: hidden;
+}
+.right-hud {
+  border-left: 2px solid var(--ink-dark); padding: 8px;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+  background: var(--ink-white); font-size: 12px;
+}
+.hud-card { border: 2px solid var(--ink-dark); padding: 7px; background: var(--ink-white); }
+.hud-card.inverted { background: var(--ink-dark); color: var(--ink-white); }
+.hud-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; }
+.modal-backdrop {
+  position: absolute; inset: 42px 0 0 0; background: rgba(255,255,255,0.94);
+  display: none; align-items: center; justify-content: center; z-index: 30; padding: 12px;
+}
+.modal-backdrop.open { display: flex; }
+.modal-box {
+  width: 100%; max-width: 680px; border: 3px solid var(--ink-dark);
+  background: var(--ink-white); box-shadow: 5px 5px 0 var(--ink-dark);
+  padding: 12px; display: flex; flex-direction: column; gap: 10px;
+}
+.modal-hdr {
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 2px solid var(--ink-dark); padding-bottom: 6px; font-weight: 900; font-size: 15px;
+}
+.setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.opt-group { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.log-list {
+  max-height: 220px; overflow-y: auto; border: 2px solid var(--ink-dark);
+  padding: 6px; font-family: monospace; font-size: 12px; background: var(--ink-white);
+}
+.popout-dice {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  border: 3px solid var(--ink-dark); background: var(--ink-white);
+  box-shadow: 6px 6px 0 var(--ink-dark); padding: 12px 18px; z-index: 25;
+  display: none; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+}
+.popout-dice.open { display: flex; }
+
+
+.chk-grid { display: grid; grid-template-columns: repeat(8, 48px); grid-template-rows: repeat(8, 48px); border: 3px solid var(--ink-dark); }
+.csq { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer; }
+.csq.light { background: var(--ink-white); }
+.csq.dark { background: var(--ink-light); }
+.csq.sel { background: var(--ink-mid); }
+.csq.hint::after { content: ""; width: 14px; height: 14px; border: 2px solid var(--ink-dark); border-radius: 50%; background: var(--ink-white); }
+.sq-num { position: absolute; top: 1px; left: 2px; font-size: 9px; font-weight: 800; }
+.piece { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--ink-dark); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px; }
+.piece.d { background: var(--ink-dark); color: var(--ink-white); }
+.piece.l { background: var(--ink-white); color: var(--ink-dark); }
+
+  </style>
+</head>
+<body>
+  <div id="viewport-wrap">
+    <header class="topbar">
+      <div class="tb-group">
+        <span>AMUSLATE � CHECKERS</span>
+        <span class="badge" id="mode-badge">v.1</span>
+      </div>
+      <div class="tb-group">
+        <button class="btn active" id="haptics-toggle" type="button">HAPTICS: ON</button>
+        <button class="btn" id="refresh-btn" type="button">REFRESH</button>
+        <div class="bat-box" aria-label="Battery 94 percent">
+          <div class="bat-icon"><div class="bat-fill"></div></div>
+          <span>94%</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="main-area">
+      <aside class="left-rail">
+        <button class="btn" onclick="AmuslateShell.openModal('setupModal')">NEW / SETUP</button>
+        <button class="btn" onclick="renderLog();AmuslateShell.openModal('logModal')">MOVE LOG</button>
+        <button class="btn" onclick="AmuslateShell.openModal('undoModal')">UNDO MOVE</button>
+        <button class="btn" onclick="flipped=!flipped;render()">FLIP BOARD</button>
+        <button class="btn" onclick="AmuslateShell.openModal('quitModal')">QUIT GAME</button>
+      </aside>
+      <main class="board-zone"><div id="chkBoard" class="chk-grid"></div></main>
+      <aside class="right-hud">
+        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="turnTxt">DARK TO MOVE</div></div>
+        <div class="hud-card"><div class="hud-title">MODE</div><div id="modeTxt">1P vs AI (Intermediate)</div></div>
+        <div class="hud-card"><div class="hud-title">PIECES</div><div id="countTxt">DARK: 12 | LIGHT: 12</div></div>
+        <div class="hud-card"><div class="hud-title">RULES</div><div>Mandatory jumps & King promotion</div></div>
+      </aside>
+    </div>
+    <div class="modal-backdrop open" id="setupModal">
+      <div class="modal-box">
+        <div class="modal-hdr"><span>CHECKERS - PRE-GAME SETUP</span><span>1-32 NOTATION</span></div>
+        <div class="setup-grid">
+          <div class="hud-card"><div class="hud-title">PLAY MODE</div>
+            <div class="opt-group">
+              <button class="btn lg active" id="cm-ai" onclick="setCMode('ai')">1P VS AI</button>
+              <button class="btn lg" id="cm-2p" onclick="setCMode('2p')">TWO-PLAYER</button>
+            </div>
+            <div class="hud-title" style="margin-top:8px;">DIFFICULTY / LINK</div>
+            <div class="opt-group" id="cSubOpts">
+              <button class="btn" onclick="setCSub('Beginner',this)">BEGINNER</button>
+              <button class="btn active" onclick="setCSub('Intermediate',this)">INTERMEDIATE</button>
+              <button class="btn" onclick="setCSub('Pro',this)">PRO</button>
+              <button class="btn" onclick="setCSub('Master',this)">MASTER</button>
+            </div>
+          </div>
+          <div class="hud-card"><div class="hud-title">AMERICAN CHECKERS RULES</div>
+            <p style="font-size:12px;line-height:1.4;">Standard 8x8 board with 1-32 dark-square notation, mandatory captures, multi-jump chains, and King promotion.</p>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <button class="btn lg" onclick="AmuslateShell.closeModal('setupModal')">CANCEL</button>
+          <button class="btn lg active" onclick="initCheckers()">START MATCH</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-backdrop" id="logModal"><div class="modal-box"><div class="modal-hdr"><span>1-32 MOVE LOG</span><button class="btn" onclick="AmuslateShell.closeModal('logModal')">CLOSE</button></div><div class="log-list" id="cLog"></div></div></div>
+    <div class="modal-backdrop" id="undoModal"><div class="modal-box"><div class="modal-hdr"><span>UNDO MOVE?</span></div><p>Revert last move?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('undoModal')">CANCEL</button><button class="btn lg active" onclick="undoChk()">CONFIRM</button></div></div></div>
+    <div class="modal-backdrop" id="quitModal"><div class="modal-box"><div class="modal-hdr"><span>QUIT MATCH?</span></div><p>Return to Checkers setup?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('quitModal')">KEEP PLAYING</button><button class="btn lg active" onclick="AmuslateShell.closeModal('quitModal');AmuslateShell.openModal('setupModal')">QUIT</button></div></div></div>
+    <div class="modal-backdrop" id="endModal"><div class="modal-box"><div class="modal-hdr"><span id="cEndTitle">GAME OVER</span></div><p id="cEndDesc"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('endModal');AmuslateShell.openModal('setupModal')">NEW GAME</button><button class="btn lg active" onclick="AmuslateShell.closeModal('endModal')">MAIN MENU</button></div></div></div>
+
+  </div>
+  <script>
+/* Amuslate Shared E-Ink Shell Controller */
+(function(){
+  window.AmuslateShell = {
+    hapticsOn: true,
+    init: function(gameTitle) {
+      const wrap = document.getElementById('viewport-wrap');
+      function fit() {
+        const sx = window.innerWidth / 800;
+        const sy = window.innerHeight / 480;
+        const s = Math.min(sx, sy, 1.35);
+        wrap.style.transform = 'scale(' + s.toFixed(4) + ')';
+      }
+      window.addEventListener('resize', fit);
+      fit();
+      const hapBtn = document.getElementById('haptics-toggle');
+      if (hapBtn) {
+        hapBtn.addEventListener('click', () => {
+          this.hapticsOn = !this.hapticsOn;
+          hapBtn.textContent = this.hapticsOn ? 'HAPTICS: ON' : 'HAPTICS: OFF';
+          hapBtn.classList.toggle('active', this.hapticsOn);
+          this.pulse(1);
+        });
+      }
+      const refBtn = document.getElementById('refresh-btn');
+      if (refBtn) {
+        refBtn.addEventListener('click', () => this.refreshScreen());
+      }
+    },
+    pulse: function(effectId) {
+      if (!this.hapticsOn) return;
+      if (navigator.vibrate) {
+        const ms = effectId === 47 ? [30, 30, 30] : effectId === 52 ? [60, 40, 80] : [18];
+        navigator.vibrate(ms);
+      }
+    },
+    refreshScreen: function() {
+      const wrap = document.getElementById('viewport-wrap');
+      if (!wrap) return;
+      wrap.classList.add('eink-flash');
+      setTimeout(() => wrap.classList.remove('eink-flash'), 120);
+    },
+    openModal: function(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('open');
+      this.pulse(1);
+    },
+    closeModal: function(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('open');
+      this.pulse(1);
+    }
+  };
+})();
+
+
+AmuslateShell.init('Checkers');
+let cb=[], cturn='d', csel=null, cmoves=[], cmode='ai', csub='Intermediate', flipped=false, chist=[], clog=[];
+function setCMode(m){
+  cmode=m;
+  document.getElementById('cm-ai').classList.toggle('active',m==='ai');
+  document.getElementById('cm-2p').classList.toggle('active',m==='2p');
+  const box=document.getElementById('cSubOpts');
+  if(m==='ai'){csub='Intermediate';box.innerHTML=['Beginner','Intermediate','Pro','Master'].map(d=>`<button class="btn ${d===csub?'active':''}" onclick="setCSub('${d}',this)">${d.toUpperCase()}</button>`).join('');}
+  else{csub='Single Screen';box.innerHTML=['Single Screen','Amuslate Net','Local Net'].map(d=>`<button class="btn ${d===csub?'active':''}" onclick="setCSub('${d}',this)">${d.toUpperCase()}</button>`).join('');}
+}
+function setCSub(s,el){csub=s;el.parentElement.querySelectorAll('.btn').forEach(b=>b.classList.remove('active'));el.classList.add('active');}
+function sqNum(r,c){ return Math.floor((r*8+c)/2)+1; }
+function initCheckers(){
+  cb=Array.from({length:8},()=>Array(8).fill(''));
+  for(let r=0;r<3;r++) for(let c=0;c<8;c++) if((r+c)%2===1) cb[r][c]='l';
+  for(let r=5;r<8;r++) for(let c=0;c<8;c++) if((r+c)%2===1) cb[r][c]='d';
+  cturn='d'; csel=null; chist=[]; clog=[];
+  document.getElementById('modeTxt').textContent=(cmode==='ai'?'1P vs AI':'2P')+' ('+csub+')';
+  AmuslateShell.closeModal('setupModal'); AmuslateShell.refreshScreen(); computeMoves(); render();
+}
+function pieceMoves(b,r,c){
+  const p=b[r][c]; if(!p) return {jumps:[],steps:[]};
+  const side=p.toLowerCase(), king=p===p.toUpperCase();
+  const dirs=king?[[-1,-1],[-1,1],[1,-1],[1,1]]:(side==='d'?[[-1,-1],[-1,1]]:[[1,-1],[1,1]]);
+  const jumps=[], steps=[];
+  dirs.forEach(([dr,dc])=>{
+    const nr=r+dr, nc=c+dc, jr=r+2*dr, jc=c+2*dc;
+    if(nr>=0&&nr<8&&nc>=0&&nc<8){
+      if(!b[nr][nc]) steps.push({fr:r,fc:c,tr:nr,tc:nc,cap:null});
+      else if(b[nr][nc].toLowerCase()!==side && jr>=0&&jr<8&&jc>=0&&jc<8 && !b[jr][jc]){
+        jumps.push({fr:r,fc:c,tr:jr,tc:jc,cap:[nr,nc]});
+      }
+    }
+  });
+  return {jumps,steps};
+}
+function computeMoves(){
+  let allJ=[], allS=[];
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(cb[r][c]&&cb[r][c].toLowerCase()===cturn){
+    const pm=pieceMoves(cb,r,c); allJ.push(...pm.jumps); allS.push(...pm.steps);
+  }
+  cmoves = allJ.length ? allJ : allS;
+}
+function applyChkMove(m){
+  chist.push({cb:cb.map(r=>r.slice()), cturn, clog:clog.slice()});
+  const p=cb[m.fr][m.fc]; cb[m.tr][m.tc]=p; cb[m.fr][m.fc]='';
+  if(m.cap) cb[m.cap[0]][m.cap[1]]='';
+  let promoted=false;
+  if(p==='d'&&m.tr===0){cb[m.tr][m.tc]='D';promoted=true;}
+  if(p==='l'&&m.tr===7){cb[m.tr][m.tc]='L';promoted=true;}
+  clog.push(`${cturn.toUpperCase()}: ${sqNum(m.fr,m.fc)}${m.cap?'x':'-'}${sqNum(m.tr,m.tc)}`);
+  AmuslateShell.pulse(14);
+  if(m.cap && !promoted){
+    const more=pieceMoves(cb,m.tr,m.tc).jumps;
+    if(more.length){ csel=[m.tr,m.tc]; cmoves=more; render(); if(cmode==='ai'&&cturn==='l') setTimeout(()=>applyChkMove(more[0]),240); return; }
+  }
+  cturn=cturn==='d'?'l':'d'; csel=null; computeMoves(); render();
+  if(!cmoves.length){
+    document.getElementById('cEndTitle').textContent=(cturn==='d'?'LIGHT':'DARK')+' WINS!';
+    document.getElementById('cEndDesc').textContent='No legal moves remaining.';
+    AmuslateShell.pulse(52); AmuslateShell.openModal('endModal'); return;
+  }
+  if(cmode==='ai'&&cturn==='l') setTimeout(()=>{
+    const pick=cmoves[Math.floor(Math.random()*cmoves.length)];
+    applyChkMove(pick);
+  },250);
+}
+function clickChk(r,c){
+  if(cmode==='ai'&&cturn==='l') return;
+  const mv=csel?cmoves.find(m=>m.fr===csel[0]&&m.fc===csel[1]&&m.tr===r&&m.tc===c):null;
+  if(mv){applyChkMove(mv);return;}
+  if(cb[r][c]&&cb[r][c].toLowerCase()===cturn&&cmoves.some(m=>m.fr===r&&m.fc===c)){
+    csel=[r,c]; AmuslateShell.pulse(1);
+  } else { csel=null; }
+  render();
+}
+function undoChk(){
+  AmuslateShell.closeModal('undoModal');
+  if(!chist.length) return;
+  const p=chist.pop(); cb=p.cb; cturn=p.cturn; clog=p.clog; csel=null; computeMoves(); render();
+}
+function renderLog(){ document.getElementById('cLog').innerHTML=clog.length?clog.map((x,i)=>`<div>${i+1}. ${x}</div>`).join(''):'No moves yet.'; }
+function render(){
+  const g=document.getElementById('chkBoard'); g.innerHTML='';
+  let dc=0, lc=0;
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++){ if(cb[r][c].toLowerCase()==='d')dc++; if(cb[r][c].toLowerCase()==='l')lc++; }
+  for(let vr=0;vr<8;vr++) for(let vc=0;vc<8;vc++){
+    const r=flipped?7-vr:vr, c=flipped?7-vc:vc;
+    const sq=document.createElement('div');
+    const dark=(r+c)%2===1;
+    sq.className='csq '+(dark?'dark':'light');
+    if(csel&&csel[0]===r&&csel[1]===c) sq.classList.add('sel');
+    if(csel&&cmoves.some(m=>m.fr===csel[0]&&m.fc===csel[1]&&m.tr===r&&m.tc===c)) sq.classList.add('hint');
+    if(dark){ const n=document.createElement('span'); n.className='sq-num'; n.textContent=sqNum(r,c); sq.appendChild(n); }
+    const p=cb[r][c];
+    if(p){
+      const pc=document.createElement('div');
+      pc.className='piece '+p.toLowerCase();
+      if(p===p.toUpperCase()) pc.textContent='?';
+      sq.appendChild(pc);
+    }
+    sq.onclick=()=>clickChk(r,c);
+    g.appendChild(sq);
+  }
+  document.getElementById('turnTxt').textContent=(cturn==='d'?'DARK':'LIGHT')+' TO MOVE';
+  document.getElementById('countTxt').textContent=`DARK: ${dc} | LIGHT: ${lc}`;
+}
+initCheckers();
+AmuslateShell.openModal('setupModal');
+
+  </script>
+</body>
+</html>
