@@ -1,0 +1,36 @@
+<section class="wrap portal-intro" aria-labelledby="matches-title">
+  <h1 id="matches-title">Online matches</h1>
+  <p id="online-status" role="status">Checking account services…</p>
+  <p><a href="player.html">Play on this device</a></p>
+  <form class="sheet" id="credentials" hidden>
+    <label>Email <input name="email" type="email" autocomplete="username" required></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="button" value="login">Sign in</button>
+    <button class="button secondary-button" value="signup">Create account</button>
+  </form>
+  <div id="member" hidden>
+    <button id="logout" class="button secondary-button">Sign out</button>
+    <section class="sheet">
+      <h2>My matches</h2>
+      <button id="refresh" class="button secondary-button">Refresh matches</button>
+      <ul id="match-list"></ul>
+      <article id="arena" hidden>
+        <h3>Connect Four</h3>
+        <p id="turn-info"></p>
+        <div id="online-board" role="group" aria-label="Drop a disc"></div>
+        <button id="retry" class="button secondary-button">Reconnect to match</button>
+      </article>
+    </section>
+    <form id="profile" class="sheet">
+      <h2>My player profile</h2>
+      <label>First name <input name="first" required></label>
+      <label>Last name <input name="last" required></label>
+      <label>Username <input name="username" required></label>
+      <label>Show at the table <select name="preference">
+        <option value="username">Username</option><option value="first_name">First name</option>
+      </select></label>
+      <button class="button">Save profile</button>
+    </form>
+  </div>
+</section>
+<script type="module" src="assets/matches.mjs"></script>

@@ -1,0 +1,181 @@
+import { AmuslateOnlineClient, IndexedDbMatchOutbox } from './online-client.mjs';
+
+const byId = id => document.getElementById(id);
+const status = byId('online-status');
+const credentials = byId('credentials');
+const profile = byId('profile');
+let config, session, client, match, registered = false, busy = false;
+
+function clearMatch() {
+  match = null;
+  byId('arena').hidden = true;
+  byId('online-board').replaceChildren();
+  byId('turn-info').textContent = '';
+}
+
+function signOut() {
+  session = null;
+  credentials.reset();
+  profile.reset();
+  registered = false;
+  clearMatch();
+  byId('match-list').replaceChildren();
+  credentials.hidden = false;
+  byId('member').hidden = true;
+}
+
+function accepted(result) {
+  if (result.status === 'accepted') return result.data;
+  if (result.status === 'sign-in') signOut();
+  throw new Error({
+    'sign-in': 'Sign in to continue.',
+    'access-denied': 'Access to this action was denied.',
+    'refresh-match': 'The match changed. Reconnect for the latest board.',
+    'rejected': 'The server declined that change.',
+  }[result.status] ?? 'Could not confirm the request. Reconnect and try again.');
+}
+
+async function task(work) {
+  if (busy) return;
+  busy = true;
+  try { await work(); }
+  catch (error) { status.textContent = error.message; }
+  finally { busy = false; }
+}
+
+async function auth(path, body, token) {
+  const headers = { 'Content-Type': 'application/json', apikey: config.key };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const res = await fetch(config.origin + '/auth/v1/' + path, {
+    method: 'POST', headers, body: JSON.stringify(body), credentials: 'omit',
+    redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error('Account service declined the request.');
+  return res.status === 204 ? null : res.json();
+}
+
+async function list() {
+  clearMatch();
+  const list = byId('match-list');
+  list.replaceChildren();
+  const rows = accepted(await client.list({ limit: 50 }));
+  for (const row of rows.filter(row => row.game_id === 'connect_four')) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.textContent = 'Connect Four · ' + row.status + ' · ' + row.match_id.slice(0,8);
+    button.onclick = () => task(() => reconnect(row.match_id));
+    item.append(button);
+    list.append(item);
+  }
+  status.textContent = list.children.length ? 'Choose a match.' : 'No Connect Four matches in your latest matches.';
+}
+
+async function reconnect(id) {
+  clearMatch();
+  const receipt = await client.retry(id);
+  if (['refresh-match','rejected'].includes(receipt.status)) {
+    // The server definitively rejected this exact command. Read current state before another move.
+    if (!await client.discardPending(id, receipt.actionId)) throw new Error('Could not clear the declined move.');
+  } else if (!['accepted','no-pending-action'].includes(receipt.status)) {
+    accepted(receipt);
+  }
+  const snapshot = accepted(await client.snapshot(id));
+  const state = snapshot.public_state;
+  if (snapshot.engine_id !== 'connect_four' || snapshot.rules_version !== 1 ||
+      !Array.isArray(state?.board) || state.board.length !== 42 || !state.board.every(v => [0,1,2].includes(v))) {
+    throw new Error('This match format is unavailable.');
+  }
+  match = snapshot;
+  const seat = index => snapshot.seats.find(s => s.seat_index === index)?.display_name ?? 'Player ' + (index + 1);
+  byId('turn-info').textContent = snapshot.status === 'active' ? seat(snapshot.active_seat) + ' to play.'
+    : state.outcome === 'win' ? seat(state.winner_seat) + ' wins.'
+    : state.outcome === 'draw' ? 'Draw.' : 'Match ' + snapshot.status + '.';
+  for (let column = 0; column < 7; column++) {
+    const button = document.createElement('button');
+    const discs = [];
+    for (let row = 5; row >= 0; row--) {
+      const value = state.board[row * 7 + column];
+      const cell = document.createElement('span');
+      cell.className = ['', 'dark-disc', 'light-disc'][value];
+      if (value) discs.unshift(value === 1 ? 'dark' : 'light');
+      button.append(cell);
+    }
+    button.setAttribute('aria-label', 'Column ' + (column + 1) + ', ' + (discs.join(', ') || 'empty'));
+    button.disabled = snapshot.status !== 'active' || snapshot.active_seat !== snapshot.your_seat || discs.length === 6;
+    button.onclick = () => task(async () => {
+      const move = await client.submit({ matchId: id, kind: 'move', expectedVersion: snapshot.version, column });
+      if (move.status !== 'accepted') {
+        for (const target of byId('online-board').children) target.disabled = true;
+        accepted(move);
+      }
+      await reconnect(id);
+    });
+    byId('online-board').append(button);
+  }
+  byId('arena').hidden = false;
+  status.textContent = 'Match updated.';
+}
+
+async function loadProfile() {
+  const data = accepted(await client.account());
+  registered = Boolean(data);
+  for (const [name, key] of [['first','first_name'],['last','last_name'],['username','username']]) {
+    profile.elements[name].value = data?.[key] ?? '';
+    profile.elements[name].readOnly = registered;
+  }
+  profile.elements.preference.value = data?.display_preference ?? 'username';
+  profile.hidden = false;
+}
+
+credentials.onsubmit = event => {
+  event.preventDefault();
+  const signup = event.submitter?.value === 'signup';
+  task(async () => {
+    const password = credentials.elements.password.value;
+    credentials.elements.password.value = '';
+    const data = await auth(signup ? 'signup' : 'token?grant_type=password', { email: credentials.elements.email.value, password });
+    if (!data?.access_token || !data.user?.id) {
+      status.textContent = signup ? 'Check your email for account confirmation, then sign in.' : 'Sign in again.';
+      return;
+    }
+    session = { accountId: data.user.id, accessToken: data.access_token };
+    credentials.hidden = true;
+    byId('member').hidden = false;
+    profile.hidden = true;
+    await loadProfile();
+    await list();
+  });
+};
+profile.onsubmit = event => {
+  event.preventDefault();
+  task(async () => {
+    const values = Object.fromEntries(new FormData(profile));
+    accepted(registered ? await client.setDisplayPreference(values.preference) :
+      await client.register({ firstName: values.first, lastName: values.last, username: values.username, preference: values.preference }));
+    await loadProfile();
+    status.textContent = 'Profile saved.';
+  });
+};
+byId('logout').onclick = () => task(async () => {
+  const token = session.accessToken;
+  signOut();
+  status.textContent = 'Signed out of this page.';
+  await auth('logout?scope=local', {}, token);
+});
+byId('refresh').onclick = () => task(list);
+byId('retry').onclick = () => task(() => reconnect(match.match_id));
+
+try {
+  config = await (await fetch('assets/preview-services.json', { cache: 'no-store' })).json();
+  if (config && new URL(config.origin).origin === config.origin && config.origin.startsWith('https://') &&
+      /^sb_publishable_[A-Za-z0-9_-]+$/.test(config.key)) {
+    client = new AmuslateOnlineClient({ projectOrigin: config.origin, publishableKey: config.key,
+      getSession: () => session, outbox: await IndexedDbMatchOutbox.open() });
+    credentials.hidden = false;
+    status.textContent = 'Sign in to open your matches.';
+  } else {
+    status.textContent = 'Account services are offline in this preview. Local games are available.';
+  }
+} catch {
+  status.textContent = 'Account services are unavailable. Local games are available.';
+}

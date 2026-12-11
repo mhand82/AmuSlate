@@ -7,6 +7,7 @@ const layout = await read('layout.html');
 const pages = [
   { file: 'index.html', title: 'Make room for play', description: 'Meet Amuslate, a portable E-ink tabletop game console, and explore its browser companion.' },
   { file: 'player.html', title: 'Player preview', description: 'Play a local game of Tic-tac-toe and try the Amuslate player name settings.' },
+  { file: 'matches.html', title: 'Online matches', description: 'Open a shared Amuslate match and manage your player profile.' },
   { file: 'admin.html', title: 'Admin preview', description: 'Explore the planned Amuslate administration workspace.' },
 ];
 
@@ -23,3 +24,16 @@ for (const page of pages) {
 }
 await cp(new URL('assets/', source), new URL('assets/', output), { recursive: true });
 console.log(`Built ${pages.length} pages in web-portal/dist.`);
+
+// Only public client configuration belongs in the static artifact.
+const origin = process.env.AMUSLATE_PREVIEW_AUTH_ORIGIN;
+const key = process.env.AMUSLATE_PREVIEW_PUBLISHABLE_KEY;
+let services = null;
+if (origin || key) {
+  const url = new URL(origin);
+  if (url.protocol !== 'https:' || url.origin !== origin || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key ?? '')) {
+    throw new Error('Expected a bare HTTPS origin and a publishable preview key');
+  }
+  services = { origin, key };
+}
+await writeFile(new URL('assets/preview-services.json', output), JSON.stringify(services));
