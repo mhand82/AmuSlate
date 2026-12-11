@@ -1,0 +1,107 @@
+{
+  "category": "Hidden-Information Card & Tile Games (Multi-Deck Mode)",
+  "platform": "Amuslate (ESP32-WROOM-32D / ESP32-FTS02, Good Display GDEY075T7-T01 800x480 4-level grayscale E-Ink)",
+  "status": "11 completed v1 builds recorded across the 10-title category (Mahjong split into Turn-Based Mahjong + Mahjong Match)",
+  "shared_conventions": {
+    "resolution": "800x480 zero-scroll landscape",
+    "palette": [
+      "#FFFFFF",
+      "#CCCCCC",
+      "#666666",
+      "#111111"
+    ],
+    "suit_rendering": "Solid dark (#111111) Spades & Clubs; crisp #111111-stroked outline Hearts & Diamonds; engraved card backs without count badges",
+    "ai_tiers": [
+      "Beginner",
+      "Intermediate",
+      "Pro"
+    ],
+    "play_topologies": [
+      "1P vs AI",
+      "Single-Screen Pass-and-Play (Privacy Shield: 'Pass to Player X / Tap to Reveal Hand' + Hide/Peek toggle)",
+      "Amuslate Network (Supabase wake-sync-sleep bursts with optimistic version locking)",
+      "Local Network (ESP-NOW peer-to-peer mesh)"
+    ],
+    "chrome_rules": "No hardware chip/model labels on screen; battery icon + charge percentage; standalone HAPTICS: ON/OFF toggle only"
+  },
+  "games": [
+    {
+      "title": "UNO",
+      "version": "v1",
+      "filename": "uno_v1.html",
+      "deck_type": "Custom 108-card deck",
+      "highlights": "Dual-coded geometric color emblems (Red triangle, Blue circle, Green diamond, Yellow star), optional cross-stacking Draw +2 / Wild Draw +4, Draw-Until-Playable, UNO callout/catch"
+    },
+    {
+      "title": "Texas Hold'em Poker",
+      "version": "v1",
+      "filename": "texas_holdem_v1.html",
+      "alternate_file": "poker_v1.html",
+      "deck_type": "Standard 52-card deck",
+      "highlights": "Heads-Up (2P) & 4-Max (4P), main/side-pot calculation, 7-card hand evaluation, blind escalation, variant/wild-card options"
+    },
+    {
+      "title": "Phase 10",
+      "version": "v1",
+      "filename": "phase10_v1.html",
+      "deck_type": "Custom 108-card deck",
+      "highlights": "Dual-coded grayscale suits, Full 10 / Even Sprint / Odd Sprint / Quick 5, Official In-Order vs Any Order, auto-detect phase & hitting"
+    },
+    {
+      "title": "Blackjack",
+      "version": "v1",
+      "filename": "blackjack_v1.html",
+      "deck_type": "Standard 52-card multi-deck shoe",
+      "highlights": "Configurable shoe count, 3:2 / 6:5 payout, Soft-17 rules, split-hand support, 3-tier AI tablemates"
+    },
+    {
+      "title": "Spades",
+      "version": "v1",
+      "filename": "spades_v1.html",
+      "deck_type": "Standard 52-card deck",
+      "highlights": "Windows-style N/W/E/S compass trick well, partnership bidding (1-13, Nil +/-100, Blind Nil +/-200), 10-bag -100 sandbagging penalty, 250/500 targets"
+    },
+    {
+      "title": "Hearts",
+      "version": "v1",
+      "filename": "hearts_v1.html",
+      "deck_type": "Standard 52-card deck",
+      "highlights": "Windows-style N/W/E/S compass trick well, 4-hand pass cycle (Left/Right/Across/Keep), 2 of Clubs lead, Hearts breaking, Shoot the Moon, optional J of Diamonds (-10), 50/100 targets"
+    },
+    {
+      "title": "Scrabble",
+      "version": "v1",
+      "filename": "scrabble_v1.html",
+      "deck_type": "100-tile letter bag",
+      "highlights": "15x15 premium board (TWS, DWS, TLS, DLS), Blank (?) A-Z assignment, +50 Bingo bonus, 3-tier AI, Pass-and-Play rack privacy shield"
+    },
+    {
+      "title": "Mahjong (Turn-Based)",
+      "version": "v1",
+      "filename": "mahjong_v1.html",
+      "deck_type": "136-tile Mahjong set",
+      "highlights": "4-player live wall draws, discard river, Chow/Pong/Kong/Mahjong claim windows, Tenpai waiting-tile helper, 5-step interactive Tutorial Play-Through"
+    },
+    {
+      "title": "Mahjong Match",
+      "version": "v1",
+      "filename": "mahjong_match_v1.html",
+      "deck_type": "144-tile layered layout",
+      "highlights": "Turtle, Pyramid, and Fortress layouts, free vs blocked tile shading, Exact vs Honor Group matching, undo/hint/shuffle"
+    },
+    {
+      "title": "Rummikub",
+      "version": "v1",
+      "filename": "rummikub_v1.html",
+      "deck_type": "106-tile numbered set",
+      "highlights": "30-point initial meld gate, table meld splitting/extending (+L/+R), Joker retrieval/swap, turn-start Reset Turn rollback"
+    },
+    {
+      "title": "Dominoes",
+      "version": "v1",
+      "filename": "dominoes_v1.html",
+      "deck_type": "Double-Six (28) & Double-Nine (55)",
+      "highlights": "Block, Draw, and All Fives (Muggins) modes, serpentine zero-scroll chain with perpendicular doubles, live ENDS SUM"
+    }
+  ]
+}
