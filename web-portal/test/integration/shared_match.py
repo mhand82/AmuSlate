@@ -57,10 +57,11 @@ def main():
         errors = []
         commands = []
         drop_snapshot = False
+        drop_messages = False
         page.on("pageerror", lambda error: errors.append(str(error)))
 
         def service(route):
-            nonlocal drop_snapshot
+            nonlocal drop_snapshot, drop_messages
             req = route.request
             path = req.url.removeprefix("https://fixture.invalid")
             if path.startswith("/auth/v1/"):
@@ -71,6 +72,10 @@ def main():
             assert path.startswith("/rest/v1/rpc/")
             bearer = req.headers["authorization"].removeprefix("Bearer ")
             code, body = request(path.removeprefix("/rest/v1"), req.post_data_json, bearer)
+            if drop_messages and path.endswith("/read_my_match_messages") and code == 200:
+                drop_messages = False
+                route.abort("failed")
+                return
             if drop_snapshot and path.endswith("/get_authoritative_match") and code == 200:
                 drop_snapshot = False
                 route.abort("failed")
@@ -207,6 +212,14 @@ def main():
             assert page.locator("#online-board button").count() == 0
             retry.click()
             expect(page.get_by_role("button", name="Column 4, dark, light")).to_be_enabled()
+            drop_messages = True
+            retry.click()
+            expect(page.get_by_role("status")).to_contain_text("Match messages are unavailable")
+            expect(page.get_by_role("button", name="Column 4, dark, light")).to_be_enabled()
+            expect(page.get_by_label("Message", exact=True)).to_be_hidden()
+            retry.click()
+            expect(page.get_by_label("Match messages")).to_contain_text("Opponent · Your move!")
+            expect(page.get_by_label("Message", exact=True)).to_be_visible()
             assert len(commands) == 2 and commands[0] == commands[1]
             assert rpc("get_authoritative_match", args, console)["public_state"]["history"] == [3, 3]
             assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}' and account_id='{first}'") == "2"

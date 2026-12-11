@@ -164,7 +164,9 @@ async function reconnect(id) {
       !Array.isArray(state?.board) || state.board.length !== 42 || !state.board.every(v => [0,1,2].includes(v))) {
     throw new Error('This match format is unavailable.');
   }
-  const messages = accepted(await client.messages(id));
+  const messageResult = await client.messages(id);
+  const chatUnavailable = messageResult.status === 'retry';
+  const messages = chatUnavailable ? [] : accepted(messageResult);
   if (pendingMessage?.matchId !== id) pendingMessage = null;
   byId('send-message').elements.body.value = pendingMessage?.body ?? '';
   for (const message of messages) {
@@ -172,7 +174,7 @@ async function reconnect(id) {
     item.textContent = (message.mine ? 'You' : 'Opponent') + ' · ' + (message.body ?? message.quick_reply_code);
     byId('messages').append(item);
   }
-  byId('send-message').hidden = snapshot.status !== 'active' ||
+  byId('send-message').hidden = chatUnavailable || snapshot.status !== 'active' ||
     !snapshot.seats.some(s => s.seat_index !== snapshot.your_seat && s.status === 'active' && !s.is_ai);
   match = snapshot;
   const seat = index => snapshot.seats.find(s => s.seat_index === index)?.display_name ?? 'Player ' + (index + 1);
@@ -203,7 +205,9 @@ async function reconnect(id) {
   }
   byId('quit-match').hidden = snapshot.status !== 'active';
   byId('end-match').hidden = snapshot.can_cancel !== true;
-  status.textContent = 'Match updated.';
+  status.textContent = chatUnavailable
+    ? 'Board updated. Match messages are unavailable. Reconnect to load them.'
+    : 'Match updated.';
 }
 
 async function loadOwnerControls() {
