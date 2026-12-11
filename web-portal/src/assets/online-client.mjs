@@ -239,8 +239,8 @@ export class AmuslateOnlineClient {
     return this.#rpc("get_my_recovery_controls", {});
   }
 
-  changeRecovery(deviceId, action) {
-    return this.#rpc("change_my_recovery_control", { p_device_id: deviceId, p_action: action });
+  changeRecovery(deviceId, action, version) {
+    return this.#rpc("change_my_recovery_control", { p_device_id: deviceId, p_action: action, p_expected_version: version });
   }
 
   alertPreferences() {
@@ -490,6 +490,7 @@ export class AmuslateOnlineClient {
       const data = await response.json().catch(() => undefined);
       if ((await this.#session())?.accountId !== session.accountId) return { status: "sign-in" };
       if (response.ok && data !== undefined) return { status: "accepted", data };
+      if (name === "change_my_recovery_control" && data?.code === "PT409") return { status: "refresh-device" };
       if (name === "write_my_cloud_checkpoint" && data?.code === "PT409") return { status: "refresh-save" };
       if (data?.code === "40001") return { status: "refresh-match" };
       if (response.status === 401) return { status: "sign-in" };

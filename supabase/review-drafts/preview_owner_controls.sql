@@ -27,14 +27,19 @@ end $$;
 create function public.get_my_recovery_controls() returns jsonb
 language sql stable security definer set search_path='' as $$
   select coalesce(jsonb_agg(jsonb_build_object('id',id,'name',friendly_name,'consent',location_tracking_enabled,
-    'lost',is_lost,'requested',request_location_next_wake) order by friendly_name,id),'[]'::jsonb)
+    'lost',is_lost,'requested',request_location_next_wake,'version',location_request_version::text) order by friendly_name,id),'[]'::jsonb)
   from public.devices where owner_id=auth.uid()
 $$;
-create function public.change_my_recovery_control(p_device_id uuid,p_action text) returns boolean
+create function public.change_my_recovery_control(p_device_id uuid,p_action text,p_expected_version bigint) returns boolean
 language plpgsql security definer set search_path='' as $$
+declare current_version bigint;
 begin
-  perform 1 from public.devices where id=p_device_id and owner_id=auth.uid() for update;
+  select location_request_version into current_version from public.devices
+    where id=p_device_id and owner_id=auth.uid() for update;
   if not found then raise exception 'device_not_owned' using errcode='42501'; end if;
+  if current_version is distinct from p_expected_version then
+    raise exception 'recovery_settings_changed' using errcode='PT409';
+  end if;
   case p_action
     when 'enable' then perform public.set_device_location_tracking(p_device_id,true);
     when 'disable' then perform public.set_device_location_tracking(p_device_id,false);
@@ -46,7 +51,7 @@ begin
   return true;
 end $$;
 revoke all on function public.get_my_catalog_controls(), public.set_catalog_game_active(text,boolean),
-  public.get_my_recovery_controls(),public.change_my_recovery_control(uuid,text) from public,anon,service_role;
+  public.get_my_recovery_controls(),public.change_my_recovery_control(uuid,text,bigint) from public,anon,service_role;
 grant execute on function public.get_my_catalog_controls(), public.set_catalog_game_active(text,boolean),
-  public.get_my_recovery_controls(),public.change_my_recovery_control(uuid,text) to authenticated;
+  public.get_my_recovery_controls(),public.change_my_recovery_control(uuid,text,bigint) to authenticated;
 commit;

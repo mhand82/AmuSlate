@@ -292,9 +292,11 @@ async function loadOwnerControls() {
       const button = document.createElement('button');
       button.textContent = label;
       button.onclick = () => task(async () => {
-        accepted(await client.changeRecovery(device.id, value));
+        const result = await client.changeRecovery(device.id, value, device.version);
+        if (!['refresh-device','retry'].includes(result.status)) accepted(result);
         await loadOwnerControls();
-        status.textContent = 'Console settings updated.';
+        status.textContent = result.status === 'accepted' ? 'Console settings updated.' :
+          'Console settings reloaded. Review their current state.';
       });
       group.append(button);
     }

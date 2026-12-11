@@ -164,7 +164,10 @@ def main():
             f"update public.profiles set role='admin' where id='{second}'")
         rpc("set_catalog_game_active", edit_catalog, console, status=403, code="42501")
         assert rpc("get_my_recovery_controls", {}, console) == []
-        edit_device = {"p_device_id": device}
+        def recovery_version():
+            return rpc("get_my_recovery_controls", {}, player)[0]["version"]
+
+        edit_device = {"p_device_id": device, "p_expected_version": recovery_version()}
         rpc("change_my_recovery_control", {**edit_device, "p_action": "enable"}, console, status=403, code="42501")
         rpc("change_my_recovery_control", {**edit_device, "p_action": "lost"}, player, status=400, code="23514")
         page.get_by_role("button", name="Refresh consoles").click()
@@ -175,10 +178,23 @@ def main():
         kitchen.get_by_role("button", name="Mark found").click()
         expect(kitchen).not_to_contain_text("Location requested for the next wake.")
         kitchen.get_by_role("button", name="Request location on next wake").click()
+        cancel = kitchen.get_by_role("button", name="Cancel location request")
+        expect(cancel).to_be_visible()
+        # The same owner in another session marks this console lost before this tab cancels its one-shot.
+        once_version = recovery_version()
+        rpc("change_my_recovery_control", {**edit_device, "p_expected_version": once_version,
+                                          "p_action":"lost"}, player)
+        cancel.click()
+        expect(page.get_by_role("status")).to_have_text("Console settings reloaded. Review their current state.")
+        expect(kitchen.get_by_role("button", name="Mark found")).to_be_visible()
+        assert rpc("get_my_recovery_controls", {}, player)[0]["lost"] is True
+        rpc("change_my_recovery_control", {**edit_device, "p_action":"found",
+                                          "p_expected_version": once_version}, player, status=409, code="PT409")
         kitchen.get_by_role("button", name="Turn off recovery location").click()
         expect(kitchen).to_contain_text("Recovery location off.")
         assert rpc("get_my_recovery_controls", {}, player) == [
-            {"id": device, "name": "Kitchen console", "consent": False, "lost": False, "requested": False}]
+            {"id": device, "name": "Kitchen console", "consent": False, "lost": False, "requested": False,
+             "version": recovery_version()}]
         page.get_by_role("button", name="Close Connect Four to new matches").click()
         expect(page.get_by_role("button", name="Open Connect Four to new matches")).to_be_visible()
         assert not next(row for row in rpc("get_my_catalog_controls", {}, player) if row["id"] == "connect_four")["active"]
