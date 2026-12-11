@@ -310,9 +310,11 @@ async function loadOwnerControls() {
     unpair.textContent = 'Unpair console';
     unpair.onclick = () => task(async () => {
       if (!confirm('Unpair ' + device.name + ' from your account and turn off its recovery location?')) return;
-      if (accepted(await client.revokeDevicePairing(device.id)) !== true) throw new Error('Could not confirm unpairing.');
-      await loadOwnerControls();
-      status.textContent = 'Console unpaired.';
+      const result = await client.revokeDevicePairing(device.id);
+      if (result.status !== 'retry' && accepted(result) !== true) throw new Error('Could not confirm unpairing.');
+      const current = await loadOwnerControls();
+      status.textContent = current.some(row => row.id === device.id)
+        ? 'This console is still paired. Review its settings before trying again.' : 'Console unpaired.';
     });
     group.append(unpair);
     controls.append(group);
@@ -331,6 +333,7 @@ async function loadOwnerControls() {
     });
     catalog.append(button);
   }
+  return devices;
 }
 
 async function loadAlertPreferences() {

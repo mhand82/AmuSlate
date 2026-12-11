@@ -69,18 +69,11 @@ def main():
         commands = []
         withheld_moves = []
         message_sends = []
-        drop_alert_write = False
-        drop_alert_read = False
-        drop_profile_read = True
-        drop_profile_write = False
-        drop_move = False
-        drop_snapshot = False
-        drop_messages = False
+        lose_response = {"get_my_account"}
+        lose_request = set()
         page.on("pageerror", lambda error: errors.append(str(error)))
 
         def service(route):
-            nonlocal drop_snapshot, drop_messages, drop_move, drop_alert_write, drop_alert_read
-            nonlocal drop_profile_read, drop_profile_write
             req = route.request
             path = req.url.removeprefix("https://fixture.invalid")
             if path.startswith("/auth/v1/"):
@@ -95,37 +88,19 @@ def main():
                 if len(message_sends) == 1:
                     route.abort("failed")
                     return
-            if drop_move and path.endswith("/apply_authoritative_command"):
-                drop_move = False
-                withheld_moves.append(req.post_data_json)
+            method = path.rsplit("/", 1)[-1]
+            if method in lose_request:
+                lose_request.remove(method)
+                if method == "apply_authoritative_command":
+                    withheld_moves.append(req.post_data_json)
                 route.abort("failed")
                 return
             code, body = request(path.removeprefix("/rest/v1"), req.post_data_json, bearer)
-            if drop_profile_read and path.endswith("/get_my_account") and code == 200:
-                drop_profile_read = False
-                route.abort("failed")
-                return
-            if drop_profile_write and path.endswith("/set_my_display_preference") and code == 200:
-                drop_profile_write = False
-                route.abort("failed")
-                return
-            if drop_alert_write and path.endswith("/set_my_human_game_alert") and code == 200:
-                drop_alert_write = False
-                route.abort("failed")
-                return
-            if drop_alert_read and path.endswith("/get_my_human_game_alerts") and code == 200:
-                drop_alert_read = False
+            if method in lose_response and code == 200:
+                lose_response.remove(method)
                 route.abort("failed")
                 return
             if path.endswith("/send_human_match_message") and len(message_sends) in (2, 3) and code == 200:
-                route.abort("failed")
-                return
-            if drop_messages and path.endswith("/read_my_match_messages") and code == 200:
-                drop_messages = False
-                route.abort("failed")
-                return
-            if drop_snapshot and path.endswith("/get_authoritative_match") and code == 200:
-                drop_snapshot = False
                 route.abort("failed")
                 return
             if code >= 400:
@@ -267,7 +242,7 @@ def main():
         rpc("set_my_human_game_alert", {"p_event":"invitation","p_channel":"email","p_enabled":False}, player)
         assert rpc("get_my_human_game_alerts", {}, player) == []
         turn_email = page.get_by_role("group", name="Your turn").get_by_label("Email")
-        drop_alert_write = True
+        lose_response.add("set_my_human_game_alert")
         turn_email.check()
         expect(page.get_by_role("status")).to_have_text("Your turn preference reloaded from your account.")
         expect(turn_email).to_be_checked()
@@ -343,7 +318,7 @@ def main():
             # Change each player's own preference and read the labels through both clients.
             rpc("set_my_display_preference", {"p_display_preference":"first_name"}, console)
             preference = page.get_by_label("Show at the table")
-            drop_profile_write = drop_profile_read = True
+            lose_response.update(["set_my_display_preference", "get_my_account"])
             preference.select_option("first_name")
             page.get_by_role("button", name="Save profile").click()
             expect(page.get_by_role("button", name="Save profile")).to_be_hidden()
@@ -391,7 +366,7 @@ def main():
             expect(page.get_by_role("button", name="Column 4, dark, light")).to_be_enabled()
             composer = page.get_by_label("Message", exact=True)
             composer.fill("Still typing")
-            drop_snapshot = True
+            lose_response.add("get_authoritative_match")
             retry = page.get_by_role("button", name="Reconnect to match")
             retry.focus()
             retry.press("Enter")
@@ -401,7 +376,7 @@ def main():
             assert page.locator("#online-board button").count() == 0
             retry.click()
             expect(page.get_by_role("button", name="Column 4, dark, light")).to_be_enabled()
-            drop_messages = True
+            lose_response.add("read_my_match_messages")
             retry.click()
             expect(page.get_by_role("status")).to_contain_text("Match messages are unavailable")
             expect(page.get_by_role("button", name="Column 4, dark, light")).to_be_enabled()
@@ -413,7 +388,7 @@ def main():
             assert len(commands) == 2 and commands[0] == commands[1]
             assert rpc("get_authoritative_match", args, console)["public_state"]["history"] == [3, 3]
             assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}' and account_id='{first}'") == "2"
-            drop_alert_write = drop_alert_read = True
+            lose_response.update(["set_my_human_game_alert", "get_my_human_game_alerts"])
             turn_email.uncheck()
             expect(page.get_by_role("status")).to_contain_text("Could not confirm the change")
             expect(turn_email).to_have_count(0)
@@ -571,7 +546,7 @@ def main():
             peer.goto(page.url)
             login(peer)
             peer.locator("#match-" + match).click()
-            drop_move = True
+            lose_request.add("apply_authoritative_command")
             page.get_by_role("button", name="Column 1, empty").click()
             expect(page.get_by_role("status")).to_contain_text("Could not confirm")
             peer.get_by_role("button", name="Column 2, empty").click()
@@ -612,7 +587,7 @@ def main():
             expect(page.get_by_role("status")).to_have_text("Your last message was delivered.")
             expect(page.locator("#messages li")).to_have_count(50)
             expect(composer).to_have_value("")
-            drop_move = True
+            lose_request.add("apply_authoritative_command")
             page.get_by_role("button", name="Column 1, empty").click()
             expect(page.get_by_role("status")).to_contain_text("Could not confirm")
             departed = rpc("quit_authoritative_match", {"p_match_id": match,
@@ -628,9 +603,16 @@ def main():
         page.once("dialog", lambda dialog: dialog.dismiss())
         kitchen.get_by_role("button", name="Unpair console").click()
         expect(kitchen).to_be_visible()
+        lose_request.add("revoke_device_pairing")
+        page.once("dialog", lambda dialog: dialog.accept())
+        kitchen.get_by_role("button", name="Unpair console").click()
+        expect(page.get_by_role("status")).to_contain_text("This console is still paired.")
+        assert device_command("heartbeat")["accepted"]
+        lose_response.add("revoke_device_pairing")
         page.once("dialog", lambda dialog: dialog.accept())
         kitchen.get_by_role("button", name="Unpair console").click()
         expect(page.get_by_role("status")).to_have_text("Console unpaired.")
+        expect(kitchen).to_have_count(0)
         revoked = device_command("heartbeat")
         assert revoked["denied"] and not revoked["scanAuthorized"]
         assert rpc("get_my_recovery_controls", {}, player) == []
