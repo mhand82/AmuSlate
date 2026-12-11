@@ -37,6 +37,33 @@ def play_othello(page, url):
         page.get_by_role("button", name="NEW GAME", exact=True).click()
 
 
+def play_chess(page, url):
+    page.goto(url)
+    page.get_by_role("button", name="TWO-PLAYER").click()
+    page.get_by_role("button", name="START MATCH").click()
+
+    def move(source, target):
+        page.locator(f'[data-square="{source}"]').click()
+        page.locator(f'[data-square="{target}"]').click()
+
+    for pair in ("e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "e1g1"):
+        move(pair[:2], pair[2:])
+    expect(page.get_by_role("button", name="g1, white king")).to_be_visible()
+    expect(page.get_by_role("button", name="f1, white rook")).to_be_visible()
+    page.get_by_role("button", name="UNDO MOVE", exact=True).click()
+    page.get_by_role("button", name="CONFIRM UNDO", exact=True).click()
+    expect(page.get_by_role("button", name="h1, white rook")).to_be_visible()
+    move("e1","g1")
+    expect(page.get_by_role("button", name="g1, white king")).to_be_visible()
+
+    page.get_by_role("button", name="NEW / SETUP").click()
+    page.get_by_role("button", name="START MATCH").click()
+    for pair in ("f2f3", "e7e5", "g2g4", "d8h4"):
+        move(pair[:2], pair[2:])
+    expect(page.locator("#endTitle")).to_have_text("CHECKMATE!")
+    expect(page.locator("#endDesc")).to_have_text("Black wins the match.")
+
+
 def main():
     handler = partial(SimpleHTTPRequestHandler, directory="web-portal/dist")
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
@@ -87,6 +114,7 @@ def main():
             page.get_by_role("button", name=square + ", empty", exact=True).click()
         expect(page.locator("#tttEndTitle")).to_have_text("O WINS THE ROUND!")
         expect(page.locator("#tttSeries")).to_contain_text("O: 1")
+        play_chess(page, next(link for link in links if link.endswith("/chess_game.html")))
         play_othello(page, next(link for link in links if link.endswith("/othello_v1.html")))
         assert not errors, errors
         browser.close()
