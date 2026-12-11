@@ -10,10 +10,8 @@ create role amuslate_ai_worker nologin noinherit;
 create role amuslate_auth_admin_test nologin;
 create role amuslate_postgrest_test login noinherit password 'test-only';
 grant anon, authenticated, service_role to amuslate_postgrest_test;
-create schema auth;
 create schema extensions;
 create extension pgcrypto with schema extensions;
-create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),
     nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub')::uuid

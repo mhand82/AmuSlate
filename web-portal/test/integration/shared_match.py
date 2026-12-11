@@ -7,32 +7,45 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path("reference/supabase/tests").resolve()))
 from authoritative_api_http import (ACCOUNT_FUNCTIONS, CLIENT_FUNCTIONS, request, rpc,
-                                    sql, token, wait_for_postgrest)
+                                    sql, wait_for_postgrest)
+
+
+def auth_request(path, payload, bearer=None):
+    headers = {"Content-Type": "application/json"}
+    if bearer:
+        headers["Authorization"] = "Bearer " + bearer
+    req = Request("http://127.0.0.1:9999/" + path, data=json.dumps(payload).encode(), headers=headers)
+    try:
+        with urlopen(req, timeout=10) as res:
+            return res.status, res.read()
+    except HTTPError as error:
+        return error.code, error.read()
+
+
+def account(email):
+    code, raw = auth_request("signup", {"email": email, "password": "fixture-password"})
+    assert code == 200, code
+    data = json.loads(raw)
+    return data["user"]["id"], data["access_token"]
 
 
 def main():
     assert os.environ["AMUSLATE_TEST_POSTGREST_URL"] == "http://127.0.0.1:3106"
     wait_for_postgrest()
-    first, second, outsider = (str(uuid4()) for _ in range(3))
-    player, console, other = map(token, (first, second, outsider))
-    sql(f"insert into auth.users values ('{first}'),('{second}'),('{outsider}'); "
-        f"insert into public.profiles(id,display_name) values ('{first}','One'),('{second}','Two'); "
+    second, console = account("two@example.test")
+    _, other = account("third@example.test")
+    sql(f"insert into public.profiles(id,display_name) values ('{second}','Two'); "
         "insert into public.games(id,title,category,min_players,max_players,supported_modes) "
         "values('connect_four','Connect Four','grid_strategy',2,2,array['online']) on conflict do nothing; "
         f"grant execute on function {CLIENT_FUNCTIONS},{ACCOUNT_FUNCTIONS} to authenticated")
-    match = rpc("create_match", {"p_action_id": str(uuid4()), "p_game_id": "connect_four",
-                "p_game_mode": "online", "p_invited_users": [second]}, player)["match_id"]
-    args = {"p_match_id": match}
-    rpc("accept_match_invitation", args, console)
-    rpc("start_authoritative_match", {**args, "p_action_id": str(uuid4()), "p_expected_version": 2}, player)
-    rpc("get_authoritative_match", args, other, status=403, code="42501")
-    rpc("get_authoritative_match", args, status=401, code="42501")
 
     handler = partial(SimpleHTTPRequestHandler, directory="web-portal/dist")
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
@@ -46,13 +59,10 @@ def main():
         def service(route):
             req = route.request
             path = req.url.removeprefix("https://fixture.invalid")
-            # The account provider is a fixture. Every match and profile RPC uses real PostgreSQL authorization.
-            if path == "/auth/v1/token?grant_type=password":
-                assert req.post_data_json == {"email": "one@example.test", "password": "fixture-password"}
-                route.fulfill(json={"user": {"id": first}, "access_token": player})
-                return
-            if path == "/auth/v1/logout?scope=local":
-                route.fulfill(status=204)
+            if path.startswith("/auth/v1/"):
+                code, raw = auth_request(path.removeprefix("/auth/v1/"), req.post_data_json,
+                                         req.headers.get("authorization", "").removeprefix("Bearer "))
+                route.fulfill(status=code, body=raw, content_type="application/json")
                 return
             assert path.startswith("/rest/v1/rpc/")
             bearer = req.headers["authorization"].removeprefix("Bearer ")
@@ -73,12 +83,26 @@ def main():
             page.get_by_role("button", name="Sign in", exact=True).click()
             expect(page.get_by_role("button", name="Connect Four · active", exact=False)).to_be_visible()
 
-        login()
+        page.get_by_label("Email", exact=True).fill("one@example.test")
+        page.get_by_label("Password").fill("fixture-password")
+        page.get_by_role("button", name="Create account").click()
+        expect(page.get_by_role("status")).to_contain_text("No Connect Four matches")
         page.get_by_label("First name", exact=True).fill("Robin")
         page.get_by_label("Last name").fill("Vale")
         page.get_by_label("Username", exact=True).fill("online_robin")
         page.get_by_role("button", name="Save profile").click()
         expect(page.get_by_role("status")).to_have_text("Profile saved.")
+        code, raw = auth_request("token?grant_type=password", {"email": "one@example.test", "password": "fixture-password"})
+        assert code == 200
+        player = json.loads(raw)["access_token"]
+        match = rpc("create_match", {"p_action_id": str(uuid4()), "p_game_id": "connect_four",
+                    "p_game_mode": "online", "p_invited_users": [second]}, player)["match_id"]
+        args = {"p_match_id": match}
+        rpc("accept_match_invitation", args, console)
+        rpc("start_authoritative_match", {**args, "p_action_id": str(uuid4()), "p_expected_version": 2}, player)
+        rpc("get_authoritative_match", args, other, status=403, code="42501")
+        rpc("get_authoritative_match", args, status=401, code="42501")
+        page.get_by_role("button", name="Refresh matches").click()
         assert rpc("get_my_account", {}, player)["username"] == "online_robin"
         page.get_by_role("button", name="Connect Four · active", exact=False).click()
         page.get_by_role("button", name="Column 4, empty").click()
