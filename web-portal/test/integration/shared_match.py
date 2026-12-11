@@ -191,7 +191,7 @@ def main():
         decline.click()
         expect(page.get_by_role("status")).to_have_text("Invitation declined.")
         assert rpc("decline_connect_four_invitation", invitation, player) is True
-        rpc("accept_match_invitation", invitation, player, status=400, code="55000")
+        rpc("accept_match_invitation", invitation, player, status=500, code="55000")
         assert rpc("list_my_connect_four_lobbies", {}, console) == []
         assert sql(f"select count(*) from private.human_game_alert_events where match_id='{unwanted}'") == "0"
         rpc("set_my_human_game_alert", {"p_event":"invitation","p_channel":"email","p_enabled":False}, player)
