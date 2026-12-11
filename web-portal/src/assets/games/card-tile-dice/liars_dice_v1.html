@@ -182,7 +182,7 @@ html, body {
       <div class="workspace">
         <div class="privacy-shield" id="privacy-shield">
           <div style="font-size:16px;font-weight:900;" id="shield-msg">PASS TO PLAYER 2</div>
-          <button class="btn primary" onclick="document.getElementById('privacy-shield').classList.remove('active')">TAP TO REVEAL CUP</button>
+          <button class="btn primary" onclick="revealCup()">TAP TO REVEAL CUP</button>
         </div>
         <div class="ld-arena">
           <div style="display:flex;justify-content:space-around;gap:6px;" id="ld-seats"></div>
@@ -194,13 +194,13 @@ html, body {
               <span class="status-badge" style="font-size:12px;" id="bid-builder">2 × 4s</span>
               <button class="btn" onclick="adjQty(1)">+ QTY</button>
               <button class="btn" onclick="adjFace()">FACE ↻</button>
-              <button class="btn primary" onclick="placeBid()">RAISE BID</button>
+              <button id="raise-btn" class="btn primary" onclick="placeBid()">RAISE BID</button>
               <button class="btn shaded" id="liar-btn" onclick="callLiar()" disabled>CALL LIAR!</button>
             </div>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <div style="display:flex;gap:6px;" id="my-cup"></div>
-            <span style="font-size:10px;font-weight:900;">DARK 1s = WILD ACES</span>
+            <span style="font-size:10px;font-weight:900;"><span id="wild-legend">DARK 1s = WILD ACES</span></span>
           </div>
         </div>
       </div>
@@ -213,8 +213,8 @@ html, body {
             <div class="setup-col">
               <div class="opt-label">MODE & WILD RULE</div>
               <div class="opt-row">
-                <button class="pill-btn selected" onclick="selectOpt(this,'mode','ai')">1P VS AI (4 CUPS)</button>
-                <button class="pill-btn" onclick="selectOpt(this,'mode','pnp')">2P PASS & PLAY</button>
+                <button class="pill-btn selected" data-mode="ai" onclick="selectOpt(this)">1P VS AI (4 CUPS)</button>
+                <button class="pill-btn" data-mode="pnp" onclick="selectOpt(this)">2P PASS & PLAY</button>
               </div>
               <div class="opt-row">
                 <button class="pill-btn selected" id="wild-ones-opt" onclick="this.classList.toggle('selected')">1s (ACES) WILD</button>
@@ -229,7 +229,7 @@ html, body {
         </div>
         <div class="modal-footer">
           <button class="btn" onclick="closeModal('modal-setup')">CANCEL</button>
-          <button class="btn primary" onclick="closeModal('modal-setup');startMatch()">START MATCH</button>
+          <button class="btn primary" onclick="closeModal('modal-setup');startMatch(true)">START MATCH</button>
         </div>
       </div>
     </div>
@@ -332,6 +332,11 @@ function addLog(text) {
 }
 
 function openModal(id) {
+  if (id === 'modal-setup') {
+    selectOpt(document.querySelector('[data-mode="' + cfg.mode + '"]'));
+    document.getElementById('wild-ones-opt').classList.toggle('selected', cfg.wild);
+    document.getElementById('p1-name-input').value = cfg.name;
+  }
   triggerHaptic(1);
   document.getElementById(id).classList.add('active');
 }
@@ -388,22 +393,33 @@ function renderSuitSVG(suit, size=14) {
 
 
 
-    let players=[], turn=0, curBid=null, bQty=2, bFace=4, hideCup=false, cfg={mode:'ai'};
+    let players=[], turn=0, curBid=null, bQty=2, bFace=4, hideCup=false, cfg={mode:'ai',wild:true,name:'PLAYER 1'}, aiTimer, covered=false, finished=false;
 
-    function selectOpt(btn,k,v){ btn.parentElement.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('selected')); btn.classList.add('selected'); cfg[k]=v; }
-    function startMatch(){
-      const p1=(document.getElementById('p1-name-input').value||'PLAYER 1').toUpperCase();
+    function selectOpt(btn){ btn.parentElement.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('selected')); btn.classList.add('selected'); }
+    function startMatch(applySetup = false){
+      clearTimeout(aiTimer);
+      finished=false;
+      if (applySetup) {
+        cfg.mode=document.querySelector('[data-mode].selected').dataset.mode;
+        cfg.wild=document.getElementById('wild-ones-opt').classList.contains('selected');
+        cfg.name=document.getElementById('p1-name-input').value.trim() || 'PLAYER 1';
+      }
+      const p1=cfg.name.toUpperCase();
+      logEntries=[];
+      chatMessages=["SYSTEM: Match ready."];
       players = cfg.mode==='ai'
         ? [{name:p1,isAi:false,dice:[]},{name:'AI · WEST',isAi:true,dice:[]},{name:'AI · NORTH',isAi:true,dice:[]},{name:'AI · EAST',isAi:true,dice:[]}]
         : [{name:p1,isAi:false,dice:[]},{name:'PLAYER 2',isAi:false,dice:[]}];
       players.forEach(p=>p.count=5);
-      shakeRound();
+      document.getElementById('mode-badge').textContent=(cfg.wild?'1S WILD':'NO WILDS')+' · '+players.length+' CUPS';
+      document.getElementById('wild-legend').textContent=cfg.wild?'DARK 1s = WILD ACES':'NO WILD ACES';
+      shakeRound(false);
     }
-    function shakeRound(){
+    function shakeRound(pass){
       players.forEach(p=>{ p.dice = Array.from({length:p.count},()=>1+Math.floor(Math.random()*6)); });
-      curBid=null; bQty=2; bFace=3; turn=0;
+      curBid=null; bQty=2; bFace=3; turn=players.findIndex(p=>p.count>0);
       addLog('All cups shaken for new round.');
-      render();
+      beginTurn(pass);
     }
     function toggleCupHide(){ hideCup=!hideCup; render(); }
     function adjQty(d){ bQty=Math.max(1, bQty+d); render(); }
@@ -413,7 +429,7 @@ function renderSuitSVG(suit, size=14) {
       return q>curBid.q || (q===curBid.q && f>curBid.f);
     }
     function placeBid(){
-      if(!isLegalBid(bQty,bFace)){ triggerHaptic(47); return; }
+      if(finished || covered || players[turn].isAi || !isLegalBid(bQty,bFace)){ triggerHaptic(47); return; }
       curBid={q:bQty, f:bFace, by:turn};
       addLog(`${players[turn].name} bid ${bQty} × ${bFace}s.`);
       triggerHaptic(14);
@@ -421,14 +437,20 @@ function renderSuitSVG(suit, size=14) {
     }
     function nextSeat(){
       do { turn=(turn+1)%players.length; } while(players[turn].count===0);
-      if(!players[turn].isAi && cfg.mode==='pnp'){
-        document.getElementById('shield-msg').textContent=`PASS TO ${players[turn].name}`;
-        document.getElementById('privacy-shield').classList.add('active');
-      }
+      beginTurn(true);
+    }
+    function revealCup(){
+      covered=false;
+      render();
+    }
+    function beginTurn(pass){
+      covered=pass && cfg.mode==='pnp';
+      hideCup=false;
       render();
       if(players[turn].isAi){
-        setTimeout(()=>{
-          if(curBid && curBid.q >= 6){ callLiar(); return; }
+        aiTimer=setTimeout(()=>{
+          if(finished || !players[turn].isAi) return;
+          if(curBid && curBid.q >= 6){ callLiar(true); return; }
           const nq = curBid ? curBid.q+1 : 2;
           const nf = curBid ? curBid.f : 4;
           curBid={q:nq, f:nf, by:turn};
@@ -438,9 +460,9 @@ function renderSuitSVG(suit, size=14) {
         },450);
       }
     }
-    function callLiar(){
-      if(!curBid) return;
-      const wilds = document.getElementById('wild-ones-opt').classList.contains('selected');
+    function callLiar(ai = false){
+      if(!curBid || finished || covered || players[turn].isAi !== ai) return;
+      const wilds = cfg.wild;
       let actual=0;
       players.forEach(p=>p.dice.forEach(d=>{ if(d===curBid.f || (wilds && d===1)) actual++; }));
       const loser = actual >= curBid.q ? turn : curBid.by;
@@ -449,20 +471,33 @@ function renderSuitSVG(suit, size=14) {
       triggerHaptic(52);
       const alive = players.filter(p=>p.count>0);
       if(alive.length===1){
+        finished=true; render();
         document.getElementById('gameover-summary').textContent=`${alive[0].name} is the last cup standing and wins Liar's Dice!`;
         openModal('modal-gameover'); return;
       }
-      shakeRound();
+      shakeRound(true);
     }
     function render(){
-      document.getElementById('ld-seats').innerHTML = players.map((p,i)=>`<div class="status-badge" style="${i===turn?'background:#111111;color:#FFFFFF;':''}">${p.name}: ${p.count} DICE</div>`).join('');
+      const cur=players[turn];
+      const canAct=!finished && !covered && !cur.isAi;
+      document.getElementById('privacy-shield').classList.toggle('active',covered);
+      document.getElementById('shield-msg').textContent='PASS TO '+cur.name;
+      document.querySelector('.ld-arena').inert=covered;
+      document.querySelectorAll('.ld-arena button').forEach(btn=>btn.disabled=!canAct);
+      document.getElementById('raise-btn').disabled=!canAct || !isLegalBid(bQty,bFace);
+      document.getElementById('ld-seats').replaceChildren(...players.map((p,i)=>{
+        const badge=document.createElement('div');
+        badge.className='status-badge';
+        if(i===turn) badge.style.cssText='background:#111111;color:#FFFFFF';
+        badge.textContent=p.name+': '+p.count+' DICE';
+        return badge;
+      }));
       document.getElementById('cur-bid-display').textContent = curBid ? `${curBid.q} × ${curBid.f}s (BY ${players[curBid.by].name})` : 'NO BID YET — OPEN BIDDING';
       document.getElementById('bid-builder').textContent = `${bQty} × ${bFace}s`;
-      document.getElementById('liar-btn').disabled = !curBid;
-      const cur=players[turn];
-      document.getElementById('my-cup').innerHTML = hideCup
+      document.getElementById('liar-btn').disabled = !canAct || !curBid;
+      document.getElementById('my-cup').innerHTML = !canAct || hideCup
         ? '<div style="font-size:11px;font-weight:800;">CUP CONCEALED</div>'
-        : cur.dice.map(d=>`<div class="cup-die ${d===1?'wild':''}">${d}</div>`).join('');
+        : cur.dice.map(d=>`<div class="cup-die ${cfg.wild && d===1?'wild':''}">${d}</div>`).join('');
     }
     startMatch();
     </script>

@@ -124,3 +124,6 @@ jobs:
       - name: Verify Yahtzee category scores and bonus settlement
         if: success() || failure()
         run: python web-portal/test/integration/yahtzee_browser.py
+      - name: Verify Liar's Dice handoffs, challenges, AI turns and elimination
+        if: success() || failure()
+        run: python web-portal/test/integration/liars_browser.py
