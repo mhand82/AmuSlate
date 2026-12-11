@@ -475,6 +475,12 @@ credentials.onsubmit = event => {
     await list();
   });
 };
+byId('quick-replies').onclick = event => {
+  if (!event.target.matches('button')) return;
+  const input = byId('send-message').elements.body;
+  input.value = event.target.textContent;
+  input.focus();
+};
 byId('send-message').onsubmit = event => {
   event.preventDefault();
   const input = event.currentTarget.elements.body;

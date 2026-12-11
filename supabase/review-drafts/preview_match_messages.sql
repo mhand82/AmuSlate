@@ -22,7 +22,9 @@ begin
   end if;
   select coalesce(jsonb_agg(page order by page.created_at,page.id),'[]'::jsonb) into result
   from (
-    select id,body,quick_reply_code,created_at,sender_id=auth.uid() as mine
+    select id,coalesce(body,case quick_reply_code when 'good_move' then 'Good move!'
+      when 'congrats' then 'Congrats!' when 'thoughts' then 'Thoughts?' end) as body,
+      quick_reply_code,created_at,sender_id=auth.uid() as mine
     from public.match_messages where match_id=p_match_id
     and (p_before_id is null or (created_at,id)<(p_before_created_at,p_before_id))
     order by created_at desc,id desc limit 50
@@ -58,8 +60,9 @@ begin
   if not exists (select 1 from public.matches where id=p_match_id and status='active')
      or not exists (select 1 from public.match_players where match_id=p_match_id and user_id<>actor
        and not is_ai and status='active') then raise exception 'no_human_opponent' using errcode='55000'; end if;
-  insert into public.match_messages(id,match_id,sender_id,body)
-    values(p_message_id,p_match_id,actor,message) on conflict(id) do nothing;
+  insert into public.match_messages(id,match_id,sender_id,body,quick_reply_code)
+    values(p_message_id,p_match_id,actor,message,case message when 'Good move!' then 'good_move'
+      when 'Congrats!' then 'congrats' when 'Thoughts?' then 'thoughts' end) on conflict(id) do nothing;
   if not found and not exists (select 1 from public.match_messages where id=p_message_id and match_id=p_match_id
       and sender_id=actor and body=message) then raise exception 'message_conflict' using errcode='22023'; end if;
   return p_message_id;

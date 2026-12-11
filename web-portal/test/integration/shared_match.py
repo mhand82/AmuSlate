@@ -690,6 +690,19 @@ def main():
             expect(board.get_by_role("button", name="Column 3, dark, light")).to_be_disabled()
             view = firmware("snapshot")["data"]
             assert view["your_seat"] == 0 and view["public_state"]["history"] == [2,2]
+            # A stored code-only reply from the console schema is readable in Chromium.
+            sql(f"insert into public.match_messages(match_id,sender_id,quick_reply_code) "
+                f"values('{match}','{second}','thoughts')")
+            page.get_by_role("button", name="Reconnect to match").click()
+            expect(page.locator("#messages")).to_contain_text("console_river · Thoughts?")
+            for phrase, code in [("Good move!", "good_move"), ("Nice play!", None)]:
+                page.get_by_role("button", name=phrase, exact=True).click()
+                expect(composer).to_be_focused()
+                expect(composer).to_have_value(phrase)
+                page.get_by_role("button", name="Send", exact=True).click()
+                expect(page.locator("#messages li").last).to_have_text("You · " + phrase)
+                sent = rpc("read_my_match_messages", {"p_match_id":match}, console)[-1]
+                assert sent["body"] == phrase and sent["quick_reply_code"] == code and not sent["mine"]
             staged = firmware("cancel", version=5, loseResponse=True)
             assert staged["retry"]
             ended = firmware("retry")

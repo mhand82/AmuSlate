@@ -36,6 +36,13 @@
         <button type="button" id="older-messages" hidden>Load older messages</button>
         <ol id="messages" aria-label="Match messages"></ol>
         <form id="send-message">
+          <fieldset id="quick-replies">
+            <legend>Suggested replies</legend>
+            <button type="button">Good move!</button>
+            <button type="button">Congrats!</button>
+            <button type="button">Thoughts?</button>
+            <button type="button">Nice play!</button>
+          </fieldset>
           <label>Message <input name="body" maxlength="240" required autocomplete="off"></label>
           <button class="button">Send</button>
         </form>
