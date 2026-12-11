@@ -837,6 +837,17 @@ def main():
             page.get_by_role("button", name="Reconnect to match").click()
             expect(page.locator("#messages li")).to_have_count(8)
             assert page.locator("#messages li").all_text_contents()[-5:] == ["console_river · " + body for body in texts]
+            composer.fill("x" * 241)
+            previous_sends = len(message_sends)
+            page.get_by_role("button", name="Send", exact=True).click()
+            expect(page.get_by_role("status")).to_have_text("Use 240 characters or fewer.")
+            assert len(message_sends) == previous_sends
+            full_message = "🎲" * 240
+            composer.fill(full_message)
+            expect(composer).to_have_value(full_message)
+            page.get_by_role("button", name="Send", exact=True).click()
+            expect(page.locator("#messages li").last).to_have_text("You · " + full_message)
+            assert firmware("messages")["data"][-1]["body"] == full_message
             staged = firmware("cancel", version=5, loseResponse=True)
             assert staged["retry"]
             ended = firmware("retry")

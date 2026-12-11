@@ -622,6 +622,8 @@ byId('send-message').onsubmit = event => {
   task(async () => {
     const body = input.value.trim();
     if (!body) throw new Error('Enter a message.');
+    // PostgreSQL char_length counts Unicode code points. HTML maxlength counts UTF-16 units.
+    if ([...body].length > 240) throw new Error('Use 240 characters or fewer.');
     if (!pendingMessage || pendingMessage.body !== body || pendingMessage.matchId !== match.match_id) {
       const id = messageReceipt(match.match_id) ?? crypto.randomUUID();
       pendingMessage = { id, matchId: match.match_id, body };

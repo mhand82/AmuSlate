@@ -45,7 +45,8 @@
             <button type="button">Thoughts?</button>
             <button type="button">Nice play!</button>
           </fieldset>
-          <label>Message <input name="body" maxlength="240" required autocomplete="off"></label>
+          <label>Message <input name="body" maxlength="480" required autocomplete="off" aria-describedby="message-limit"></label>
+          <small id="message-limit">Up to 240 characters.</small>
           <button class="button">Send</button>
         </form>
       </article>
