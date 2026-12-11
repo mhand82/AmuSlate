@@ -208,6 +208,15 @@ async function acceptedSeatResult(result) {
   return accepted(result);
 }
 
+async function acceptedMatchCommand(id, result) {
+  if (result.status === 'access-denied') {
+    // This command received a definitive refusal. Another tab may already have
+    // removed it. Only discard the receipt belonging to this exact command.
+    await client.discardPending(id, result.actionId);
+  }
+  return acceptedSeatResult(result);
+}
+
 async function reconnect(id) {
   clearMatch(composerMatchId === id);
   composerMatchId = id;
@@ -300,7 +309,7 @@ async function reconnect(id) {
       const move = await client.submit({ matchId: id, kind: 'move', expectedVersion: snapshot.version, column });
       if (move.status !== 'accepted') {
         for (const target of byId('online-board').children) target.disabled = true;
-        accepted(move);
+        await acceptedMatchCommand(id, move);
       }
       await reconnect(id);
     }, true);
@@ -552,7 +561,7 @@ async function leaveMatch(kind) {
   const { match_id: id, version } = match;
   const question = kind === 'quit' ? 'Leave this match and give up your seat?' : 'End this match for both players?';
   if (!window.confirm(question)) return;
-  accepted(await client.submit({ matchId: id, expectedVersion: version, kind }));
+  await acceptedMatchCommand(id, await client.submit({ matchId: id, expectedVersion: version, kind }));
   previousMatch(null);
   await list();
   status.textContent = kind === 'quit' ? 'You left the match.' : 'Match ended for everyone.';

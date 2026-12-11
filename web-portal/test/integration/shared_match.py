@@ -687,6 +687,21 @@ def main():
             expect(page.locator("#messages li")).to_have_count(0)
             expect(page.get_by_role("button", name="Reconnect previous match")).to_be_hidden()
             assert rpc("read_my_match_messages", {"p_match_id":match}, console) == []
+            # Stale controls for a departed seat must clear the private view
+            # immediately, even when the first definitive refusal is a command.
+            for index, label in [(3, "Column 2, empty"), (4, "Leave match"), (5, "End for everyone")]:
+                match = expected[index]["match_id"]
+                page.locator("#match-" + match).click()
+                expect(composer).to_be_visible()
+                rpc("quit_authoritative_match", {"p_match_id":match, "p_action_id":str(uuid4()),
+                    "p_expected_version":3}, player)
+                if index != 3:
+                    page.once("dialog", lambda dialog: dialog.accept())
+                page.get_by_role("button", name=label, exact=True).click()
+                expect(page.get_by_role("status")).to_contain_text("Access to this action was denied")
+                expect(page.locator("#arena")).to_be_hidden()
+                expect(page.get_by_role("button", name="Reconnect previous match")).to_be_hidden()
+                assert firmware("snapshot")["data"]["public_state"]["history"] == []
             # Reverse the seats. Only the host can start or end this match.
             match = rpc("create_match", {"p_action_id":str(uuid4()), "p_game_id":"connect_four",
                         "p_game_mode":"online", "p_invited_users":[first]}, console)["match_id"]
