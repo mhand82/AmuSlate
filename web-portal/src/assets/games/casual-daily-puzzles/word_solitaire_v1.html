@@ -482,6 +482,20 @@
     font-weight: 900;
     text-align: center;
   }
+  #ws-stock { border: 0; background: transparent; }
+  @media (max-width: 700px) {
+    html, body { display: block; height: auto; min-height: 100%; overflow: auto; }
+    #viewport-wrap, #screen { width: 100%; min-height: 100dvh; height: auto; transform: none !important; }
+    #topbar { height: auto; flex-wrap: wrap; padding: 4px; }
+    #workspace { height: auto; flex-direction: column; }
+    #left-rail { width: 100%; border-right: 0; }
+    .rail-group { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+    .ws-top-row { flex-wrap: wrap; height: auto; gap: 6px; }
+    .cat-slots-grp { flex-wrap: wrap; gap: 4px; }
+    .ws-tableau { min-height: 300px; grid-template-columns: repeat(4,minmax(0,1fr)); overflow: auto; }
+    .ws-tableau .w-card, .ws-tableau .cat-slot, .ws-card-wrap, .ws-facedown { width: 100%; }
+    .w-card-word { overflow-wrap: anywhere; }
+  }
 </style>
 <link rel="stylesheet" href="../puzzle-phone.css">
 </head>
@@ -514,7 +528,7 @@
         <div class="rail-group">
           <button class="rail-btn primary" type="button" onclick="openModal('setup-modal')">New / Setup<span class="rail-sub">Puzzle Sets</span></button>
           <button class="rail-btn" type="button" onclick="openLogModal()">Move Log<span class="rail-sub">History</span></button>
-          <button class="rail-btn" type="button" onclick="undoMove()">Undo Move<span class="rail-sub">Revert Step</span></button>
+          <button class="rail-btn" type="button" id="ws-undo" onclick="undoMove()">Undo Move<span class="rail-sub">Revert Step</span></button>
           <button class="rail-btn" type="button" onclick="giveHint()">Hint<span class="rail-sub">Next Match</span></button>
           <button class="rail-btn" type="button" onclick="openModal('quit-modal')">Quit Game<span class="rail-sub">End Round</span></button>
         </div>
@@ -527,12 +541,12 @@
       <section class="ws-arena">
         <div class="ws-top-row">
           <div class="stock-waste-grp">
-            <div id="ws-stock" onclick="drawStock()"></div>
+            <button type="button" id="ws-stock" onclick="drawStock()"></button>
             <div id="ws-waste"></div>
           </div>
           <div class="cat-slots-grp" id="cat-slots"></div>
         </div>
-        <div class="status-strip" id="ws-status">Anchor a ★ CATEGORY card into a top slot, then sort its matching WORD cards onto it.</div>
+        <div class="status-strip" id="ws-status" role="status">Anchor a ★ CATEGORY card into a top slot, then sort its matching WORD cards onto it.</div>
         <div class="ws-tableau" id="ws-tableau"></div>
       </section>
     </main>
@@ -691,6 +705,7 @@
   let movesLeft = 32;
   let selected = null;
   let history = [], logs = [];
+  let finished = false;
 
   function setOpt(grp, val) {
     haptic(12);
@@ -703,7 +718,7 @@
   }
 
   function saveSnap() {
-    history.push(JSON.stringify({ stock, waste, slots, tableau, movesLeft }));
+    history.push(JSON.stringify({ stock, waste, slots, tableau, movesLeft, logLength: logs.length, status: document.getElementById('ws-status').textContent }));
   }
 
   function undoMove() {
@@ -712,6 +727,9 @@
     const s = JSON.parse(history.pop());
     stock = s.stock; waste = s.waste; slots = s.slots; tableau = s.tableau; movesLeft = s.movesLeft;
     selected = null;
+    finished = false;
+    logs.length = s.logLength;
+    setStatus(s.status);
     renderAll();
   }
 
@@ -743,6 +761,7 @@
     waste = [];
     slots = [null, null, null, null];
     movesLeft = 32;
+    finished = false;
     selected = null;
     history = [];
     logs = ["Word Solitaire puzzle dealt."];
@@ -761,12 +780,11 @@
   }
 
   function drawStock() {
-    if (movesLeft <= 0) return;
+    if (finished || (!stock.length && !waste.length)) return;
     haptic(14);
     saveSnap();
     selected = null;
     if (!stock.length) {
-      if (!waste.length) return;
       stock = waste.reverse().map(c => ({ ...c, up: false }));
       waste = [];
       logs.push("Recycled waste pile.");
@@ -827,7 +845,7 @@
   }
 
   function onWasteClick() {
-    if (!waste.length) return;
+    if (finished || !waste.length) return;
     haptic(12);
     const top = waste[waste.length - 1];
     if (selected && selected.zone === 'waste') {
@@ -840,7 +858,7 @@
 
   function onCardClick(col, idx) {
     const card = tableau[col][idx];
-    if (!card.up) return;
+    if (finished || !card.up) return;
     haptic(12);
     if (selected) {
       if (selected.zone === 'tab' && selected.col === col && selected.idx === idx && idx === tableau[col].length - 1) {
@@ -848,7 +866,7 @@
         return;
       }
       const moving = getSelectedStack();
-      if (moving && moving[0].type === 'word' && card.type === 'word' && moving[0].cat === card.cat && idx === tableau[col].length - 1) {
+      if (!(selected.zone === 'tab' && selected.col === col) && moving && moving[0].type === 'word' && card.type === 'word' && moving[0].cat === card.cat && idx === tableau[col].length - 1) {
         saveSnap();
         removeSelected();
         tableau[col].push(...moving);
@@ -864,7 +882,7 @@
   }
 
   function onEmptyCol(col) {
-    if (!selected) return;
+    if (finished || !selected || tableau[col].length) return;
     haptic(14);
     const moving = getSelectedStack();
     if (!moving) return;
@@ -877,7 +895,7 @@
   }
 
   function onSlotClick(slotIdx) {
-    if (!selected) return;
+    if (finished || !selected) return;
     const moving = getSelectedStack();
     if (!moving || moving.length !== 1) return;
     const card = moving[0];
@@ -906,7 +924,9 @@
       renderAll();
       checkEnd();
     } else {
-      movesLeft = Math.max(0, movesLeft - 1);
+      saveSnap();
+      logs.push(`Mismatch: ${card.text} → ${slot.cat}.`);
+      movesLeft--;
       selected = null;
       setStatus(`Mismatch! ${card.text} does not belong in ${slot.cat} (-1 Move).`);
       renderAll();
@@ -932,14 +952,20 @@
       document.getElementById('go-sub').textContent = "Every category stack completed.";
       document.getElementById('go-moves').textContent = movesLeft;
       document.getElementById('go-sorted').textContent = `${sorted}/${totalWords}`;
-      setTimeout(() => openModal('gameover-modal'), 240);
+      finished = true;
+      renderAll();
+      openModal('gameover-modal');
+      document.querySelector('#gameover-modal button').focus();
     } else if (movesLeft <= 0) {
       document.getElementById('go-header').textContent = "Out of Moves";
       document.getElementById('go-title').textContent = "No Moves Left";
       document.getElementById('go-sub').textContent = `Sorted ${sorted} of ${totalWords} words.`;
       document.getElementById('go-moves').textContent = 0;
       document.getElementById('go-sorted').textContent = `${sorted}/${totalWords}`;
-      setTimeout(() => openModal('gameover-modal'), 240);
+      finished = true;
+      renderAll();
+      openModal('gameover-modal');
+      document.querySelector('#gameover-modal button').focus();
     }
   }
 
@@ -948,23 +974,27 @@
     openModal('log-modal');
   }
 
-  function cardHTML(card, isSel) {
+  function cardHTML(card, isSel, location) {
     const isCat = card.type === 'cat';
     return `
-      <div class="w-card ${isCat ? 'cat-card' : ''} ${isSel ? 'selected' : ''}">
-        <div class="w-card-tag">${isCat ? '★ CATEGORY' : 'WORD'}</div>
-        <div class="w-card-word">${card.text}</div>
-        <div class="w-card-count">${isCat ? `0 / ${catTotals[card.cat]}` : '•••'}</div>
-      </div>
+      <button type="button" data-card="${card.text}" aria-pressed="${Boolean(isSel)}" aria-label="${location}, ${isCat ? 'category' : 'word'} ${card.text}" class="w-card ${isCat ? 'cat-card' : ''} ${isSel ? 'selected' : ''}">
+        <span class="w-card-tag">${isCat ? '★ CATEGORY' : 'WORD'}</span>
+        <span class="w-card-word">${card.text}</span>
+        <span class="w-card-count">${isCat ? `0 / ${catTotals[card.cat]}` : '•••'}</span>
+      </button>
     `;
   }
 
   function renderAll() {
+    const focus = document.activeElement?.dataset.card;
+    document.getElementById('ws-undo').disabled = !history.length;
     const sorted = slots.reduce((a, s) => a + (s ? s.count : 0), 0);
     document.getElementById('stat-moves').textContent = movesLeft;
     document.getElementById('stat-sorted').textContent = `${sorted} / ${totalWords}`;
 
     const stockEl = document.getElementById('ws-stock');
+    stockEl.setAttribute('aria-label', stock.length ? 'Draw a card' : 'Recycle waste');
+    stockEl.disabled = finished || (!stock.length && !waste.length);
     if (stock.length) {
       stockEl.innerHTML = `<div class="card-back"><div class="card-back-inner"><div class="card-back-medallion"></div></div></div>`;
     } else {
@@ -975,7 +1005,7 @@
     if (waste.length) {
       const top = waste[waste.length - 1];
       const isSel = selected && selected.zone === 'waste';
-      wasteEl.innerHTML = cardHTML(top, isSel);
+      wasteEl.innerHTML = cardHTML(top, isSel, 'Waste');
       wasteEl.firstElementChild.onclick = onWasteClick;
     } else {
       wasteEl.innerHTML = `<div class="cat-slot" style="cursor:default;">WASTE</div>`;
@@ -984,7 +1014,8 @@
     const slotsEl = document.getElementById('cat-slots');
     slotsEl.innerHTML = '';
     slots.forEach((s, idx) => {
-      const d = document.createElement('div');
+      const d = document.createElement('button');
+      d.setAttribute('aria-label', s ? s.cat + ' category stack' : 'Empty category slot ' + (idx+1));
       if (!s) {
         d.className = 'cat-slot';
         d.textContent = '★ CAT SLOT';
@@ -1007,7 +1038,8 @@
       cDiv.className = 'ws-col';
       const pile = tableau[col];
       if (!pile.length) {
-        const empty = document.createElement('div');
+        const empty = document.createElement('button');
+        empty.setAttribute('aria-label', 'Empty column ' + (col+1));
         empty.className = 'cat-slot';
         empty.textContent = 'EMPTY';
         empty.onclick = () => onEmptyCol(col);
@@ -1023,7 +1055,7 @@
             top += 13;
           } else {
             const isSel = selected && selected.zone === 'tab' && selected.col === col && idx >= selected.idx;
-            w.innerHTML = cardHTML(card, isSel);
+            w.innerHTML = cardHTML(card, isSel, 'Column ' + (col+1));
             w.firstElementChild.onclick = () => onCardClick(col, idx);
             top += 24;
           }
@@ -1032,6 +1064,8 @@
       }
       tabEl.appendChild(cDiv);
     }
+    if (finished) document.querySelectorAll('#ws-tableau button, #ws-waste button, #cat-slots button').forEach(b => b.disabled = true);
+    if (focus) document.querySelector(`[data-card="${focus}"]`)?.focus({preventScroll:true});
   }
 
   startWordSolitaire();
