@@ -110,6 +110,20 @@ html, body {
 .dab-box.p1 { background: var(--ink-dark); color: var(--ink-white); }
 .dab-box.p2 { background: var(--ink-light); color: var(--ink-dark); }
 
+.dab-board button { background: transparent; border: 0; padding: 0; }
+.dab-board button:focus-visible { outline: 3px solid var(--ink-dark); z-index: 1; }
+@media (max-width: 640px) {
+  html, body { display: block; height: auto; overflow: auto; }
+  #viewport-wrap { width: 100%; min-height: 100vh; height: auto; transform: none !important; grid-template-rows: auto 1fr; }
+  .topbar, .tb-group { flex-wrap: wrap; gap: 4px; }
+  .main-area { height: auto; display: flex; flex-direction: column; overflow: visible; }
+  .left-rail, .right-hud { flex-direction: row; flex-wrap: wrap; border: 0; }
+  .left-rail .btn { width: auto; }
+  .board-zone { padding: 2px; }
+  .dab-board { max-width: 100%; padding: 2px; }
+  .modal-backdrop { position: fixed; inset: 0; padding: 8px; overflow: auto; }
+  .modal-box { max-width: 100%; }
+}
   </style>
 </head>
 <body>
@@ -138,7 +152,7 @@ html, body {
       </aside>
       <main class="board-zone"><div id="dabBoard" class="dab-board"></div></main>
       <aside class="right-hud">
-        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="dabTurn">P1 TO DRAW</div></div>
+        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="dabTurn" role="status">P1 TO DRAW</div></div>
         <div class="hud-card"><div class="hud-title">BOX SCORE</div><div id="dabScore">P1: 0 | P2/AI: 0</div></div>
         <div class="hud-card"><div class="hud-title">GRID & AI</div><div id="dabMeta">4×4 · Intermediate</div></div>
       </aside>
@@ -175,7 +189,7 @@ html, body {
     <div class="modal-backdrop" id="logModal"><div class="modal-box"><div class="modal-hdr"><span>EDGE LOG</span><button class="btn" onclick="AmuslateShell.closeModal('logModal')">CLOSE</button></div><div class="log-list" id="dabLog"></div></div></div>
     <div class="modal-backdrop" id="undoModal"><div class="modal-box"><div class="modal-hdr"><span>UNDO LINE?</span></div><p>Remove last drawn edge?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('undoModal')">CANCEL</button><button class="btn lg active" onclick="undoDab()">CONFIRM</button></div></div></div>
     <div class="modal-backdrop" id="quitModal"><div class="modal-box"><div class="modal-hdr"><span>QUIT GAME?</span></div><p>Return to setup?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('quitModal')">KEEP PLAYING</button><button class="btn lg active" onclick="AmuslateShell.closeModal('quitModal');AmuslateShell.openModal('setupModal')">QUIT</button></div></div></div>
-    <div class="modal-backdrop" id="endModal"><div class="modal-box"><div class="modal-hdr"><span id="dabEndTitle">GAME OVER</span></div><p id="dabEndDesc"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('endModal');AmuslateShell.openModal('setupModal')">NEW GAME</button><button class="btn lg active" onclick="AmuslateShell.closeModal('endModal')">MAIN MENU</button></div></div></div>
+    <div class="modal-backdrop" id="endModal"><div class="modal-box"><div class="modal-hdr"><span id="dabEndTitle">GAME OVER</span></div><p id="dabEndDesc"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('endModal');AmuslateShell.openModal('setupModal')">NEW GAME</button><button class="btn lg active" onclick="AmuslateShell.closeModal('endModal')">VIEW BOARD</button></div></div></div>
 
   </div>
   <script>
@@ -236,10 +250,14 @@ html, body {
 
 AmuslateShell.init('Dots and Boxes');
 let dabN=4, dabMode='ai', dabAi='Intermediate', hEdges=[], vEdges=[], boxes=[], dabTurn=1, dabHist=[];
-function setDabMode(m){ dabMode=m; document.getElementById('dm-ai').classList.toggle('active',m==='ai'); document.getElementById('dm-2p').classList.toggle('active',m==='2p'); }
-function setDabAi(t,el){ dabAi=t; el.parentElement.querySelectorAll('.btn').forEach(b=>b.classList.remove('active')); el.classList.add('active'); }
-function setDabSz(n){ dabN=n; [4,5,6].forEach(x=>document.getElementById('dg'+x).classList.toggle('active',x===n)); }
+const setup = {mode: dabMode, ai: dabAi, size: dabN};
+let aiTimer;
+function setDabMode(m){ setup.mode=m; document.getElementById('dm-ai').classList.toggle('active',m==='ai'); document.getElementById('dm-2p').classList.toggle('active',m==='2p'); }
+function setDabAi(t,el){ setup.ai=t; el.parentElement.querySelectorAll('.btn').forEach(b=>b.classList.remove('active')); el.classList.add('active'); }
+function setDabSz(n){ setup.size=n; [4,5,6].forEach(x=>document.getElementById('dg'+x).classList.toggle('active',x===n)); }
 function startDab(){
+  clearTimeout(aiTimer);
+  dabN=setup.size; dabMode=setup.mode; dabAi=setup.ai;
   hEdges=Array.from({length:dabN+1},()=>Array(dabN).fill(false));
   vEdges=Array.from({length:dabN},()=>Array(dabN+1).fill(false));
   boxes=Array.from({length:dabN},()=>Array(dabN).fill(0));
@@ -268,13 +286,13 @@ function execEdge(type,r,c){
   for(let i=0;i<dabN;i++) for(let j=0;j<dabN;j++){ if(boxes[i][j]===1)p1++; if(boxes[i][j]===2)p2++; }
   if(p1+p2===dabN*dabN){
     renderDab();
-    document.getElementById('dabEndTitle').textContent=p1===p2?'TIE GAME!':(p1>p2?'PLAYER 1 WINS!':'PLAYER 2 / AI WINS!');
+    document.getElementById('dabEndTitle').textContent=p1===p2?'TIE GAME!':(p1>p2?'PLAYER 1 WINS!':(dabMode==='ai'?'AI WINS!':'PLAYER 2 WINS!'));
     document.getElementById('dabEndDesc').textContent=`Final Score — P1: ${p1}, P2/AI: ${p2}`;
     AmuslateShell.pulse(52); AmuslateShell.openModal('endModal'); return;
   }
   if(!got) dabTurn = dabTurn===1?2:1;
   renderDab();
-  if(dabMode==='ai'&&dabTurn===2) setTimeout(aiDab,220);
+  if(dabMode==='ai'&&dabTurn===2) aiTimer = setTimeout(aiDab,220);
 }
 function boxSides(r,c){ return (hEdges[r][c]?1:0)+(hEdges[r+1][c]?1:0)+(vEdges[r][c]?1:0)+(vEdges[r][c+1]?1:0); }
 function aiDab(){
@@ -299,32 +317,42 @@ function aiDab(){
 }
 function undoDab(){
   AmuslateShell.closeModal('undoModal'); if(!dabHist.length) return;
-  const l=dabHist.pop();
-  if(l.type==='h') hEdges[l.r][l.c]=false; else vEdges[l.r][l.c]=false;
+  clearTimeout(aiTimer);
+  let last;
+  do {
+    last = dabHist.pop();
+    const edges = last.type === 'h' ? hEdges : vEdges;
+    edges[last.r][last.c] = false;
+  } while (dabMode === 'ai' && last.turn === 2 && dabHist.length);
   for(let r=0;r<dabN;r++) for(let c=0;c<dabN;c++) if(!(hEdges[r][c]&&hEdges[r+1][c]&&vEdges[r][c]&&vEdges[r][c+1])) boxes[r][c]=0;
-  dabTurn=l.turn; renderDab();
+  dabTurn=last.turn; renderDab();
 }
 function renderDabLog(){ document.getElementById('dabLog').innerHTML=dabHist.length?dabHist.map((x,i)=>`<div>${i+1}. P${x.turn} ${x.type.toUpperCase()}(${x.r+1},${x.c+1})</div>`).join(''):'No lines drawn yet.'; }
 function renderDab(){
   const b=document.getElementById('dabBoard'); b.innerHTML='';
-  const cellSz = Math.floor((340 - (dabN+1)*10) / dabN);
+  const cellSz = Math.floor((Math.min(340, window.innerWidth - 24) - (dabN+1)*10) / dabN);
   const cols=[]; for(let i=0;i<dabN;i++) cols.push('10px', cellSz+'px'); cols.push('10px');
   b.style.gridTemplateColumns=cols.join(' ');
   b.style.gridTemplateRows=cols.join(' ');
   let p1=0, p2=0;
   for(let r=0;r<dabN;r++) for(let c=0;c<dabN;c++){ if(boxes[r][c]===1)p1++; if(boxes[r][c]===2)p2++; }
   for(let gr=0;gr<2*dabN+1;gr++) for(let gc=0;gc<2*dabN+1;gc++){
-    const el=document.createElement('div');
+    const isEdge = gr % 2 !== gc % 2;
+    const el=document.createElement(isEdge ? 'button' : 'div');
     if(gr%2===0 && gc%2===0){ el.className='dab-dot'; }
     else if(gr%2===0 && gc%2===1){
       const r=gr/2, c=(gc-1)/2;
       el.className='dab-h'+(hEdges[r][c]?' drawn':'');
       el.innerHTML='<div class="dab-h-line"></div>';
+      el.setAttribute('aria-label', `Horizontal row ${r+1}, column ${c+1}`);
+      el.disabled = hEdges[r][c] || (dabMode === 'ai' && dabTurn === 2);
       el.onclick=()=>playEdge('h',r,c);
     } else if(gr%2===1 && gc%2===0){
       const r=(gr-1)/2, c=gc/2;
       el.className='dab-v'+(vEdges[r][c]?' drawn':'');
       el.innerHTML='<div class="dab-v-line"></div>';
+      el.setAttribute('aria-label', `Vertical row ${r+1}, column ${c+1}`);
+      el.disabled = vEdges[r][c] || (dabMode === 'ai' && dabTurn === 2);
       el.onclick=()=>playEdge('v',r,c);
     } else {
       const r=(gr-1)/2, c=(gc-1)/2, owner=boxes[r][c];
@@ -333,7 +361,7 @@ function renderDab(){
     }
     b.appendChild(el);
   }
-  document.getElementById('dabTurn').textContent=dabTurn===1?'P1 TO DRAW':(dabMode==='ai'?'AI TO DRAW':'P2 TO DRAW');
+  document.getElementById('dabTurn').textContent=p1+p2===dabN*dabN?'GAME OVER':dabTurn===1?'P1 TO DRAW':(dabMode==='ai'?'AI TO DRAW':'P2 TO DRAW');
   document.getElementById('dabScore').textContent=`P1: ${p1} | P2/AI: ${p2}`;
 }
 startDab();
