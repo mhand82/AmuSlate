@@ -45,6 +45,28 @@ def main():
         expect(row("UPPER SUBTOTAL (/63)")).to_contain_text("65 (+35)")
         expect(row("GRAND TOTAL")).to_have_text("GRAND TOTAL403")
         expect(page.locator("#gameover-summary")).to_contain_text("403 total points")
+        # Each scoring click consumes one AI hand, then the next human hand.
+        for human, ai, outcome in [(6,1,"PLAYER 1 wins."),(1,6,"AI wins."),(6,6,"Draw.")]:
+            page.get_by_role("button", name="MAIN MENU").click()
+            page.get_by_role("button", name="1P VS AI").click()
+            hand([human]*5)
+            page.get_by_role("button", name="START MATCH").click()
+            expect(page.locator("#ai-score")).to_have_text("AI: 0 points · 0/13 categories")
+            for turn, (label, _, _) in enumerate(scores, 1):
+                hand([ai]*5 + [human]*5)
+                row(label).press("Enter")
+                expect(page.locator("#ai-score")).to_contain_text(f"· {turn}/13 categories")
+            totals = {1:1270, 6:1370}
+            expect(page.locator("#gameover-summary")).to_have_text(
+                f"{outcome} PLAYER 1: {totals[human]} · AI: {totals[ai]}")
+
+        hand([1]*5)
+        page.get_by_role("button", name="NEW GAME").click()
+        # The computer keeps its pair of threes and rerolls the other three dice.
+        hand([3,3,2,1,6, 3,3,3, 2,2,2,2,2])
+        row("Aces").press("Enter")
+        expect(page.locator("#ai-score")).to_have_text("AI: 50 points · 1/13 categories")
+        expect(row("Twos")).to_contain_text("[10]")
         browser.close()
 
 

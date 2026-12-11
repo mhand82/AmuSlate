@@ -185,6 +185,7 @@ html, body {
         <button class="rail-btn dark" onclick="openModal('modal-quit')">QUIT GAME</button>
       </div>
       <div class="workspace">
+        <div id="ai-score" aria-live="polite" hidden></div>
         <div class="score-cols">
           <div class="sc-table" id="upper-table"></div>
           <div class="sc-table" id="lower-table"></div>
@@ -206,8 +207,8 @@ html, body {
             <div class="setup-col">
               <div class="opt-label">MODE & PLAYER NAME</div>
               <div class="opt-row">
-                <button class="pill-btn selected" onclick="selectOpt(this,'mode','solo')">1P SOLO</button>
-                <button class="pill-btn" onclick="selectOpt(this,'mode','ai')">1P VS AI</button>
+                <button class="pill-btn selected" data-mode="solo" onclick="selectOpt(this)">1P SOLO</button>
+                <button class="pill-btn" data-mode="ai" onclick="selectOpt(this)">1P VS AI</button>
               </div>
               <input class="name-input" id="p1-name-input" value="PLAYER 1">
             </div>
@@ -219,7 +220,7 @@ html, body {
         </div>
         <div class="modal-footer">
           <button class="btn" onclick="closeModal('modal-setup')">CANCEL</button>
-          <button class="btn primary" onclick="closeModal('modal-setup');startMatch()">START MATCH</button>
+          <button class="btn primary" onclick="closeModal('modal-setup');startMatch(true)">START MATCH</button>
         </div>
       </div>
     </div>
@@ -322,6 +323,10 @@ function addLog(text) {
 }
 
 function openModal(id) {
+  if (id === 'modal-setup') {
+    selectOpt(document.querySelector('[data-mode="' + mode + '"]'));
+    document.getElementById('p1-name-input').value = pName;
+  }
   triggerHaptic(1);
   document.getElementById(id).classList.add('active');
 }
@@ -382,9 +387,15 @@ function renderSuitSVG(suit, size=14) {
     const LOWER = ['3 of a Kind','4 of a Kind','Full House','Sm Straight','Lg Straight','Yahtzee','Chance'];
     let dice=[1,2,3,4,5], held=[false,false,false,false,false], rollsLeft=3, sheet={}, yahtzeeBonus=0, pName='PLAYER 1';
 
-    function selectOpt(btn,k,v){ btn.parentElement.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('selected')); btn.classList.add('selected'); }
-    function startMatch(){
-      pName=(document.getElementById('p1-name-input').value||'PLAYER 1').toUpperCase();
+    let mode='solo', aiSheet={}, aiBonus=0;
+    const categories = [...UPPER, ...LOWER];
+    function selectOpt(btn){ btn.parentElement.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('selected')); btn.classList.add('selected'); }
+    function startMatch(applySetup = false){
+      if (applySetup) {
+        mode = document.querySelector('[data-mode].selected').dataset.mode;
+        pName=(document.getElementById('p1-name-input').value||'PLAYER 1').toUpperCase();
+      }
+      aiSheet={}; aiBonus=0;
       sheet={}; logEntries=[]; yahtzeeBonus=0; rollsLeft=3; held=[false,false,false,false,false];
       rollDice();
     }
@@ -395,40 +406,64 @@ function renderSuitSVG(suit, size=14) {
       render();
     }
     function toggleHold(i){ if(rollsLeft===3) return; held[i]=!held[i]; triggerHaptic(1); render(); }
-    function calcScore(cat){
-      const sum=dice.reduce((a,b)=>a+b,0);
-      const cnt={}; dice.forEach(d=>cnt[d]=(cnt[d]||0)+1);
+    function calcScore(cat, hand = dice){
+      const sum=hand.reduce((a,b)=>a+b,0);
+      const cnt={}; hand.forEach(d=>cnt[d]=(cnt[d]||0)+1);
       const vals=Object.values(cnt);
       const idx=UPPER.indexOf(cat);
-      if(idx>=0) return dice.filter(d=>d===idx+1).reduce((a,b)=>a+b,0);
+      if(idx>=0) return hand.filter(d=>d===idx+1).reduce((a,b)=>a+b,0);
       if(cat==='3 of a Kind') return vals.some(v=>v>=3)?sum:0;
       if(cat==='4 of a Kind') return vals.some(v=>v>=4)?sum:0;
       if(cat==='Full House') return (vals.includes(3)&&vals.includes(2))?25:0;
-      const u=[...new Set(dice)].sort().join('');
+      const u=[...new Set(hand)].sort().join('');
       if(cat==='Sm Straight') return (u.includes('1234')||u.includes('2345')||u.includes('3456'))?30:0;
       if(cat==='Lg Straight') return (u==='12345'||u==='23456')?40:0;
       if(cat==='Yahtzee') return vals.includes(5)?50:0;
       return sum;
     }
+    function recordScore(card, category, hand, player) {
+      const bonus = card.Yahtzee === 50 && new Set(hand).size === 1 ? 100 : 0;
+      card[category] = calcScore(category, hand);
+      addLog(`${player} scored ${card[category]} in ${category}.` + (bonus ? ' +100 Yahtzee bonus.' : ''));
+      return bonus;
+    }
+    function computerTurn() {
+      const roll = () => 1 + Math.floor(Math.random()*6);
+      let hand = Array.from({length:5}, roll);
+      const open = categories.filter(cat => aiSheet[cat] === undefined);
+      for (let reroll=0; reroll<2; reroll++) {
+        if (new Set(hand).size === 1 || ['Lg Straight','Sm Straight','Full House'].some(
+          cat => open.includes(cat) && calcScore(cat,hand) > 0)) break;
+        const counts = Array(7).fill(0);
+        for (const face of hand) counts[face]++;
+        let keep = 1;
+        for (let face=2; face<=6; face++) if (counts[face] >= counts[keep]) keep = face;
+        hand = hand.map(face => face === keep ? face : roll());
+      }
+      const best = open.reduce((best, cat) => calcScore(cat,hand) > calcScore(best,hand) ? cat : best);
+      aiBonus += recordScore(aiSheet, best, hand, 'AI');
+    }
     function pickCategory(cat){
       if(sheet[cat]!==undefined || rollsLeft===3) return;
-      if (sheet.Yahtzee === 50 && new Set(dice).size === 1) yahtzeeBonus += 100;
-      sheet[cat]=calcScore(cat);
-      addLog(`${pName} scored ${sheet[cat]} in ${cat}.`);
+      yahtzeeBonus += recordScore(sheet, cat, dice, pName);
+      if (mode === 'ai') computerTurn();
       triggerHaptic(14);
       if(Object.keys(sheet).length===13){
         const tot=grandTotal();
         triggerHaptic(52);
-        document.getElementById('gameover-summary').textContent=`${pName} finished Yahtzee with ${tot} total points!`;
+        const opponent = grandTotal(aiSheet, aiBonus);
+        const outcome = tot === opponent ? 'Draw.' : tot > opponent ? pName + ' wins.' : 'AI wins.';
+        document.getElementById('gameover-summary').textContent = mode === 'ai'
+          ? `${outcome} ${pName}: ${tot} · AI: ${opponent}` : `${pName} finished Yahtzee with ${tot} total points!`;
         rollsLeft=0; render(); openModal('modal-gameover'); return;
       }
       rollsLeft=3; held=[false,false,false,false,false]; rollDice();
     }
-    function grandTotal(){
-      const up=UPPER.reduce((s,c)=>s+(sheet[c]||0),0);
+    function grandTotal(card = sheet, extra = yahtzeeBonus){
+      const up=UPPER.reduce((s,c)=>s+(card[c]||0),0);
       const bonus=up>=63?35:0;
-      const low=LOWER.reduce((s,c)=>s+(sheet[c]||0),0);
-      return up+bonus+low+yahtzeeBonus;
+      const low=LOWER.reduce((s,c)=>s+(card[c]||0),0);
+      return up+bonus+low+extra;
     }
     function scoreRow(category) {
       const locked = sheet[category] !== undefined;
@@ -437,6 +472,9 @@ function renderSuitSVG(suit, size=14) {
         onclick="pickCategory('${category}')"><span>${category}</span><span>${value}</span></button>`;
     }
     function render(){
+      const opponent = document.getElementById('ai-score');
+      opponent.hidden = mode !== 'ai';
+      if (!opponent.hidden) opponent.textContent = `AI: ${grandTotal(aiSheet,aiBonus)} points · ${Object.keys(aiSheet).length}/13 categories`;
       const upSum=UPPER.reduce((s,c)=>s+(sheet[c]||0),0);
       document.getElementById('upper-table').innerHTML =
         UPPER.map(scoreRow).join('') +
