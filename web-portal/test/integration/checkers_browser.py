@@ -70,6 +70,20 @@ def main():
             } finally { Math.random=random; }
         }""")
         assert choices == {"columns":[2,4,4],"unchanged":True}
+        # The third occurrence counts whole turns with the same side to move.
+        page.evaluate("""() => {
+            cb=Array.from({length:8},()=>Array(8).fill(''));
+            cb[0][1]='D'; cb[7][6]='L'; cturn='d'; cmode='2p';
+            chist=[]; clog=[]; csel=null; jumping=false; computeMoves(); render();
+        }""")
+        for _ in range(2):
+            for pair in ((1,5),(32,28),(5,1),(28,32)):
+                move(*pair)
+        expect(page.locator("#cEndTitle")).to_have_text("DRAW GAME!")
+        expect(page.locator("#cEndDesc")).to_contain_text("three times")
+        press("VIEW BOARD")
+        undo()
+        expect(page.locator("#turnTxt")).to_have_text("LIGHT TO MOVE")
         browser.close()
 
 

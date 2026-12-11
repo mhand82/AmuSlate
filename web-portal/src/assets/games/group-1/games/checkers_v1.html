@@ -339,8 +339,25 @@ function chooseLightMove(){
   }
   return best;
 }
+// Adjudicate WCDF 1.32.1/2 at the end of a complete turn. An advancing
+// man or a capture prevents any earlier position from recurring.
+function checkersDraw(){
+  let quietTurns=0, repeats=0;
+  for(let i=chist.length-1; i>=0 && chist[i].quiet; i--){
+    const previous=chist[i];
+    quietTurns++;
+    if(previous.cturn===cturn && previous.cb.every((row,r)=>row.every((piece,c)=>piece===cb[r][c]))){
+      if(++repeats===2) return 'The same position occurred three times.';
+    }
+    if(quietTurns===80) return 'Both sides played 40 turns without a capture or advancing a man.';
+  }
+  return null;
+}
 function applyChkMove(m){
-  if(!jumping) chist.push({cb:cb.map(r=>r.slice()), cturn, clog:clog.slice()});
+  if(!jumping){
+    const piece=cb[m.fr][m.fc];
+    chist.push({cb:cb.map(r=>r.slice()), cturn, clog:clog.slice(), quiet:!m.cap && piece===piece.toUpperCase()});
+  }
   const more=moveChecker(cb,m);
   clog.push(`${cturn.toUpperCase()}: ${sqNum(m.fr,m.fc)}${m.cap?'x':'-'}${sqNum(m.tr,m.tc)}`);
   AmuslateShell.pulse(14);
@@ -350,10 +367,13 @@ function applyChkMove(m){
     return;
   }
   jumping=false;
-  cturn=cturn==='d'?'l':'d'; csel=null; computeMoves(); render();
+  cturn=cturn==='d'?'l':'d'; csel=null; computeMoves();
+  const draw=cmoves.length ? checkersDraw() : null;
+  if(draw) cmoves=[];
+  render();
   if(!cmoves.length){
-    document.getElementById('cEndTitle').textContent=(cturn==='d'?'LIGHT':'DARK')+' WINS!';
-    document.getElementById('cEndDesc').textContent='No legal moves remaining.';
+    document.getElementById('cEndTitle').textContent=draw?'DRAW GAME!':(cturn==='d'?'LIGHT':'DARK')+' WINS!';
+    document.getElementById('cEndDesc').textContent=draw || 'No legal moves remaining.';
     AmuslateShell.pulse(52); AmuslateShell.openModal('endModal'); return;
   }
   if(cmode==='ai'&&cturn==='l') aiTimer=setTimeout(()=>{
