@@ -1,9 +1,10 @@
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const source = new URL('./src/', import.meta.url);
 const output = new URL('./dist/', import.meta.url);
 const read = (path) => readFile(new URL(path, source), 'utf8');
-const layout = await read('layout.html');
 const inviteOnly = process.env.AMUSLATE_PREVIEW_INVITE_ONLY === '1';
 const pages = [
   { file: 'index.html', title: 'Make room for play', description: 'Meet Amuslate, a portable E-ink tabletop game console, and explore its browser companion.' },
@@ -13,20 +14,9 @@ const pages = [
   { file: 'beta-invite.html', title: 'Accept a beta invitation', description: 'Set up your Amuslate beta account.' },
 ];
 
-await mkdir(output, { recursive: true });
-for (const page of pages) {
-  const content = await read(`pages/${page.file}`);
-  const html = layout.replace(/\{\{(\w+)\}\}/g, (_, key) => {
-    if (key === 'content') return content;
-    if (key === 'playerCurrent') return page.file === 'player.html' ? ' aria-current="page"' : '';
-    if (key === 'matchesCurrent') return page.file === 'matches.html' ? ' aria-current="page"' : '';
-    if (key === 'adminCurrent') return page.file === 'admin.html' ? ' aria-current="page"' : '';
-    return page[key];
-  });
-  await writeFile(new URL(page.file, output), html);
-}
-await cp(new URL('assets/', source), new URL('assets/', output), { recursive: true });
-console.log(`Built ${pages.length} pages in web-portal/dist.`);
+// A failed or misconfigured build must never leave a previous beta artifact
+// available for accidental upload. dist is generated, never an original export.
+await rm(output, { recursive: true, force: true });
 
 // Only public client configuration belongs in the static artifact.
 const origin = process.env.AMUSLATE_PREVIEW_AUTH_ORIGIN;
@@ -40,4 +30,27 @@ if (origin || key) {
   }
   services = { origin, key, ...(inviteOnly && { inviteOnly }) };
 }
-await writeFile(new URL('assets/preview-services.json', output), JSON.stringify(services));
+
+// Stage beside dist so that a successful rename publishes the complete build.
+const stagingPath = await mkdtemp(fileURLToPath(new URL('./.build-', import.meta.url)));
+const staging = pathToFileURL(stagingPath + '/');
+try {
+  const layout = await read('layout.html');
+  for (const page of pages) {
+    const content = await read(`pages/${page.file}`);
+    const html = layout.replace(/\{\{(\w+)\}\}/g, (_, key) => {
+      if (key === 'content') return content;
+      if (key === 'playerCurrent') return page.file === 'player.html' ? ' aria-current="page"' : '';
+      if (key === 'matchesCurrent') return page.file === 'matches.html' ? ' aria-current="page"' : '';
+      if (key === 'adminCurrent') return page.file === 'admin.html' ? ' aria-current="page"' : '';
+      return page[key];
+    });
+    await writeFile(new URL(page.file, staging), html);
+  }
+  await cp(new URL('assets/', source), new URL('assets/', staging), { recursive: true });
+  await writeFile(new URL('assets/preview-services.json', staging), JSON.stringify(services));
+  await rename(staging, output);
+} finally {
+  await rm(staging, { recursive: true, force: true });
+}
+console.log(`Built ${pages.length} pages in web-portal/dist.`);

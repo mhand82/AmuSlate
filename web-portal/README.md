@@ -30,7 +30,7 @@ Account-enabled builds use `AMUSLATE_PREVIEW_AUTH_ORIGIN` and `AMUSLATE_PREVIEW_
 
 Use a separate beta host and isolated account database. Protect the beta host with the tester email allowlist. In the beta account service, leave email/password sign-in enabled and disable public signup and anonymous sign-in. Apply the pinned match contracts and preview drafts in the order used by `test/integration/bootstrap.sh` **only in the isolated database**. Assign the owner through the existing trusted database operation for `private.preview_site_owner`.
 
-Build the site with `AMUSLATE_PREVIEW_AUTH_ORIGIN` and `AMUSLATE_PREVIEW_PUBLISHABLE_KEY` for the isolated service, plus `AMUSLATE_PREVIEW_INVITE_ONLY=1`. Serve `web-portal/dist/` over HTTPS. The beta option removes the general signup button. The account service enforces the signup restriction. The default CI artifact remains an offline preview.
+Build the site with `AMUSLATE_PREVIEW_AUTH_ORIGIN` and `AMUSLATE_PREVIEW_PUBLISHABLE_KEY` for the isolated service, plus `AMUSLATE_PREVIEW_INVITE_ONLY=1`. Serve `web-portal/dist/` over HTTPS. The beta option removes the general signup button. The account service enforces the signup restriction. The default CI artifact remains an offline preview. Each build removes the previous generated dist directory and publishes a complete replacement only on success; a failed build leaves no dist artifact. Do not run concurrent builds against the same checkout.
 
 From a trusted terminal, supply the following beta-only values through environment variables and run `node web-portal/scripts/beta-invite.mjs tester@example.com`.
 
