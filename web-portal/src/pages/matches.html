@@ -24,6 +24,12 @@
         <p id="turn-info"></p>
         <div id="online-board" role="group" aria-label="Drop a disc"></div>
         <button id="retry" class="button secondary-button">Reconnect to match</button>
+        <h4>Match messages</h4>
+        <ol id="messages" aria-label="Match messages"></ol>
+        <form id="send-message">
+          <label>Message <input name="body" maxlength="240" required autocomplete="off"></label>
+          <button class="button">Send</button>
+        </form>
       </article>
     </section>
     <form id="profile" class="sheet">

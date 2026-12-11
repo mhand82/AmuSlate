@@ -23,3 +23,4 @@ for draft in multiplayer_release_candidate match_seat_invariants match_bootstrap
   psql -Xq -v ON_ERROR_STOP=1 -f "review-drafts/$draft.sql"
 done
 psql -Xq -v ON_ERROR_STOP=1 -f ../../supabase/review-drafts/preview_connect_four_lobbies.sql
+psql -Xq -v ON_ERROR_STOP=1 -f ../../supabase/review-drafts/preview_match_messages.sql

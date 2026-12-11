@@ -4,16 +4,20 @@ const byId = id => document.getElementById(id);
 const status = byId('online-status');
 const credentials = byId('credentials');
 const profile = byId('profile');
+let pendingMessage;
 let config, session, client, match, registered = false, busy = false;
 
 function clearMatch() {
   match = null;
+  byId('messages').replaceChildren();
   byId('arena').hidden = true;
   byId('online-board').replaceChildren();
   byId('turn-info').textContent = '';
 }
 
 function signOut() {
+  pendingMessage = null;
+  byId('send-message').reset();
   session = null;
   credentials.reset();
   profile.reset();
@@ -40,9 +44,15 @@ function accepted(result) {
 async function task(work) {
   if (busy) return;
   busy = true;
+  byId('member').inert = true;
+  credentials.inert = true;
   try { await work(); }
   catch (error) { status.textContent = error.message; }
-  finally { busy = false; }
+  finally {
+    byId('member').inert = false;
+    credentials.inert = false;
+    busy = false;
+  }
 }
 
 async function auth(path, body, token) {
@@ -107,6 +117,16 @@ async function reconnect(id) {
       !Array.isArray(state?.board) || state.board.length !== 42 || !state.board.every(v => [0,1,2].includes(v))) {
     throw new Error('This match format is unavailable.');
   }
+  const messages = accepted(await client.messages(id));
+  if (pendingMessage?.matchId !== id) pendingMessage = null;
+  byId('send-message').elements.body.value = pendingMessage?.body ?? '';
+  for (const message of messages) {
+    const item = document.createElement('li');
+    item.textContent = (message.mine ? 'You' : 'Opponent') + ' · ' + (message.body ?? message.quick_reply_code);
+    byId('messages').append(item);
+  }
+  byId('send-message').hidden = snapshot.status !== 'active' ||
+    !snapshot.seats.some(s => s.seat_index !== snapshot.your_seat && s.status === 'active' && !s.is_ai);
   match = snapshot;
   const seat = index => snapshot.seats.find(s => s.seat_index === index)?.display_name ?? 'Player ' + (index + 1);
   byId('turn-info').textContent = snapshot.status === 'active' ? seat(snapshot.active_seat) + ' to play.'
@@ -166,6 +186,21 @@ credentials.onsubmit = event => {
     profile.hidden = true;
     await loadProfile();
     await list();
+  });
+};
+byId('send-message').onsubmit = event => {
+  event.preventDefault();
+  const input = event.currentTarget.elements.body;
+  task(async () => {
+    const body = input.value.trim();
+    if (!body) throw new Error('Enter a message.');
+    if (!pendingMessage || pendingMessage.body !== body || pendingMessage.matchId !== match.match_id) {
+      pendingMessage = { id: crypto.randomUUID(), matchId: match.match_id, body };
+    }
+    const ack = accepted(await client.sendMessage(match.match_id, pendingMessage.id, body));
+    if (ack !== pendingMessage.id) throw new Error('Could not confirm the message.');
+    pendingMessage = null;
+    await reconnect(match.match_id);
   });
 };
 byId('invite-form').onsubmit = event => {

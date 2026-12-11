@@ -67,6 +67,8 @@ def main():
             assert path.startswith("/rest/v1/rpc/")
             bearer = req.headers["authorization"].removeprefix("Bearer ")
             code, body = request(path.removeprefix("/rest/v1"), req.post_data_json, bearer)
+            if code >= 400:
+                print("Browser RPC", path, code, body.get("code"), flush=True)
             if path.endswith("/apply_authoritative_command"):
                 commands.append(req.post_data_json)
                 if len(commands) == 1 and code == 200:
@@ -114,6 +116,15 @@ def main():
         page.get_by_role("button", name="Refresh matches").click()
         assert rpc("get_my_account", {}, player)["username"] == "online_robin"
         page.get_by_role("button", name="Connect Four · active", exact=False).click()
+        page.get_by_label("Message", exact=True).fill("Ready to play?")
+        page.get_by_role("button", name="Send", exact=True).click()
+        expect(page.get_by_label("Match messages")).to_have_text("You · Ready to play?")
+        assert rpc("read_my_match_messages", args, console)[0]["body"] == "Ready to play?"
+        rpc("read_my_match_messages", args, other, status=403, code="42501")
+        reply = {**args, "p_message_id": str(uuid4()), "p_body": "Your move!"}
+        assert rpc("send_human_match_message", reply, console) == reply["p_message_id"]
+        assert rpc("send_human_match_message", reply, console) == reply["p_message_id"]
+        assert len(rpc("read_my_match_messages", args, player)) == 2
         page.get_by_role("button", name="Column 4, empty").click()
         expect(page.get_by_role("status")).to_contain_text("Could not confirm")
         snapshot = rpc("get_authoritative_match", args, console)
