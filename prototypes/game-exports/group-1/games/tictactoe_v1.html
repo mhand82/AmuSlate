@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amuslate Tic-Tac-Toe (v1)</title>
+  <style>
+/* Amuslate 800x480 4-Level Grayscale E-Ink Base Stylesheet */
+:root {
+  --ink-white: #FFFFFF;
+  --ink-light: #CCCCCC;
+  --ink-mid:   #666666;
+  --ink-dark:  #111111;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: var(--ink-light); color: var(--ink-dark);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex; align-items: center; justify-content: center;
+}
+#viewport-wrap {
+  width: 800px; height: 480px; transform-origin: center center;
+  background: var(--ink-white); border: 3px solid var(--ink-dark);
+  display: grid; grid-template-rows: 42px 1fr; overflow: hidden; position: relative;
+}
+#viewport-wrap.eink-flash { filter: invert(1); }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 10px; border-bottom: 2px solid var(--ink-dark);
+  background: var(--ink-white); font-weight: 700; font-size: 13px;
+}
+.tb-group { display: flex; align-items: center; gap: 8px; }
+.badge {
+  border: 2px solid var(--ink-dark); padding: 2px 7px; font-size: 11px;
+  background: var(--ink-light); font-weight: 800; letter-spacing: 0.3px;
+}
+.btn {
+  min-height: 36px; min-width: 44px; padding: 0 10px;
+  border: 2px solid var(--ink-dark); background: var(--ink-white); color: var(--ink-dark);
+  font-weight: 800; font-size: 12px; cursor: pointer; display: inline-flex;
+  align-items: center; justify-content: center; gap: 5px;
+}
+.btn:active, .btn.active { background: var(--ink-dark); color: var(--ink-white); }
+.btn.lg { min-height: 44px; font-size: 13px; padding: 0 14px; }
+.bat-box { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; }
+.bat-icon {
+  width: 24px; height: 12px; border: 2px solid var(--ink-dark); position: relative; padding: 1px;
+}
+.bat-icon::after {
+  content: ""; position: absolute; right: -4px; top: 2px; width: 2px; height: 4px; background: var(--ink-dark);
+}
+.bat-fill { height: 100%; width: 94%; background: var(--ink-dark); }
+.main-area { display: grid; grid-template-columns: 146px 1fr 186px; height: 438px; overflow: hidden; }
+.left-rail {
+  border-right: 2px solid var(--ink-dark); background: var(--ink-light);
+  padding: 8px; display: flex; flex-direction: column; gap: 7px;
+}
+.left-rail .btn { width: 100%; min-height: 44px; justify-content: flex-start; text-align: left; }
+.board-zone {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 6px; position: relative; background: var(--ink-white); overflow: hidden;
+}
+.right-hud {
+  border-left: 2px solid var(--ink-dark); padding: 8px;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+  background: var(--ink-white); font-size: 12px;
+}
+.hud-card { border: 2px solid var(--ink-dark); padding: 7px; background: var(--ink-white); }
+.hud-card.inverted { background: var(--ink-dark); color: var(--ink-white); }
+.hud-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; }
+.modal-backdrop {
+  position: absolute; inset: 42px 0 0 0; background: rgba(255,255,255,0.94);
+  display: none; align-items: center; justify-content: center; z-index: 30; padding: 12px;
+}
+.modal-backdrop.open { display: flex; }
+.modal-box {
+  width: 100%; max-width: 680px; border: 3px solid var(--ink-dark);
+  background: var(--ink-white); box-shadow: 5px 5px 0 var(--ink-dark);
+  padding: 12px; display: flex; flex-direction: column; gap: 10px;
+}
+.modal-hdr {
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 2px solid var(--ink-dark); padding-bottom: 6px; font-weight: 900; font-size: 15px;
+}
+.setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.opt-group { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.log-list {
+  max-height: 220px; overflow-y: auto; border: 2px solid var(--ink-dark);
+  padding: 6px; font-family: monospace; font-size: 12px; background: var(--ink-white);
+}
+.popout-dice {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  border: 3px solid var(--ink-dark); background: var(--ink-white);
+  box-shadow: 6px 6px 0 var(--ink-dark); padding: 12px 18px; z-index: 25;
+  display: none; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+}
+.popout-dice.open { display: flex; }
+
+
+.ttt-grid { display: grid; border: 3px solid var(--ink-dark); background: var(--ink-dark); gap: 3px; }
+.ttt-cell { background: var(--ink-white); display: flex; align-items: center; justify-content: center; font-weight: 900; cursor: pointer; position: relative; }
+.ttt-cell.win { background: var(--ink-dark); color: var(--ink-white); }
+.ttt-coord { position: absolute; top: 3px; left: 5px; font-size: 10px; font-weight: 700; opacity: 0.7; }
+
+  </style>
+</head>
+<body>
+  <div id="viewport-wrap">
+    <header class="topbar">
+      <div class="tb-group">
+        <span>AMUSLATE � TIC-TAC-TOE</span>
+        <span class="badge" id="mode-badge">v1</span>
+      </div>
+      <div class="tb-group">
+        <button class="btn active" id="haptics-toggle" type="button">HAPTICS: ON</button>
+        <button class="btn" id="refresh-btn" type="button">REFRESH</button>
+        <div class="bat-box" aria-label="Battery 94 percent">
+          <div class="bat-icon"><div class="bat-fill"></div></div>
+          <span>94%</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="main-area">
+      <aside class="left-rail">
+        <button class="btn" onclick="AmuslateShell.openModal('setupModal')">NEW / SETUP</button>
+        <button class="btn" onclick="renderTttLog();AmuslateShell.openModal('logModal')">MOVE LOG</button>
+        <button class="btn" onclick="AmuslateShell.openModal('undoModal')">UNDO MOVE</button>
+        <button class="btn" onclick="AmuslateShell.openModal('quitModal')">QUIT GAME</button>
+      </aside>
+      <main class="board-zone"><div id="tttBoard" class="ttt-grid"></div></main>
+      <aside class="right-hud">
+        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="tttTurn">X TO MOVE</div></div>
+        <div class="hud-card"><div class="hud-title">VARIANT</div><div id="tttVar">Classic 3x3</div></div>
+        <div class="hud-card"><div class="hud-title">SERIES SCORE</div><div id="tttSeries">X: 0 | O: 0 | D: 0</div></div>
+      </aside>
+    </div>
+    <div class="modal-backdrop open" id="setupModal">
+      <div class="modal-box">
+        <div class="modal-hdr"><span>TIC-TAC-TOE - SETUP</span><span>3x3 / 4x4 / MISERE</span></div>
+        <div class="setup-grid">
+          <div class="hud-card"><div class="hud-title">PLAY MODE</div>
+            <div class="opt-group">
+              <button class="btn lg active" id="tm-ai" onclick="setTMode('ai')">1P VS AI</button>
+              <button class="btn lg" id="tm-2p" onclick="setTMode('2p')">TWO-PLAYER</button>
+            </div>
+            <div class="hud-title" style="margin-top:8px;">VARIANT</div>
+            <div class="opt-group">
+              <button class="btn active" id="tv-3" onclick="setTVar('Classic 3x3')">CLASSIC 3x3</button>
+              <button class="btn" id="tv-4" onclick="setTVar('4x4 Grid')">4x4 GRID</button>
+              <button class="btn" id="tv-m" onclick="setTVar('Mis�re 3x3')">MISERE 3x3</button>
+            </div>
+          </div>
+          <div class="hud-card"><div class="hud-title">RULES</div>
+            <p style="font-size:12px;line-height:1.4;">Classic 3x3 (3-in-a-row wins), 4x4 Grid (4-in-a-row wins), or Mis�re 3x3 (avoid making 3-in-a-row!). Single-player has no AI difficulty selector.</p>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <button class="btn lg" onclick="AmuslateShell.closeModal('setupModal')">CANCEL</button>
+          <button class="btn lg active" onclick="startTtt()">START MATCH</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-backdrop" id="logModal"><div class="modal-box"><div class="modal-hdr"><span>TIC-TAC-TOE LOG</span><button class="btn" onclick="AmuslateShell.closeModal('logModal')">CLOSE</button></div><div class="log-list" id="tttLog"></div></div></div>
+    <div class="modal-backdrop" id="undoModal"><div class="modal-box"><div class="modal-hdr"><span>UNDO MOVE?</span></div><p>Remove last mark?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('undoModal')">CANCEL</button><button class="btn lg active" onclick="undoTtt()">CONFIRM</button></div></div></div>
+    <div class="modal-backdrop" id="quitModal"><div class="modal-box"><div class="modal-hdr"><span>QUIT GAME?</span></div><p>Return to setup?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('quitModal')">KEEP PLAYING</button><button class="btn lg active" onclick="AmuslateShell.closeModal('quitModal');AmuslateShell.openModal('setupModal')">QUIT</button></div></div></div>
+    <div class="modal-backdrop" id="endModal"><div class="modal-box"><div class="modal-hdr"><span id="tttEndTitle">ROUND OVER</span></div><p id="tttEndDesc"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('endModal');startTtt()">REMATCH</button><button class="btn lg active" onclick="AmuslateShell.closeModal('endModal');AmuslateShell.openModal('setupModal')">NEW SETUP</button></div></div></div>
+
+  </div>
+  <script>
+/* Amuslate Shared E-Ink Shell Controller */
+(function(){
+  window.AmuslateShell = {
+    hapticsOn: true,
+    init: function(gameTitle) {
+      const wrap = document.getElementById('viewport-wrap');
+      function fit() {
+        const sx = window.innerWidth / 800;
+        const sy = window.innerHeight / 480;
+        const s = Math.min(sx, sy, 1.35);
+        wrap.style.transform = 'scale(' + s.toFixed(4) + ')';
+      }
+      window.addEventListener('resize', fit);
+      fit();
+      const hapBtn = document.getElementById('haptics-toggle');
+      if (hapBtn) {
+        hapBtn.addEventListener('click', () => {
+          this.hapticsOn = !this.hapticsOn;
+          hapBtn.textContent = this.hapticsOn ? 'HAPTICS: ON' : 'HAPTICS: OFF';
+          hapBtn.classList.toggle('active', this.hapticsOn);
+          this.pulse(1);
+        });
+      }
+      const refBtn = document.getElementById('refresh-btn');
+      if (refBtn) {
+        refBtn.addEventListener('click', () => this.refreshScreen());
+      }
+    },
+    pulse: function(effectId) {
+      if (!this.hapticsOn) return;
+      if (navigator.vibrate) {
+        const ms = effectId === 47 ? [30, 30, 30] : effectId === 52 ? [60, 40, 80] : [18];
+        navigator.vibrate(ms);
+      }
+    },
+    refreshScreen: function() {
+      const wrap = document.getElementById('viewport-wrap');
+      if (!wrap) return;
+      wrap.classList.add('eink-flash');
+      setTimeout(() => wrap.classList.remove('eink-flash'), 120);
+    },
+    openModal: function(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('open');
+      this.pulse(1);
+    },
+    closeModal: function(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('open');
+      this.pulse(1);
+    }
+  };
+})();
+
+
+AmuslateShell.init('Tic-Tac-Toe');
+let tMode='ai', tVar='Classic 3x3', tSz=3, tb=[], tTurn='X', tHist=[], tWin=[], series={X:0,O:0,D:0};
+function setTMode(m){ tMode=m; document.getElementById('tm-ai').classList.toggle('active',m==='ai'); document.getElementById('tm-2p').classList.toggle('active',m==='2p'); }
+function setTVar(v){
+  tVar=v;
+  document.getElementById('tv-3').classList.toggle('active',v==='Classic 3x3');
+  document.getElementById('tv-4').classList.toggle('active',v==='4x4 Grid');
+  document.getElementById('tv-m').classList.toggle('active',v==='Mis�re 3x3');
+}
+function startTtt(){
+  tSz = tVar==='4x4 Grid' ? 4 : 3;
+  tb = Array.from({length:tSz},()=>Array(tSz).fill(''));
+  tTurn='X'; tHist=[]; tWin=[];
+  document.getElementById('tttVar').textContent=tVar;
+  AmuslateShell.closeModal('setupModal'); AmuslateShell.refreshScreen(); renderTtt();
+}
+function checkTttLine(b, mark){
+  const lines=[];
+  for(let i=0;i<tSz;i++){
+    lines.push(Array.from({length:tSz},(_,k)=>[i,k]));
+    lines.push(Array.from({length:tSz},(_,k)=>[k,i]));
+  }
+  lines.push(Array.from({length:tSz},(_,k)=>[k,k]));
+  lines.push(Array.from({length:tSz},(_,k)=>[k,tSz-1-k]));
+  for(const ln of lines) if(ln.every(([r,c])=>b[r][c]===mark)) return ln;
+  return null;
+}
+function playTtt(r,c){
+  if(tWin.length || (tMode==='ai'&&tTurn==='O')) return;
+  execTtt(r,c);
+}
+function execTtt(r,c){
+  if(tb[r][c]){ AmuslateShell.pulse(47); return; }
+  tb[r][c]=tTurn; tHist.push({r,c,m:tTurn});
+  AmuslateShell.pulse(14);
+  const ln=checkTttLine(tb,tTurn);
+  if(ln){
+    tWin=ln;
+    const winner = tVar==='Mis�re 3x3' ? (tTurn==='X'?'O':'X') : tTurn;
+    series[winner]++; renderTtt();
+    document.getElementById('tttEndTitle').textContent=winner+' WINS THE ROUND!';
+    document.getElementById('tttEndDesc').textContent=tVar==='Mis�re 3x3'?`${tTurn} completed 3-in-a-row in Mis�re mode!`:`${winner} connected ${tSz} in a row.`;
+    AmuslateShell.pulse(52); AmuslateShell.openModal('endModal'); return;
+  }
+  if(tHist.length===tSz*tSz){
+    series.D++; renderTtt();
+    document.getElementById('tttEndTitle').textContent='DRAW ROUND!';
+    document.getElementById('tttEndDesc').textContent='All cells filled with no winning line.';
+    AmuslateShell.openModal('endModal'); return;
+  }
+  tTurn = tTurn==='X'?'O':'X'; renderTtt();
+  if(tMode==='ai'&&tTurn==='O') setTimeout(aiTtt,200);
+}
+function aiTtt(){
+  const open=[];
+  for(let r=0;r<tSz;r++) for(let c=0;c<tSz;c++) if(!tb[r][c]) open.push([r,c]);
+  if(!open.length) return;
+  if(tVar==='Mis�re 3x3'){
+    const safe=open.filter(([r,c])=>{ tb[r][c]='O'; const bad=checkTttLine(tb,'O'); tb[r][c]=''; return !bad; });
+    const pick=(safe.length?safe:open)[0]; execTtt(pick[0],pick[1]); return;
+  }
+  for(const m of ['O','X']){
+    for(const [r,c] of open){ tb[r][c]=m; const w=checkTttLine(tb,m); tb[r][c]=''; if(w){ execTtt(r,c); return; } }
+  }
+  const pick=open[Math.floor(Math.random()*open.length)];
+  execTtt(pick[0],pick[1]);
+}
+function undoTtt(){ AmuslateShell.closeModal('undoModal'); if(!tHist.length)return; const l=tHist.pop(); tb[l.r][l.c]=''; tTurn=l.m; tWin=[]; renderTtt(); }
+function renderTttLog(){ document.getElementById('tttLog').innerHTML=tHist.length?tHist.map((x,i)=>`<div>${i+1}. ${x.m} -> ${'ABCD'[x.c]}${x.r+1}</div>`).join(''):'No moves yet.'; }
+function renderTtt(){
+  const b=document.getElementById('tttBoard'); b.innerHTML='';
+  const sz = tSz===3 ? 116 : 86;
+  b.style.gridTemplateColumns=`repeat(${tSz}, ${sz}px)`;
+  b.style.gridTemplateRows=`repeat(${tSz}, ${sz}px)`;
+  for(let r=0;r<tSz;r++) for(let c=0;c<tSz;c++){
+    const cell=document.createElement('div');
+    cell.className='ttt-cell'+(tWin.some(([wr,wc])=>wr===r&&wc===c)?' win':'');
+    cell.style.fontSize=(tSz===3?56:40)+'px';
+    cell.innerHTML=`<span class="ttt-coord">${'ABCD'[c]}${r+1}</span>${tb[r][c]}`;
+    cell.onclick=()=>playTtt(r,c);
+    b.appendChild(cell);
+  }
+  document.getElementById('tttTurn').textContent=tTurn+' TO MOVE';
+  document.getElementById('tttSeries').textContent=`X: ${series.X} | O: ${series.O} | D: ${series.D}`;
+}
+startTtt();
+AmuslateShell.openModal('setupModal');
+
+  </script>
+</body>
+</html>
