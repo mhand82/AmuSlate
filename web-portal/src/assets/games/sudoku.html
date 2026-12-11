@@ -522,7 +522,7 @@
     </main>
 
     <!-- Setup Modal -->
-    <div id="setup-modal" class="modal-backdrop active">
+    <div id="setup-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Sudoku setup">
       <div class="modal-card">
         <div class="modal-header">
           <span>Amuslate Sudoku • Puzzle Setup</span>
@@ -555,7 +555,7 @@
             </div>
             <div class="setup-actions">
               <button type="button" class="btn-action light" onclick="closeModal('setup-modal')">Cancel</button>
-              <button type="button" class="btn-action dark" onclick="startSudoku()">Start Sudoku</button>
+              <button type="button" class="btn-action dark" onclick="startSudoku(draft)">Start Sudoku</button>
             </div>
           </div>
           <div class="setup-right">
@@ -574,7 +574,7 @@
     </div>
 
     <!-- Quit Modal -->
-    <div id="quit-modal" class="modal-backdrop">
+    <div id="quit-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Quit Sudoku puzzle">
       <div class="modal-card dialog-card">
         <div class="modal-header">
           <span>Quit Sudoku Puzzle?</span>
@@ -591,7 +591,7 @@
     </div>
 
     <!-- End Modal -->
-    <div id="gameover-modal" class="modal-backdrop">
+    <div id="gameover-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="go-title">
       <div class="modal-card dialog-card">
         <div class="modal-header">
           <span id="go-header">Puzzle Finished</span>
@@ -643,17 +643,45 @@
     void fl.offsetWidth;
     fl.classList.add('active');
   }
+  let returnFocus;
+  const playRegions = document.querySelectorAll('#topbar, #workspace');
   function openModal(id) {
     haptic(12);
     if (id === 'setup-modal') {
       Object.assign(draft, cfg);
       renderOptions();
     }
-    document.getElementById(id).classList.add('active');
+    returnFocus = document.activeElement;
+    for (const region of playRegions) region.inert = true;
+    const modal = document.getElementById(id);
+    modal.classList.add('active');
+    modal.querySelector('button').focus();
   }
   function closeModal(id) {
     haptic(12);
-    document.getElementById(id).classList.remove('active');
+    const modal = document.getElementById(id);
+    if (!modal.classList.contains('active')) return;
+    modal.classList.remove('active');
+    for (const region of playRegions) region.inert = false;
+    (returnFocus?.isConnected && returnFocus !== document.body
+      ? returnFocus : document.querySelector('#left-rail .primary')).focus();
+  }
+
+  for (const modal of document.querySelectorAll('.modal-backdrop')) {
+    modal.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeModal(modal.id);
+      } else if (event.key === 'Tab') {
+        const buttons = modal.querySelectorAll('button:enabled');
+        const first = buttons[0], last = buttons[buttons.length - 1];
+        const target = event.shiftKey ? last : first;
+        if (document.activeElement === (event.shiftKey ? first : last)) {
+          event.preventDefault();
+          target.focus();
+        }
+      }
+    });
   }
 
   const BASE_SOLUTION = [
@@ -742,8 +770,8 @@
     return `${m}:${s}`;
   }
 
-  function startSudoku() {
-    Object.assign(cfg, draft);
+  function startSudoku(options = cfg) {
+    Object.assign(cfg, options);
     closeModal('setup-modal');
     generatePuzzle();
     finished = false;

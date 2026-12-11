@@ -45,6 +45,17 @@ def main():
         page.add_init_script("""let seed=3927;
             Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);""")
         page.goto(game.resolve().as_uri())
+        setup = page.locator("#setup-modal")
+        close_setup = setup.get_by_role("button", name="Close", exact=True)
+        expect(close_setup).to_be_focused(timeout=1000)
+        close_setup.press("Shift+Tab")
+        expect(setup.get_by_role("button", name="Start Sudoku")).to_be_focused()
+        page.keyboard.press("Tab")
+        expect(close_setup).to_be_focused()
+        page.keyboard.press("Escape")
+        new_setup = page.get_by_role("button", name="New / Setup", exact=False)
+        expect(new_setup).to_be_focused()
+        new_setup.press("Enter")
         masks, base = page.evaluate("[hardClues, BASE_SOLUTION.flat()]")
         for mask in masks:
             clues = [value if flag == "1" else 0 for value, flag in zip(base,mask)]
@@ -110,6 +121,10 @@ def main():
         expect(page.get_by_role("button", name="ON (MAX 3)", exact=True)).to_have_attribute("aria-pressed", "true")
         expect(page.get_by_role("button", name="∞", exact=True)).to_have_attribute("aria-pressed", "true")
         page.locator("#setup-modal").get_by_role("button", name="Close").click()
+        page.get_by_role("button", name="New / Setup", exact=False).click()
+        page.get_by_role("button", name="Hard", exact=True).click()
+        page.keyboard.press("Escape")
+        expect(page.get_by_role("button", name="New / Setup", exact=False)).to_be_focused()
         first = clues.index(0)
         answer = completions(clues)[0][first]
         cells.nth(first).click()
@@ -123,6 +138,20 @@ def main():
         expect(cells.nth(first)).to_have_text(str(wrong))
         page.get_by_role("button", name="Smart Hint", exact=False).click()
         expect(cells.nth(first)).to_have_text(str(wrong))
+        # Reopen the setup, start another limited round and abandon a pending change.
+        new_setup.click()
+        page.get_by_role("button", name="Start Sudoku").click()
+        new_setup.click()
+        page.get_by_role("button", name="Hard", exact=True).click()
+        page.keyboard.press("Escape")
+        clues = [int(v or 0) for v in cells.all_text_contents()]
+        first = clues.index(0)
+        answer = completions(clues)[0][first]
+        cells.nth(first).click()
+        for wrong in [d for d in range(1,10) if d != answer][:3]:
+            cells.nth(first).press(str(wrong))
+        page.get_by_role("button", name="New Board", exact=True).click()
+        assert cells.all_text_contents().count("") == 34
         browser.close()
 
 
