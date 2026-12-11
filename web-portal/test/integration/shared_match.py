@@ -70,7 +70,7 @@ def main():
         commands = []
         withheld_moves = []
         message_sends = []
-        lose_response = {"get_my_account"}
+        lose_response = {"get_my_account", "get_my_recovery_controls", "get_my_catalog_controls"}
         lose_request = set()
         page.on("pageerror", lambda error: errors.append(str(error)))
 
@@ -126,6 +126,8 @@ def main():
         page.get_by_label("Password").fill("fixture-password")
         page.get_by_role("button", name="Create account").click()
         expect(page.get_by_role("status")).to_contain_text("No Connect Four matches")
+        expect(page.locator("#device-controls")).to_contain_text("Console settings are unavailable")
+        expect(page.locator("#owner-catalog")).to_be_hidden()
         expect(page.get_by_role("button", name="Save profile")).to_be_hidden()
         page.get_by_role("button", name="Refresh player profile").click()
         expect(page.get_by_role("status")).to_have_text("Player profile reloaded.")
@@ -270,6 +272,10 @@ def main():
         rpc("get_authoritative_match", args, other, status=403, code="42501")
         rpc("get_authoritative_match", args, status=401, code="42501")
         page.get_by_role("button", name="Refresh matches").click()
+        lose_response.add("list_my_connect_four_lobbies")
+        page.get_by_role("button", name="Refresh matches").click()
+        expect(page.get_by_role("status")).to_have_text("Match list updated. Pending matches are unavailable.")
+        expect(page.locator("#lobby-warning")).to_be_visible()
         assert rpc("get_my_account", {}, player)["username"] == "online_robin"
         entry = page.get_by_role("button", name="Connect Four · active", exact=False)
         entry.focus()

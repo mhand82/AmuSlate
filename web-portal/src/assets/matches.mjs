@@ -122,7 +122,10 @@ async function list() {
   byId('older-matches').hidden = true;
   const pending = byId('lobbies');
   pending.replaceChildren();
-  for (const lobby of accepted(await client.lobbies())) {
+  const invitations = await client.lobbies();
+  const lobbies = invitations.status === 'retry' ? [] : accepted(invitations);
+  byId('lobby-warning').hidden = invitations.status !== 'retry';
+  for (const lobby of lobbies) {
     const item = document.createElement('li');
     item.textContent = 'Connect Four · ' + lobby.match_id.slice(0,8) + ' ';
     if (lobby.invited_by) item.append('Invitation from ' + lobby.invited_by + ' ');
@@ -177,6 +180,10 @@ async function appendMatchPage() {
   nextMatchPage = rows.length === matchPageSize
     ? {beforeCreatedAt: last.created_at, beforeMatchId: last.match_id} : null;
   byId('older-matches').hidden = !nextMatchPage;
+  if (!byId('lobby-warning').hidden) {
+    status.textContent = 'Match list updated. Pending matches are unavailable.';
+    return;
+  }
   status.textContent = matchList.children.length || byId('lobbies').children.length
     ? 'Your matches are up to date.' : 'No Connect Four matches in your latest matches.';
 }
@@ -277,9 +284,13 @@ async function reconnect(id) {
 async function loadOwnerControls() {
   const controls = byId('device-controls');
   controls.replaceChildren();
-  const devices = accepted(await client.recoveryControls());
-  if (!devices.length) controls.textContent = 'No paired consoles.';
-  for (const device of devices) {
+  const catalog = byId('catalog-controls');
+  catalog.replaceChildren();
+  byId('owner-catalog').hidden = true;
+  const result = await client.recoveryControls();
+  const devices = result.status === 'retry' ? null : accepted(result);
+  if (!devices?.length) controls.textContent = devices ? 'No paired consoles.' : 'Console settings are unavailable. Refresh consoles to try again.';
+  for (const device of devices ?? []) {
     const group = document.createElement('fieldset');
     const name = document.createElement('legend');
     name.textContent = device.name;
@@ -296,7 +307,11 @@ async function loadOwnerControls() {
       button.onclick = () => task(async () => {
         const result = await client.changeRecovery(device.id, value, device.version);
         if (!['refresh-device','retry'].includes(result.status)) accepted(result);
-        await loadOwnerControls();
+        const current = await loadOwnerControls();
+        if (!current) {
+          status.textContent = 'Refresh consoles to check the recovery settings.';
+          return;
+        }
         status.textContent = result.status === 'accepted' ? 'Console settings updated.' :
           'Console settings reloaded. Review their current state.';
       });
@@ -313,15 +328,14 @@ async function loadOwnerControls() {
       const result = await client.revokeDevicePairing(device.id);
       if (result.status !== 'retry' && accepted(result) !== true) throw new Error('Could not confirm unpairing.');
       const current = await loadOwnerControls();
-      status.textContent = current.some(row => row.id === device.id)
+      status.textContent = !current ? 'Refresh consoles to check whether this console is still paired.' : current.some(row => row.id === device.id)
         ? 'This console is still paired. Review its settings before trying again.' : 'Console unpaired.';
     });
     group.append(unpair);
     controls.append(group);
   }
-  const games = accepted(await client.catalogControls());
-  const catalog = byId('catalog-controls');
-  catalog.replaceChildren();
+  const availability = await client.catalogControls();
+  const games = availability.status === 'retry' ? null : accepted(availability);
   byId('owner-catalog').hidden = !Array.isArray(games);
   for (const game of games ?? []) {
     const button = document.createElement('button');
