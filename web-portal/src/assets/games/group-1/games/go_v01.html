@@ -20,7 +20,7 @@ html, body {
   display: flex; align-items: center; justify-content: center;
 }
 #viewport-wrap {
-  width: 800px; height: 480px; transform-origin: center center;
+  flex: none; width: 800px; height: 480px; transform-origin: center center;
   background: var(--ink-white); border: 3px solid var(--ink-dark);
   display: grid; grid-template-rows: 42px 1fr; overflow: hidden; position: relative;
 }
@@ -51,7 +51,7 @@ html, body {
   content: ""; position: absolute; right: -4px; top: 2px; width: 2px; height: 4px; background: var(--ink-dark);
 }
 .bat-fill { height: 100%; width: 94%; background: var(--ink-dark); }
-.main-area { display: grid; grid-template-columns: 146px 1fr 186px; height: 438px; overflow: hidden; }
+.main-area { display: grid; grid-template-columns: 146px 1fr 186px; min-height: 0; overflow: hidden; }
 .left-rail {
   border-right: 2px solid var(--ink-dark); background: var(--ink-light);
   padding: 8px; display: flex; flex-direction: column; gap: 7px;
@@ -187,8 +187,8 @@ html, body {
       function fit() {
         const sx = window.innerWidth / 800;
         const sy = window.innerHeight / 480;
-        const s = Math.min(sx, sy, 1.35);
-        wrap.style.transform = 'scale(' + s.toFixed(4) + ')';
+        const s = Math.min(sx, sy, 1);
+        wrap.style.transform = 'scale(' + s + ')';
       }
       window.addEventListener('resize', fit);
       fit();
