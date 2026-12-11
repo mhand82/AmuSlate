@@ -26,7 +26,7 @@ export function adaptGameHaptics(html, path) {
       "function toggleHaptics() { window.AmuslateHaptics.toggle(); }", path);
   } else throw new Error('Unknown game haptic family: ' + path);
   if (/navigator\.vibrate/.test(html)) throw new Error('Unadapted vibration hook in ' + path);
-  return once(html, /<head[^>]*>/gi,
+  return once(html, /<head\b[^>]*>/gi,
     '<head><style>#haptics-toggle[hidden],#haptics-btn[hidden],#btn-haptic-toggle[hidden]{display:none!important}' +
     'html[data-amuslate-feedback]::after{content:"";position:fixed;inset:0;border:2px solid #777;pointer-events:none;z-index:2147483647}</style>' +
     '<script src="' + script + '"></script>', path);
