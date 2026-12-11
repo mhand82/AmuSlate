@@ -2,7 +2,7 @@ name: Browser and console match contract
 on:
   push:
     branches: [preview/amuslate-website]
-    paths: ['supabase/review-drafts/preview_*.sql', 'web-portal/**', '.github/workflows/preview-shared-match.yml']
+    paths: ['firmware/test/host_match/**', 'supabase/review-drafts/preview_*.sql', 'web-portal/**', '.github/workflows/preview-shared-match.yml']
 permissions:
   contents: read
 jobs:
@@ -29,6 +29,20 @@ jobs:
         with:
           ref: 3e16ece48ccccca4b2c559875830f4fb863ca531
           path: reference
+      - name: Check out ArduinoJson 7.4.2 for the host firmware test
+        uses: actions/checkout@v4
+        with:
+          repository: bblanchon/ArduinoJson
+          ref: 733bc4ee82630c88c0a619a883cd3a206efae977
+          path: arduino-json
+      - name: Compile the reference console client with host storage and HTTP
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libmbedtls-dev libcurl4-openssl-dev
+          network=reference/firmware/src/network
+          g++ -std=c++17 -Wall -Wextra -Ifirmware/test/host_match/include -Iarduino-json/src -I"$network" \
+            firmware/test/host_match/host_match.cpp "$network/authoritative_match_client.cpp" "$network/online_identifiers.cpp" \
+            -lmbedcrypto -lcurl -o "$RUNNER_TEMP/amuslate-host-match"
       - uses: actions/setup-node@v4
         with:
           node-version: 24

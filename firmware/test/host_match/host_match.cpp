@@ -1,0 +1,70 @@
+// Host integration boundary for the unmodified firmware client. Use loopback PostgREST only.
+#include "authoritative_match_client.h"
+#include "supabase_https.h"
+#include <curl/curl.h>
+#include <iostream>
+
+namespace {
+bool loseResponse = false;
+
+size_t appendResponse(char* bytes, size_t size, size_t count, void* context) {
+    auto& response = *static_cast<std::string*>(context);
+    if (response.size() + size * count > 65536) return 0;
+    response.append(bytes, size * count);
+    return size * count;
+}
+}
+
+AmuslateHttps::Outcome AmuslateHttps::postJson(const char*, const char* path, const char*,
+        const char*, const char* bearer, const JsonDocument& body, int& status,
+        JsonDocument& payload, const char*) {
+    const std::string rpcPath(path);
+    if (rpcPath.rfind("/rest/v1/rpc/", 0) != 0) return Outcome::InvalidRequest;
+    const std::string url = "http://127.0.0.1:3106" + rpcPath.substr(8);
+    std::string request, response;
+    serializeJson(body, request);
+    const std::string authorization = std::string("Authorization: Bearer ") + bearer;
+    CURL* curl = curl_easy_init();
+    if (!curl) return Outcome::Unavailable;
+    curl_slist* headers = curl_slist_append(nullptr, "Content-Type: application/json");
+    headers = curl_slist_append(headers, authorization.c_str());
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_NOPROXY, "*");
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+    curl_easy_setopt(curl, CURLOPT_POSTFIELDS, request.c_str());
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, appendResponse);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 8L);
+    const CURLcode transfer = curl_easy_perform(curl);
+    long httpStatus = 0;
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &httpStatus);
+    curl_slist_free_all(headers);
+    curl_easy_cleanup(curl);
+    if (transfer != CURLE_OK || (loseResponse && httpStatus == 200)) return Outcome::Unavailable;
+    status = static_cast<int>(httpStatus);
+    return deserializeJson(payload, response) ? Outcome::Unavailable : Outcome::Response;
+}
+
+int main() {
+    JsonDocument input;
+    if (deserializeJson(input, std::cin)) return 1;
+    MatchSession session{input["account"].as<const char*>(), input["bearer"].as<const char*>()};
+    const char* match = input["match"].as<const char*>();
+    const std::string operation = input["operation"].as<std::string>();
+    AuthoritativeMatchClient client("http://127.0.0.1:3106", "fixture", "");
+    if (!client.beginOutbox()) return 2;
+    MatchRequestResult result;
+    if (operation == "snapshot") client.snapshot(session, match, result);
+    else if (operation == "retry") client.retry(session, match, result);
+    else if (operation == "move") {
+        loseResponse = input["loseResponse"] | false;
+        client.submit(session, match, MatchAction::Move, input["version"], input["column"], result);
+    } else return 3;
+    JsonDocument output;
+    output["accepted"] = result.status == MatchRequestStatus::Accepted;
+    output["retry"] = result.status == MatchRequestStatus::RetrySameAction;
+    output["cleared"] = result.outboxCleared;
+    output["action"] = result.actionId;
+    output["data"] = result.payload;
+    serializeJson(output, std::cout);
+}

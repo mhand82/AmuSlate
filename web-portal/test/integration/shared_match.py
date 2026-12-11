@@ -3,6 +3,8 @@ import json
 import os
 import shutil
 import sys
+import subprocess
+from tempfile import TemporaryDirectory
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -163,11 +165,24 @@ def main():
         assert len(rpc("read_my_match_messages", args, player)) == 2
         page.get_by_role("button", name="Column 4, empty").click()
         expect(page.get_by_role("status")).to_contain_text("Could not confirm")
-        snapshot = rpc("get_authoritative_match", args, console)
-        assert snapshot["version"] == 4 and snapshot["public_state"]["board"][3] == 1
-        # Identical RPC envelope to AuthoritativeMatchClient::retry on the ESP32.
-        move = {**args, "p_action_id": str(uuid4()), "p_expected_version": 4, "p_command": {"column": 3}}
-        assert rpc("apply_authoritative_command", move, console)["version"] == 5
+        with TemporaryDirectory() as flash:
+            def firmware(operation, **fields):
+                result = subprocess.run([Path(os.environ["RUNNER_TEMP"]) / "amuslate-host-match"],
+                    input=json.dumps({"account": second, "bearer": console, "match": match,
+                                      "operation": operation, **fields}),
+                    cwd=flash, text=True, capture_output=True, check=True, timeout=15)
+                return json.loads(result.stdout)
+
+            observed = firmware("snapshot")
+            assert observed["accepted"]
+            snapshot = observed["data"]
+            assert snapshot["version"] == 4 and snapshot["public_state"]["board"][3] == 1
+            interrupted = firmware("move", version=4, column=3, loseResponse=True)
+            assert interrupted["retry"] and not interrupted["cleared"]
+            # A new firmware process remounts its outbox and reuses exactly the staged action.
+            replay = firmware("retry")
+            assert replay["accepted"] and replay["cleared"] and replay["action"] == interrupted["action"]
+            assert replay["data"]["version"] == 5
         page.reload()
         login()
         page.get_by_role("button", name="Connect Four · active", exact=False).click()
