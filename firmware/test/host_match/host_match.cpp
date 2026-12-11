@@ -52,10 +52,10 @@ AmuslateHttps::Outcome AmuslateHttps::postJson(const char*, const char* path, co
     return Outcome::Response;
 }
 
-int runDeviceSession();
+int runDeviceSession(bool& loseResponse);
 
 int main(int argc, char** argv) {
-    if (argc == 2 && std::string(argv[1]) == "--device") return runDeviceSession();
+    if (argc == 2 && std::string(argv[1]) == "--device") return runDeviceSession(loseResponse);
     JsonDocument input;
     if (deserializeJson(input, std::cin)) return 1;
     MatchSession session{input["account"].as<const char*>(), input["bearer"].as<const char*>()};

@@ -27,7 +27,7 @@ public:
 };
 }
 
-int runDeviceSession() {
+int runDeviceSession(bool& loseResponse) {
     MemoryStore store;
     DevicePairingClient device("http://127.0.0.1:3107", "fixture", "", store);
     std::string line;
@@ -35,9 +35,12 @@ int runDeviceSession() {
         JsonDocument input, output;
         if (deserializeJson(input, line)) return 1;
         const auto op = input["operation"].as<std::string>();
-        if (op == "begin" || op == "poll") {
+        loseResponse = input["loseResponse"] | false;
+        if (op == "begin" || op == "retryBegin" || op == "poll") {
             const auto result = op == "begin"
-                ? device.begin(input["uid"], input["setupKey"]) : device.poll();
+                ? device.begin(input["uid"], input["setupKey"])
+                : op == "retryBegin" ? device.retryBegin() : device.poll();
+            output["retry"] = result.status == DevicePairingStatus::Retry;
             output["pending"] = result.status == DevicePairingStatus::Pending;
             output["paired"] = result.status == DevicePairingStatus::Paired;
             output["device"] = result.deviceId;

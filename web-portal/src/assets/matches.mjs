@@ -564,11 +564,15 @@ byId('pair-form').onsubmit = event => {
   event.preventDefault();
   const form = event.currentTarget;
   task(async () => {
-    const result = await client.confirmDevicePairing({
+    const claim = {
       hardwareUid: form.elements.uid.value.trim(),
       displayCode: form.elements.code.value.trim(),
       friendlyName: form.elements.nickname.value.trim() || null,
-    });
+    };
+    let result = await client.confirmDevicePairing(claim);
+    // The server returns the original receipt for the same owner and pairing attempt.
+    if (result.status === 'retry') result = await client.confirmDevicePairing(claim);
+    if (result.status === 'retry') throw new Error('Pairing is unconfirmed. Try the same console ID and code again.');
     if (result.status === 'invalid-request') throw new Error('Check the console ID and the 16-digit hexadecimal pairing code.');
     if (accepted(result)?.state !== 'paired') throw new Error('Could not confirm pairing. Refresh your consoles.');
     form.reset();

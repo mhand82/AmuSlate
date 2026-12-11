@@ -143,16 +143,26 @@ def main():
             return hashlib.sha256(value.encode()).hexdigest()
         sql(f"insert into private.device_pairing_enrollments values ('{device}',"
             f"'{digest(setup_key)}',now()+interval '1 hour')")
-        opened = device_command("begin", uid="preview-device", setupKey=setup_key)
+        interrupted = device_command("begin", uid="preview-device", setupKey=setup_key, loseResponse=True)
+        assert interrupted["retry"]
+        attempt_id = sql(f"select attempt_id from private.device_pairing_attempts where device_id='{device}'")
+        opened = device_command("retryBegin")
+        assert sql(f"select attempt_id from private.device_pairing_attempts where device_id='{device}'") == attempt_id
         assert opened["pending"] and opened["device"] == device
-        assert device_command("poll")["pending"]
+        pending = device_command("poll")
+        assert pending["pending"] and pending["code"] == opened["code"]
         page.get_by_text("Pair a console", exact=True).click()
         page.get_by_label("Console ID").fill("preview-device")
         page.get_by_label("Pairing code").fill(opened["code"])
         page.get_by_label("Console name (optional)").fill("Kitchen console")
+        lose_response.add("confirm_device_pairing")
         page.get_by_role("button", name="Pair console", exact=True).click()
         expect(page.get_by_role("status")).to_have_text("Console paired.")
         expect(page.get_by_role("group", name="Kitchen console")).to_contain_text("Recovery location off.")
+        rpc("confirm_device_pairing", {"p_hardware_uid":"preview-device", "p_display_code":opened["code"]},
+            console, status=403, code="42501")
+        assert sql(f"select count(*) from public.device_audit_events where device_id='{device}' and action='claimed'") == "1"
+        assert device_command("poll", loseResponse=True)["retry"]
         paired = device_command("poll")
         assert paired["paired"] and paired["device"] == device and "code" not in paired
 
