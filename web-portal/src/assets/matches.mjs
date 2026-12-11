@@ -32,6 +32,8 @@ function signOut() {
   byId('catalog-controls').replaceChildren();
   byId('owner-catalog').hidden = true;
   byId('invite-form').reset();
+  byId('pair-form').reset();
+  byId('pair-console').open = false;
   byId('lobbies').replaceChildren();
   registered = false;
   clearMatch();
@@ -240,6 +242,15 @@ async function loadOwnerControls() {
     if (device.consent && !device.requested) action('Request location on next wake', 'once');
     if (device.consent && !device.lost) action('Mark lost', 'lost');
     if (device.lost || device.requested) action(device.lost ? 'Mark found' : 'Cancel location request', 'found');
+    const unpair = document.createElement('button');
+    unpair.textContent = 'Unpair console';
+    unpair.onclick = () => task(async () => {
+      if (!confirm('Unpair ' + device.name + ' from your account and turn off its recovery location?')) return;
+      if (accepted(await client.revokeDevicePairing(device.id)) !== true) throw new Error('Could not confirm unpairing.');
+      await loadOwnerControls();
+      status.textContent = 'Console unpaired.';
+    });
+    group.append(unpair);
     controls.append(group);
   }
   const games = accepted(await client.catalogControls());
@@ -387,6 +398,23 @@ async function leaveMatch(kind) {
 byId('quit-match').onclick = () => task(() => leaveMatch('quit'));
 byId('end-match').onclick = () => task(() => leaveMatch('cancel'));
 byId('resume').onclick = () => task(() => reconnect(previousMatch()));
+byId('pair-form').onsubmit = event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  task(async () => {
+    const result = await client.confirmDevicePairing({
+      hardwareUid: form.elements.uid.value.trim(),
+      displayCode: form.elements.code.value.trim(),
+      friendlyName: form.elements.nickname.value.trim() || null,
+    });
+    if (result.status === 'invalid-request') throw new Error('Check the console ID and the 16-digit hexadecimal pairing code.');
+    if (accepted(result)?.state !== 'paired') throw new Error('Could not confirm pairing. Refresh your consoles.');
+    form.reset();
+    byId('pair-console').open = false;
+    await loadOwnerControls();
+    status.textContent = 'Console paired.';
+  });
+};
 byId('refresh-devices').onclick = () => task(loadOwnerControls);
 byId('older-matches').onclick = () => task(appendMatchPage);
 byId('refresh').onclick = () => task(list);

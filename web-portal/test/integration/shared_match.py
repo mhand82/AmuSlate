@@ -1,4 +1,6 @@
 """One Chromium player and one firmware-format HTTP player share a disposable SQL match."""
+import hashlib
+import secrets
 import json
 import os
 import shutil
@@ -111,8 +113,25 @@ def main():
         assert code == 200
         player = json.loads(raw)["access_token"]
         first = json.loads(raw)["user"]["id"]
-        device = sql(f"insert into public.devices(hardware_uid,friendly_name,owner_id) "
-                     f"values('preview-device','Kitchen console','{first}') returning id")
+        # Start the existing device contract in the disposable database. Only the
+        # displayed code reaches the browser, through the normal confirmation form.
+        device = sql("insert into public.devices(hardware_uid,friendly_name) "
+                     "values('preview-device','Unpaired console') returning id")
+        setup_key = secrets.token_hex(32)
+        display_code = secrets.token_hex(8)
+        def digest(value):
+            return hashlib.sha256(value.encode()).hexdigest()
+        sql(f"insert into private.device_pairing_enrollments values ('{device}',"
+            f"'{digest(setup_key)}',now()+interval '1 hour')")
+        sql(f"select public.begin_device_pairing('preview-device','{setup_key}','{uuid4()}',"
+            f"'{digest(display_code)}','{secrets.token_hex(32)}','{secrets.token_hex(32)}')")
+        page.get_by_text("Pair a console", exact=True).click()
+        page.get_by_label("Console ID").fill("preview-device")
+        page.get_by_label("Pairing code").fill(display_code)
+        page.get_by_label("Console name (optional)").fill("Kitchen console")
+        page.get_by_role("button", name="Pair console", exact=True).click()
+        expect(page.get_by_role("status")).to_have_text("Console paired.")
+        expect(page.get_by_role("group", name="Kitchen console")).to_contain_text("Recovery location off.")
         assert rpc("get_my_catalog_controls", {}, player) is None
         edit_catalog = {"p_game_id": "connect_four", "p_active": False}
         rpc("set_catalog_game_active", edit_catalog, player, status=403, code="42501")
@@ -320,6 +339,16 @@ def main():
         expect(older).to_be_hidden()
         entries.last.click()
         expect(page.locator("#turn-info")).to_have_text("online_robin wins.")
+        rpc("revoke_device_pairing", {"p_device_id": device}, console, status=403, code="42501")
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        kitchen.get_by_role("button", name="Unpair console").click()
+        expect(kitchen).to_be_visible()
+        page.once("dialog", lambda dialog: dialog.accept())
+        kitchen.get_by_role("button", name="Unpair console").click()
+        expect(page.get_by_role("status")).to_have_text("Console unpaired.")
+        assert rpc("get_my_recovery_controls", {}, player) == []
+        assert sql(f"select count(*) from public.devices where id='{device}' and "
+                   "owner_id is null and credential_hash is null and not location_tracking_enabled") == "1"
         page.get_by_role("button", name="Sign out").click()
         expect(page.get_by_label("Password")).to_be_visible()
         expect(page.get_by_label("Drop a disc")).to_be_hidden()

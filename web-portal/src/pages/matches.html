@@ -47,6 +47,16 @@
       <h2 id="device-heading">My consoles</h2>
       <button id="refresh-devices" class="button secondary-button">Refresh consoles</button>
       <div id="device-controls"></div>
+      <details id="pair-console">
+        <summary>Pair a console</summary>
+        <form id="pair-form">
+          <p>Enter the console ID and pairing code from your console.</p>
+          <label>Console ID <input name="uid" required minlength="4" maxlength="128" autocomplete="off" spellcheck="false"></label>
+          <label>Pairing code <input name="code" required minlength="16" maxlength="24" autocomplete="off" spellcheck="false"></label>
+          <label>Console name (optional) <input name="nickname" maxlength="64" autocomplete="off"></label>
+          <button class="button">Pair console</button>
+        </form>
+      </details>
     </section>
     <section class="sheet" id="owner-catalog" hidden>
       <h2>Catalog administration</h2>
