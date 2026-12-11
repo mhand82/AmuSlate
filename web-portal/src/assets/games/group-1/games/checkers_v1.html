@@ -109,7 +109,15 @@ html, body {
 .piece.d { background: var(--ink-dark); color: var(--ink-white); }
 .piece.l { background: var(--ink-white); color: var(--ink-dark); }
 
+.csq.dark { border: 0; padding: 0; }
+.csq:focus-visible { outline: 3px dashed var(--ink-dark); outline-offset: -4px; }
+@media (max-width: 700px) {
+  .chk-grid { width: min(390px, 100%); aspect-ratio: 1; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); }
+  .csq { width: 100%; height: 100%; }
+  .piece { width: 72%; height: 72%; }
+}
   </style>
+  <link rel="stylesheet" href="../phone.css">
 </head>
 <body>
   <div id="viewport-wrap">
@@ -138,7 +146,7 @@ html, body {
       </aside>
       <main class="board-zone"><div id="chkBoard" class="chk-grid"></div></main>
       <aside class="right-hud">
-        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="turnTxt">DARK TO MOVE</div></div>
+        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="turnTxt" role="status">DARK TO MOVE</div></div>
         <div class="hud-card"><div class="hud-title">MODE</div><div id="modeTxt">1P vs AI (Intermediate)</div></div>
         <div class="hud-card"><div class="hud-title">PIECES</div><div id="countTxt">DARK: 12 | LIGHT: 12</div></div>
         <div class="hud-card"><div class="hud-title">RULES</div><div>Mandatory jumps & King promotion</div></div>
@@ -174,7 +182,7 @@ html, body {
     <div class="modal-backdrop" id="logModal"><div class="modal-box"><div class="modal-hdr"><span>1–32 MOVE LOG</span><button class="btn" onclick="AmuslateShell.closeModal('logModal')">CLOSE</button></div><div class="log-list" id="cLog"></div></div></div>
     <div class="modal-backdrop" id="undoModal"><div class="modal-box"><div class="modal-hdr"><span>UNDO MOVE?</span></div><p>Revert last move?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('undoModal')">CANCEL</button><button class="btn lg active" onclick="undoChk()">CONFIRM</button></div></div></div>
     <div class="modal-backdrop" id="quitModal"><div class="modal-box"><div class="modal-hdr"><span>QUIT MATCH?</span></div><p>Return to Checkers setup?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('quitModal')">KEEP PLAYING</button><button class="btn lg active" onclick="AmuslateShell.closeModal('quitModal');AmuslateShell.openModal('setupModal')">QUIT</button></div></div></div>
-    <div class="modal-backdrop" id="endModal"><div class="modal-box"><div class="modal-hdr"><span id="cEndTitle">GAME OVER</span></div><p id="cEndDesc"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('endModal');AmuslateShell.openModal('setupModal')">NEW GAME</button><button class="btn lg active" onclick="AmuslateShell.closeModal('endModal')">MAIN MENU</button></div></div></div>
+    <div class="modal-backdrop" id="endModal"><div class="modal-box"><div class="modal-hdr"><span id="cEndTitle">GAME OVER</span></div><p id="cEndDesc"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('endModal');AmuslateShell.openModal('setupModal')">NEW GAME</button><button class="btn lg active" onclick="AmuslateShell.closeModal('endModal')">VIEW BOARD</button></div></div></div>
 
   </div>
   <script>
@@ -235,17 +243,20 @@ html, body {
 
 AmuslateShell.init('Checkers');
 let cb=[], cturn='d', csel=null, cmoves=[], cmode='ai', csub='Intermediate', flipped=false, chist=[], clog=[];
+let setupMode=cmode, setupDifficulty=csub, aiTimer, jumping=false;
 function setCMode(m){
-  cmode=m;
+  setupMode=m;
   document.getElementById('cm-ai').classList.toggle('active',m==='ai');
   document.getElementById('cm-2p').classList.toggle('active',m==='2p');
   const box=document.getElementById('cSubOpts');
-  if(m==='ai'){csub='Intermediate';box.innerHTML=['Beginner','Intermediate','Pro','Master'].map(d=>`<button class="btn ${d===csub?'active':''}" onclick="setCSub('${d}',this)">${d.toUpperCase()}</button>`).join('');}
-  else{csub='Single Screen';box.innerHTML=['Single Screen'].map(d=>`<button class="btn ${d===csub?'active':''}" onclick="setCSub('${d}',this)">${d.toUpperCase()}</button>`).join('');}
+  if(m==='ai'){setupDifficulty='Intermediate';box.innerHTML=['Beginner','Intermediate','Pro','Master'].map(d=>`<button class="btn ${d===setupDifficulty?'active':''}" onclick="setCSub('${d}',this)">${d.toUpperCase()}</button>`).join('');}
+  else{setupDifficulty='Single Screen';box.innerHTML=['Single Screen'].map(d=>`<button class="btn ${d===setupDifficulty?'active':''}" onclick="setCSub('${d}',this)">${d.toUpperCase()}</button>`).join('');}
 }
-function setCSub(s,el){csub=s;el.parentElement.querySelectorAll('.btn').forEach(b=>b.classList.remove('active'));el.classList.add('active');}
+function setCSub(s,el){setupDifficulty=s;el.parentElement.querySelectorAll('.btn').forEach(b=>b.classList.remove('active'));el.classList.add('active');}
 function sqNum(r,c){ return Math.floor((r*8+c)/2)+1; }
 function initCheckers(){
+  clearTimeout(aiTimer);
+  cmode=setupMode; csub=setupDifficulty; jumping=false;
   cb=Array.from({length:8},()=>Array(8).fill(''));
   for(let r=0;r<3;r++) for(let c=0;c<8;c++) if((r+c)%2===1) cb[r][c]='l';
   for(let r=5;r<8;r++) for(let c=0;c<8;c++) if((r+c)%2===1) cb[r][c]='d';
@@ -277,7 +288,7 @@ function computeMoves(){
   cmoves = allJ.length ? allJ : allS;
 }
 function applyChkMove(m){
-  chist.push({cb:cb.map(r=>r.slice()), cturn, clog:clog.slice()});
+  if(!jumping) chist.push({cb:cb.map(r=>r.slice()), cturn, clog:clog.slice()});
   const p=cb[m.fr][m.fc]; cb[m.tr][m.tc]=p; cb[m.fr][m.fc]='';
   if(m.cap) cb[m.cap[0]][m.cap[1]]='';
   let promoted=false;
@@ -287,15 +298,16 @@ function applyChkMove(m){
   AmuslateShell.pulse(14);
   if(m.cap && !promoted){
     const more=pieceMoves(cb,m.tr,m.tc).jumps;
-    if(more.length){ csel=[m.tr,m.tc]; cmoves=more; render(); if(cmode==='ai'&&cturn==='l') setTimeout(()=>applyChkMove(more[0]),240); return; }
+    if(more.length){ jumping=true; csel=[m.tr,m.tc]; cmoves=more; render(); if(cmode==='ai'&&cturn==='l') aiTimer=setTimeout(()=>applyChkMove(more[0]),240); return; }
   }
+  jumping=false;
   cturn=cturn==='d'?'l':'d'; csel=null; computeMoves(); render();
   if(!cmoves.length){
     document.getElementById('cEndTitle').textContent=(cturn==='d'?'LIGHT':'DARK')+' WINS!';
     document.getElementById('cEndDesc').textContent='No legal moves remaining.';
     AmuslateShell.pulse(52); AmuslateShell.openModal('endModal'); return;
   }
-  if(cmode==='ai'&&cturn==='l') setTimeout(()=>{
+  if(cmode==='ai'&&cturn==='l') aiTimer=setTimeout(()=>{
     const pick=cmoves[Math.floor(Math.random()*cmoves.length)];
     applyChkMove(pick);
   },250);
@@ -306,13 +318,17 @@ function clickChk(r,c){
   if(mv){applyChkMove(mv);return;}
   if(cb[r][c]&&cb[r][c].toLowerCase()===cturn&&cmoves.some(m=>m.fr===r&&m.fc===c)){
     csel=[r,c]; AmuslateShell.pulse(1);
-  } else { csel=null; }
+  } else if(!jumping) { csel=null; }
   render();
 }
 function undoChk(){
   AmuslateShell.closeModal('undoModal');
   if(!chist.length) return;
-  const p=chist.pop(); cb=p.cb; cturn=p.cturn; clog=p.clog; csel=null; computeMoves(); render();
+  clearTimeout(aiTimer);
+  let previous=chist.pop();
+  if(cmode==='ai' && previous.cturn==='l' && chist.length) previous=chist.pop();
+  cb=previous.cb; cturn=previous.cturn; clog=previous.clog;
+  jumping=false; csel=null; computeMoves(); render();
 }
 function renderLog(){ document.getElementById('cLog').innerHTML=clog.length?clog.map((x,i)=>`<div>${i+1}. ${x}</div>`).join(''):'No moves yet.'; }
 function render(){
@@ -321,13 +337,19 @@ function render(){
   for(let r=0;r<8;r++) for(let c=0;c<8;c++){ if(cb[r][c].toLowerCase()==='d')dc++; if(cb[r][c].toLowerCase()==='l')lc++; }
   for(let vr=0;vr<8;vr++) for(let vc=0;vc<8;vc++){
     const r=flipped?7-vr:vr, c=flipped?7-vc:vc;
-    const sq=document.createElement('div');
     const dark=(r+c)%2===1;
+    const sq=document.createElement(dark?'button':'div');
     sq.className='csq '+(dark?'dark':'light');
     if(csel&&csel[0]===r&&csel[1]===c) sq.classList.add('sel');
     if(csel&&cmoves.some(m=>m.fr===csel[0]&&m.fc===csel[1]&&m.tr===r&&m.tc===c)) sq.classList.add('hint');
     if(dark){ const n=document.createElement('span'); n.className='sq-num'; n.textContent=sqNum(r,c); sq.appendChild(n); }
     const p=cb[r][c];
+    if(dark){
+      const side=p.toLowerCase()==='d'?'dark':'light';
+      const occupant=p ? side+' '+(p===p.toUpperCase()?'king':'man') : 'empty';
+      sq.setAttribute('aria-label', 'Square '+sqNum(r,c)+', '+occupant);
+      sq.disabled=!cmoves.length || (cmode==='ai' && cturn==='l');
+    }
     if(p){
       const pc=document.createElement('div');
       pc.className='piece '+p.toLowerCase();
@@ -337,7 +359,7 @@ function render(){
     sq.onclick=()=>clickChk(r,c);
     g.appendChild(sq);
   }
-  document.getElementById('turnTxt').textContent=(cturn==='d'?'DARK':'LIGHT')+' TO MOVE';
+  document.getElementById('turnTxt').textContent=cmoves.length ? (cturn==='d'?'DARK':'LIGHT')+' TO MOVE' : 'GAME OVER';
   document.getElementById('countTxt').textContent=`DARK: ${dc} | LIGHT: ${lc}`;
 }
 initCheckers();
