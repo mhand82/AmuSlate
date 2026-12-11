@@ -116,7 +116,7 @@ html, body {
   <div id="viewport-wrap">
     <header class="topbar">
       <div class="tb-group">
-        <span>AMUSLATE � DOTS AND BOXES</span>
+        <span>AMUSLATE · DOTS AND BOXES</span>
         <span class="badge" id="mode-badge">v1</span>
       </div>
       <div class="tb-group">
@@ -140,12 +140,12 @@ html, body {
       <aside class="right-hud">
         <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="dabTurn">P1 TO DRAW</div></div>
         <div class="hud-card"><div class="hud-title">BOX SCORE</div><div id="dabScore">P1: 0 | P2/AI: 0</div></div>
-        <div class="hud-card"><div class="hud-title">GRID & AI</div><div id="dabMeta">4x4 � Intermediate</div></div>
+        <div class="hud-card"><div class="hud-title">GRID & AI</div><div id="dabMeta">4×4 · Intermediate</div></div>
       </aside>
     </div>
     <div class="modal-backdrop open" id="setupModal">
       <div class="modal-box">
-        <div class="modal-hdr"><span>DOTS AND BOXES - SETUP</span><span>4x4 / 5x5 / 6x6</span></div>
+        <div class="modal-hdr"><span>DOTS AND BOXES — SETUP</span><span>4×4 / 5×5 / 6×6</span></div>
         <div class="setup-grid">
           <div class="hud-card"><div class="hud-title">MODE & 3-TIER AI</div>
             <div class="opt-group">
@@ -160,9 +160,9 @@ html, body {
           </div>
           <div class="hud-card"><div class="hud-title">BOX GRID SIZE</div>
             <div class="opt-group">
-              <button class="btn lg active" id="dg4" onclick="setDabSz(4)">4x4</button>
-              <button class="btn lg" id="dg5" onclick="setDabSz(5)">5x5</button>
-              <button class="btn lg" id="dg6" onclick="setDabSz(6)">6x6</button>
+              <button class="btn lg active" id="dg4" onclick="setDabSz(4)">4×4</button>
+              <button class="btn lg" id="dg5" onclick="setDabSz(5)">5×5</button>
+              <button class="btn lg" id="dg6" onclick="setDabSz(6)">6×6</button>
             </div>
           </div>
         </div>
@@ -244,7 +244,7 @@ function startDab(){
   vEdges=Array.from({length:dabN},()=>Array(dabN+1).fill(false));
   boxes=Array.from({length:dabN},()=>Array(dabN).fill(0));
   dabTurn=1; dabHist=[];
-  document.getElementById('dabMeta').textContent=`${dabN}x${dabN} � ${dabMode==='ai'?dabAi:'2P'}`;
+  document.getElementById('dabMeta').textContent=`${dabN}×${dabN} · ${dabMode==='ai'?dabAi:'2P'}`;
   AmuslateShell.closeModal('setupModal'); AmuslateShell.refreshScreen(); renderDab();
 }
 function claimBoxes(){
@@ -269,7 +269,7 @@ function execEdge(type,r,c){
   if(p1+p2===dabN*dabN){
     renderDab();
     document.getElementById('dabEndTitle').textContent=p1===p2?'TIE GAME!':(p1>p2?'PLAYER 1 WINS!':'PLAYER 2 / AI WINS!');
-    document.getElementById('dabEndDesc').textContent=`Final Score - P1: ${p1}, P2/AI: ${p2}`;
+    document.getElementById('dabEndDesc').textContent=`Final Score — P1: ${p1}, P2/AI: ${p2}`;
     AmuslateShell.pulse(52); AmuslateShell.openModal('endModal'); return;
   }
   if(!got) dabTurn = dabTurn===1?2:1;
