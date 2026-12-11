@@ -113,3 +113,6 @@ jobs:
       - name: Verify offline word puzzle hints, hard-mode clues and settlement
         if: success() || failure()
         run: python web-portal/test/integration/wordle_browser.py
+      - name: Solve Sudoku independently and play the solution in Chromium
+        if: success() || failure()
+        run: python web-portal/test/integration/sudoku_browser.py

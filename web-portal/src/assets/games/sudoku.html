@@ -673,32 +673,41 @@
       `Difficulty: ${cfg.diff.toUpperCase()} • Time: ${tLabel} • Error Limit: ${cfg.errLimit ? 'ON (3)' : 'OFF'}`;
   }
 
-  function generatePuzzle() {
-    // Permute digits 1..9 and shuffle rows/cols within bands for fresh valid 9x9 grids
-    const map = [1,2,3,4,5,6,7,8,9].sort(() => Math.random() - 0.5);
-    const rowOrder = [0,1,2].sort(()=>Math.random()-0.5)
-      .concat([3,4,5].sort(()=>Math.random()-0.5))
-      .concat([6,7,8].sort(()=>Math.random()-0.5));
-    const colOrder = [0,1,2].sort(()=>Math.random()-0.5)
-      .concat([3,4,5].sort(()=>Math.random()-0.5))
-      .concat([6,7,8].sort(()=>Math.random()-0.5));
+  // Each 28-clue mask uniquely determines BASE_SOLUTION. Digit relabeling and
+  // band, stack, row and column permutations preserve that property.
+  const hardClues = [
+    '000010010100100011011010010101010000010101010010110001110100000101000001010000000',
+    '010100011000101101011001000010101000000000110001001011010011000100000001001100001',
+    '100110000100101000000001100000101010101000010001010101100000001010001000011011101',
+  ];
 
-    solution = rowOrder.map(r => colOrder.map(c => map[BASE_SOLUTION[r][c] - 1]));
-    board = solution.map(row => [...row]);
-    given = Array.from({length: 9}, () => Array(9).fill(true));
-    notes = Array.from({length: 9}, () => Array.from({length: 9}, () => new Set()));
-
-    const blanks = cfg.diff === 'easy' ? 34 : (cfg.diff === 'medium' ? 45 : 53);
-    let removed = 0;
-    while (removed < blanks) {
-      const r = Math.floor(Math.random() * 9);
-      const c = Math.floor(Math.random() * 9);
-      if (board[r][c] !== 0) {
-        board[r][c] = 0;
-        given[r][c] = false;
-        removed++;
-      }
+  function shuffled(values) {
+    const items = [...values];
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i+1));
+      [items[i], items[j]] = [items[j], items[i]];
     }
+    return items;
+  }
+
+  function sudokuOrder() {
+    return shuffled([0,1,2]).flatMap(band => shuffled([0,1,2]).map(i => 3*band+i));
+  }
+
+  function generatePuzzle() {
+    const digits = shuffled([1,2,3,4,5,6,7,8,9]);
+    const rows = sudokuOrder(), cols = sudokuOrder();
+    const mask = hardClues[Math.floor(Math.random() * hardClues.length)];
+    solution = rows.map(r => cols.map(c => digits[BASE_SOLUTION[r][c] - 1]));
+    board = rows.map((r,i) => cols.map((c,j) => mask[9*r+c] === '1' ? solution[i][j] : 0));
+    const hidden = board.flatMap((row,r) => row.flatMap((v,c) => v ? [] : [9*r+c]));
+    const blanks = cfg.diff === 'easy' ? 34 : cfg.diff === 'medium' ? 45 : 53;
+    for (const i of shuffled(hidden).slice(blanks)) {
+      const r = Math.floor(i/9), c = i%9;
+      board[r][c] = solution[r][c];
+    }
+    given = board.map(row => row.map(Boolean));
+    notes = Array.from({length: 9}, () => Array.from({length: 9}, () => new Set()));
   }
 
   function fmtTime(sec) {
