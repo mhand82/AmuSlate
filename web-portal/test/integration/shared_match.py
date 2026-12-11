@@ -215,12 +215,13 @@ def main():
                                           "p_expected_version": once_version}, player, status=409, code="PT409")
         kitchen.get_by_role("button", name="Turn off recovery location").click()
         expect(kitchen).to_contain_text("Recovery location off.")
-        heartbeat(False)
+        disabled_version = heartbeat(False)
+        expect(kitchen).to_contain_text("Marked lost.")
         assert sql(f"select count(*) from public.device_checkins where device_id='{device}' and "
                    "(wifi_aps <> '[]'::jsonb or nearby_units is not null or resolved_location is not null)") == "0"
         assert rpc("get_my_recovery_controls", {}, player) == [
-            {"id": device, "name": "Kitchen console", "consent": False, "lost": False, "requested": False,
-             "version": recovery_version()}]
+            {"id": device, "name": "Kitchen console", "consent": False, "lost": True, "requested": False,
+             "version": str(disabled_version)}]
         page.get_by_role("button", name="Close Connect Four to new matches").click()
         expect(page.get_by_role("button", name="Open Connect Four to new matches")).to_be_visible()
         assert not next(row for row in rpc("get_my_catalog_controls", {}, player) if row["id"] == "connect_four")["active"]
