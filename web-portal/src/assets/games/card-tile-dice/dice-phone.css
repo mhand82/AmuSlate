@@ -28,4 +28,7 @@
   .ld-arena { min-height: 280px; gap: 8px; }
   #ld-seats, .bid-controls, .cup-panel { flex-wrap: wrap; }
   #ld-seats .status-badge { white-space: normal; overflow-wrap: anywhere; }
+  .par-layout { grid-template-columns: minmax(0,1fr); }
+  #par-track { grid-template-columns: repeat(12,minmax(0,1fr)); }
+  #par-status .status-badge { white-space: normal; overflow-wrap: anywhere; }
 }

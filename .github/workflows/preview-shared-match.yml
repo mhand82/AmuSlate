@@ -127,3 +127,6 @@ jobs:
       - name: Verify Liar's Dice handoffs, challenges, AI turns and elimination
         if: success() || failure()
         run: python web-portal/test/integration/liars_browser.py
+      - name: Verify Parcheesi captures, home bonuses and exact-count finishes
+        if: success() || failure()
+        run: python web-portal/test/integration/parcheesi_browser.py

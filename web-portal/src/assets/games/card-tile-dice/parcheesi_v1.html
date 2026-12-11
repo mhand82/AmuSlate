@@ -152,6 +152,7 @@ html, body {
     .t-sq.occ { background:#111111; color:#FFFFFF; }
     </style>
 <link rel="stylesheet" href="phone-dialogs.css">
+<link rel="stylesheet" href="dice-phone.css">
 </head>
 <body>
 <div id="amuslate-viewport">
@@ -188,9 +189,9 @@ html, body {
             <div style="text-align:center;border:1.5px solid var(--ink-dark);padding:6px;border-radius:4px;">
               <div id="par-dice">🎲 - & 🎲 -</div>
               <div style="display:flex;flex-direction:column;gap:4px;margin-top:6px;">
-                <button class="btn primary" onclick="rollParcheesi()">ROLL TWIN DICE</button>
-                <button class="btn shaded" onclick="enterPawn()">ENTER PAWN (ON 5)</button>
-                <button class="btn" onclick="advancePawn()">MOVE LEAD PAWN</button>
+                <button class="btn primary" id="rollParcheesi" onclick="rollParcheesi()">ROLL TWIN DICE</button>
+                <button class="btn shaded" id="enterPawn" onclick="enterPawn()">ENTER PAWN (ON 5)</button>
+                <button class="btn" id="advancePawn" onclick="advancePawn()">MOVE LEAD PAWN</button>
               </div>
             </div>
           </div>
@@ -205,8 +206,8 @@ html, body {
             <div class="setup-col">
               <div class="opt-label">MODE & PLAYER NAME</div>
               <div class="opt-row">
-                <button class="pill-btn selected" onclick="selectOpt(this,'mode','ai')">1P VS AI</button>
-                <button class="pill-btn" onclick="selectOpt(this,'mode','pnp')">2P PASS & PLAY</button>
+                <button class="pill-btn selected" data-mode="ai" onclick="selectOpt(this)">1P VS AI</button>
+                <button class="pill-btn" data-mode="pnp" onclick="selectOpt(this)">2P PASS & PLAY</button>
               </div>
               <input class="name-input" id="p1-name-input" value="SOUTH">
             </div>
@@ -218,7 +219,7 @@ html, body {
         </div>
         <div class="modal-footer">
           <button class="btn" onclick="closeModal('modal-setup')">CANCEL</button>
-          <button class="btn primary" onclick="closeModal('modal-setup');startMatch()">START MATCH</button>
+          <button class="btn primary" onclick="closeModal('modal-setup');startMatch(true)">START MATCH</button>
         </div>
       </div>
     </div>
@@ -321,6 +322,10 @@ function addLog(text) {
 }
 
 function openModal(id) {
+  if(id === 'modal-setup') {
+    selectOpt(document.querySelector('[data-mode="' + mode + '"]'));
+    document.getElementById('p1-name-input').value = nameSouth;
+  }
   triggerHaptic(1);
   document.getElementById(id).classList.add('active');
 }
@@ -378,77 +383,141 @@ function renderSuitSVG(suit, size=14) {
 
 
     const ROSETTES = [5,12,17,22,29,34,39,46,51,56,63,68];
-    let players=[], turn=0, dice=[0,0], cfg={mode:'ai'};
+    const TRACK = 68, HOME = 75;
+    let players=[], turn=0, dice=[], mode='ai', nameSouth='SOUTH', aiTimer, finished=false;
 
-    function selectOpt(btn,k,v){ btn.parentElement.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('selected')); btn.classList.add('selected'); cfg[k]=v; }
-    function startMatch(){
-      const p1=(document.getElementById('p1-name-input').value||'SOUTH').toUpperCase();
+    function selectOpt(btn) {
+      for(const option of btn.parentElement.querySelectorAll('.pill-btn')) option.classList.toggle('selected', option===btn);
+    }
+    function startMatch(applySetup=false) {
+      clearTimeout(aiTimer);
+      if(applySetup) {
+        mode=document.querySelector('[data-mode].selected').dataset.mode;
+        nameSouth=document.getElementById('p1-name-input').value.trim() || 'SOUTH';
+      }
       players=[
-        {name:p1,sym:'♠',isAi:false,pawns:[0,0,0,0],home:0},
-        {name:cfg.mode==='ai'?'AI · NORTH':'NORTH',sym:'♦',isAi:cfg.mode==='ai',pawns:[0,0,0,0],home:0}
+        {name:nameSouth.toUpperCase(),sym:'♠',isAi:false,pawns:[0,0,0,0]},
+        {name:mode==='ai'?'AI · NORTH':'NORTH',sym:'♦',isAi:mode==='ai',pawns:[0,0,0,0]}
       ];
-      turn=0; dice=[0,0]; render();
+      turn=0; dice=[]; finished=false; logEntries=[]; chatMessages=['SYSTEM: Match ready.']; render();
     }
-    function render(){
-      const tr=document.getElementById('par-track');
-      let html='';
-      for(let i=1;i<=68;i++){
-        const safe=ROSETTES.includes(i);
-        const p0=players[0].pawns.includes(i);
-        const p1=players[1].pawns.includes(i);
-        html+=`<div class="t-sq ${p0||p1?'occ':(safe?'safe':'')}">${p0?players[0].sym:(p1?players[1].sym:(safe?'★':i))}</div>`;
+
+    function canLand(square) {
+      if(square>HOME) return false;
+      return square>TRACK || ROSETTES.includes(square) || players[1-turn].pawns.filter(p=>p===square).length<2;
+    }
+    function leadPawn(distance) {
+      const pawns=players[turn].pawns;
+      let best=-1;
+      for(let i=0;i<pawns.length;i++) {
+        if(pawns[i]>0 && pawns[i]<HOME && canLand(pawns[i]+distance) && (best<0 || pawns[i]>pawns[best])) best=i;
       }
-      tr.innerHTML=html;
-      document.getElementById('par-status').innerHTML = players.map((p,i)=>`<div class="status-badge" style="${i===turn?'background:#111111;color:#FFFFFF;':''}">${p.sym} ${p.name}: HOME ${p.home}/4</div>`).join('');
-      document.getElementById('par-dice').textContent = dice[0] ? `🎲 ${dice[0]}  &  🎲 ${dice[1]}` : 'ROLL TO BEGIN TURN';
+      return best;
     }
-    function rollParcheesi(){
-      dice=[1+Math.floor(Math.random()*6), 1+Math.floor(Math.random()*6)];
+    function moveOptions() {
+      const moves=[];
+      if(dice.length===2) moves.push({distance:dice[0]+dice[1],used:[0,1]});
+      dice.forEach((distance,i)=>moves.push({distance,used:[i]}));
+      return moves;
+    }
+    function entryMove() {
+      if(!players[turn].pawns.includes(0) || !canLand(1)) return;
+      return moveOptions().find(move=>move.distance===5);
+    }
+    function trackMove() {
+      return moveOptions().find(move=>leadPawn(move.distance)>=0);
+    }
+
+    function render() {
+      const track=document.getElementById('par-track');
+      track.replaceChildren();
+      for(let square=1;square<=TRACK;square++) {
+        const marks=players.flatMap(p=>p.pawns.filter(pos=>pos===square).map(()=>p.sym));
+        const safe=ROSETTES.includes(square);
+        const cell=document.createElement('div');
+        cell.className='t-sq'+(marks.length?' occ':safe?' safe':'');
+        cell.textContent=marks.join('') || (safe?'★':square);
+        track.append(cell);
+      }
+      document.getElementById('par-status').replaceChildren(...players.map((p,i)=>{
+        const badge=document.createElement('div');
+        badge.className='status-badge';
+        if(i===turn) badge.style.cssText='background:#111111;color:#FFFFFF';
+        const lane=p.pawns.filter(pos=>pos>TRACK && pos<HOME).map(pos=>'LANE '+(pos-TRACK)+'/7');
+        badge.textContent=[p.sym+' '+p.name+': HOME '+p.pawns.filter(pos=>pos===HOME).length+'/4',...lane].join(' · ');
+        return badge;
+      }));
+      const cur=players[turn], locked=finished || cur.isAi;
+      document.getElementById('par-dice').textContent=finished ? cur.name+' WINS' :
+        cur.name+' · '+(dice.length ? dice.join(' + ') : 'TO ROLL');
+      document.getElementById('rollParcheesi').disabled=locked || dice.length>0;
+      document.getElementById('enterPawn').disabled=locked || !entryMove();
+      document.getElementById('advancePawn').disabled=locked || !trackMove();
+    }
+    function rollParcheesi(ai=false) {
+      const cur=players[turn];
+      if(finished || dice.length || cur.isAi!==ai) return;
+      dice=Array.from({length:2},()=>1+Math.floor(Math.random()*6));
       triggerHaptic(14);
-      addLog(`${players[turn].name} rolled ${dice[0]} and ${dice[1]}.`);
-      render();
+      addLog(cur.name+' rolled '+dice.join(' and ')+'.');
+      continueTurn();
     }
-    function enterPawn(){
-      const cur=players[turn];
-      if(!dice[0] || (dice[0]!==5 && dice[1]!==5 && dice[0]+dice[1]!==5)){ triggerHaptic(47); return; }
-      const idx=cur.pawns.indexOf(0);
-      if(idx<0){ triggerHaptic(47); return; }
-      cur.pawns[idx]=1; dice=[0,0]; triggerHaptic(14);
-      addLog(`${cur.name} entered pawn #${idx+1} onto the track.`);
-      endParTurn();
-    }
-    function advancePawn(){
-      const cur=players[turn];
-      if(!dice[0]){ triggerHaptic(47); return; }
-      const idx=cur.pawns.findIndex(v=>v>0 && v<68);
-      if(idx<0){ triggerHaptic(47); return; }
-      cur.pawns[idx]+=dice[0]+dice[1];
-      if(cur.pawns[idx]>=68){ cur.pawns[idx]=68; cur.home++; addLog(`${cur.name} brought a pawn HOME!`); }
-      dice=[0,0]; triggerHaptic(14);
-      if(cur.home===4){
-        triggerHaptic(52);
-        document.getElementById('gameover-summary').textContent=`${cur.name} brought all 4 pawns to Center Home and won Parcheesi!`;
-        openModal('modal-gameover'); return;
+    function continueTurn() {
+      const entry=entryMove(), advance=trackMove();
+      if(!entry && !advance) {
+        if(dice.length) addLog(players[turn].name+' has no legal move.');
+        dice=[];
+        turn=1-turn;
+        render();
+        if(players[turn].isAi) aiTimer=setTimeout(()=>rollParcheesi(true),450);
+        return;
       }
-      endParTurn();
-    }
-    function endParTurn(){
-      turn=(turn+1)%players.length;
       render();
-      if(players[turn].isAi){
-        setTimeout(()=>{
-          const ai=players[turn];
-          const r1=1+Math.floor(Math.random()*6), r2=1+Math.floor(Math.random()*6);
-          const nestIdx=ai.pawns.indexOf(0);
-          if(nestIdx>=0 && (r1===5||r2===5||r1+r2===5)) ai.pawns[nestIdx]=1;
-          else {
-            const actIdx=ai.pawns.findIndex(v=>v>0 && v<68);
-            if(actIdx>=0){ ai.pawns[actIdx]+=r1+r2; if(ai.pawns[actIdx]>=68){ ai.pawns[actIdx]=68; ai.home++; } }
-          }
-          addLog(`${ai.name} rolled ${r1}+${r2}.`);
-          turn=0; render();
-        },450);
+      if(players[turn].isAi) useMove(entry ?? advance, Boolean(entry));
+    }
+    function land(index,square) {
+      const cur=players[turn], other=players[1-turn];
+      cur.pawns[index]=square;
+      if(square===HOME) {
+        addLog(cur.name+' brought a pawn HOME.');
+        return 10;
       }
+      const target=other.pawns.indexOf(square);
+      if(square<=TRACK && !ROSETTES.includes(square) && target>=0) {
+        other.pawns[target]=0;
+        addLog(cur.name+' captured a pawn on '+square+'.');
+        return 20;
+      }
+      return 0;
+    }
+    function useMove(move,entry) {
+      const cur=players[turn];
+      const pawn=entry ? cur.pawns.indexOf(0) : leadPawn(move.distance);
+      const square=entry ? 1 : cur.pawns[pawn]+move.distance;
+      dice=dice.filter((_,i)=>!move.used.includes(i));
+      addLog(cur.name+' moved pawn '+(pawn+1)+' to '+square+'.');
+      let bonus=land(pawn,square);
+      while(bonus) {
+        const lead=leadPawn(bonus);
+        if(lead<0) break;
+        addLog(cur.name+' advances '+bonus+' bonus spaces.');
+        bonus=land(lead,cur.pawns[lead]+bonus);
+      }
+      triggerHaptic(14);
+      if(cur.pawns.every(pos=>pos===HOME)) {
+        finished=true; dice=[]; render();
+        document.getElementById('gameover-summary').textContent=cur.name+' brought all 4 pawns to Center Home and won Parcheesi!';
+        triggerHaptic(52); openModal('modal-gameover'); return;
+      }
+      continueTurn();
+    }
+    function enterPawn() {
+      const move=entryMove();
+      if(!finished && !players[turn].isAi && move) useMove(move,true);
+    }
+    function advancePawn() {
+      const move=trackMove();
+      if(!finished && !players[turn].isAi && move) useMove(move,false);
     }
     startMatch();
     </script>
