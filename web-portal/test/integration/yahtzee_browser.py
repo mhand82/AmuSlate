@@ -33,17 +33,22 @@ def main():
         for i, (label, dice, points) in enumerate(scores):
             if label == "Aces":
                 for die in page.locator(".die-btn").all():
-                    die.click()
+                    die.press("Space")
+                    expect(die).to_be_focused()
+                    expect(die).to_have_attribute("aria-pressed", "true")
                 roll = page.get_by_role("button", name="ROLL DICE")
                 roll.click()
                 roll.click()
                 expect(roll).to_be_disabled()
+                expect(row("Aces")).to_be_focused()
                 expect(row("GRAND TOTAL")).to_have_text("GRAND TOTAL50", timeout=1000)
             expect(row(label)).to_contain_text(f"[{points}]")
             if i + 1 < len(scores):
                 hand(scores[i+1][1])
             row(label).press("Enter")
             expect(row(label)).to_be_disabled()
+            if i < 12:
+                expect(page.locator(".die-btn").first).to_be_focused()
             expect(row(label)).to_have_text(label + str(points))
             if label == "Aces":
                 expect(row("GRAND TOTAL")).to_have_text("GRAND TOTAL155")
@@ -56,6 +61,7 @@ def main():
             page.get_by_role("button", name="1P VS AI").click()
             hand([human]*5)
             page.get_by_role("button", name="START MATCH").click()
+            expect(page.locator("#mode-badge")).to_contain_text("1P VS AI")
             expect(page.locator("#ai-score")).to_have_text("AI: 0 points · 0/13 categories")
             for turn, (label, _, _) in enumerate(scores, 1):
                 hand([ai]*5 + [human]*5)

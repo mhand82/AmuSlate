@@ -396,6 +396,7 @@ function renderSuitSVG(suit, size=14) {
         mode = document.querySelector('[data-mode].selected').dataset.mode;
         pName=(document.getElementById('p1-name-input').value||'PLAYER 1').toUpperCase();
       }
+      document.getElementById('mode-badge').textContent = (mode === 'ai' ? '1P VS AI' : '1P SOLO') + ' · 13 ROUNDS';
       aiSheet={}; aiBonus=0;
       sheet={}; logEntries=[]; yahtzeeBonus=0; rollsLeft=3; held=[false,false,false,false,false];
       rollDice();
@@ -456,7 +457,9 @@ function renderSuitSVG(suit, size=14) {
         const outcome = tot === opponent ? 'Draw.' : tot > opponent ? pName + ' wins.' : 'AI wins.';
         document.getElementById('gameover-summary').textContent = mode === 'ai'
           ? `${outcome} ${pName}: ${tot} · AI: ${opponent}` : `${pName} finished Yahtzee with ${tot} total points!`;
-        rollsLeft=0; render(); openModal('modal-gameover'); return;
+        rollsLeft=0; render(); openModal('modal-gameover');
+        document.querySelector('#modal-gameover button').focus();
+        return;
       }
       rollsLeft=3; held=[false,false,false,false,false]; rollDice();
     }
@@ -473,6 +476,9 @@ function renderSuitSVG(suit, size=14) {
         onclick="pickCategory('${category}')"><span>${category}</span><span>${value}</span></button>`;
     }
     function render(){
+      const origin = document.activeElement;
+      const dieIndex = origin.dataset.die;
+      const scored = origin.matches('button.sc-row');
       const opponent = document.getElementById('ai-score');
       opponent.hidden = mode !== 'ai';
       if (!opponent.hidden) opponent.textContent = `AI: ${grandTotal(aiSheet,aiBonus)} points · ${Object.keys(aiSheet).length}/13 categories`;
@@ -483,9 +489,14 @@ function renderSuitSVG(suit, size=14) {
       document.getElementById('lower-table').innerHTML =
         LOWER.map(scoreRow).join('') +
         `<div class="sc-row locked"><span>GRAND TOTAL</span><span>${grandTotal()}</span></div>`;
-      document.getElementById('dice-row').innerHTML = dice.map((d,i)=>`<button aria-pressed="${held[i]}" aria-label="Die ${i+1}, ${d}" ${Object.keys(sheet).length===13?"disabled":""} class="die-btn ${held[i]?'held':''}" onclick="toggleHold(${i})"><span>${d}</span><span style="font-size:7px;">${held[i]?'HELD':'HOLD'}</span></button>`).join('');
+      document.getElementById('dice-row').innerHTML = dice.map((d,i)=>`<button data-die="${i}" aria-pressed="${held[i]}" aria-label="Die ${i+1}, ${d}" ${Object.keys(sheet).length===13?"disabled":""} class="die-btn ${held[i]?'held':''}" onclick="toggleHold(${i})"><span>${d}</span><span style="font-size:7px;">${held[i]?'HELD':'HOLD'}</span></button>`).join('');
       document.getElementById('rolls-left').textContent=`ROLLS LEFT: ${rollsLeft}`;
       document.getElementById('roll-btn').disabled = rollsLeft<=0;
+      if (dieIndex !== undefined || scored) {
+        document.querySelector(`[data-die="${dieIndex ?? 0}"]:enabled`)?.focus();
+      } else if (origin.id === 'roll-btn' && rollsLeft === 0) {
+        document.querySelector('button.sc-row:enabled')?.focus();
+      }
     }
     startMatch();
     </script>
