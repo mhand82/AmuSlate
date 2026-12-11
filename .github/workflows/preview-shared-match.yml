@@ -130,3 +130,6 @@ jobs:
       - name: Verify Parcheesi captures, home bonuses and exact-count finishes
         if: success() || failure()
         run: python web-portal/test/integration/parcheesi_browser.py
+      - name: Verify Dominoes draws, blocked rounds and All Fives scoring
+        if: success() || failure()
+        run: python web-portal/test/integration/dominoes_browser.py

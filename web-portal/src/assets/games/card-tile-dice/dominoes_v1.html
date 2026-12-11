@@ -155,8 +155,17 @@ html, body {
     .dom-tile.horiz .dom-div { width:2px; height:20px; }
     .dom-tile.vert .dom-div { height:2px; width:20px; }
     .dom-tray { height:104px; border:2px solid var(--ink-dark); border-radius:5px; padding:6px; display:flex; flex-direction:column; justify-content:space-between; }
+    #dom-hand { overflow-x: auto; min-height: 56px; }
+    #dom-hand .dom-tile { min-width: 44px; font: inherit; flex-shrink: 0; }
+    #dom-chain { overflow-y: auto; }
+    @media (max-width: 700px) {
+      .dom-tray { height: auto; gap: 8px; }
+      .dom-tray > div:first-child { flex-wrap: wrap; gap: 4px; }
+      #dom-chain { min-height: 132px; }
+    }
     </style>
 <link rel="stylesheet" href="phone-dialogs.css">
+<link rel="stylesheet" href="dice-phone.css">
 </head>
 <body>
 <div id="amuslate-viewport">
@@ -189,16 +198,16 @@ html, body {
       <div class="workspace">
         <div class="privacy-shield" id="privacy-shield">
           <div style="font-size:16px;font-weight:900;" id="shield-msg">PASS TO PLAYER 2</div>
-          <button class="btn primary" onclick="document.getElementById('privacy-shield').classList.remove('active')">TAP TO REVEAL RACK</button>
+          <button class="btn primary" id="reveal-rack" onclick="revealRack()">TAP TO REVEAL RACK</button>
         </div>
         <div class="dom-chain" id="dom-chain"></div>
         <div class="dom-tray">
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;font-weight:900;">
-            <span id="dom-status">OPEN ENDS: ANY · BONEYARD: 14</span>
+            <span id="dom-status" aria-live="polite">OPEN ENDS: ANY · BONEYARD: 14</span>
             <div style="display:flex;gap:5px;">
-              <button class="btn primary" onclick="playDomino('left')">PLAY LEFT</button>
-              <button class="btn primary" onclick="playDomino('right')">PLAY RIGHT</button>
-              <button class="btn shaded" onclick="drawBoneyard()">DRAW / PASS</button>
+              <button class="btn primary" id="play-left" onclick="playDomino('left')">PLAY LEFT</button>
+              <button class="btn primary" id="play-right" onclick="playDomino('right')">PLAY RIGHT</button>
+              <button class="btn shaded" id="draw-pass" onclick="drawBoneyard()">DRAW / PASS</button>
             </div>
           </div>
           <div style="display:flex;gap:6px;align-items:center;" id="dom-hand"></div>
@@ -221,7 +230,7 @@ html, body {
                 <button class="pill-btn selected" onclick="selectOpt(this,'mode','ai')">1P VS AI</button>
                 <button class="pill-btn" onclick="selectOpt(this,'mode','pnp')">2P PASS & PLAY</button>
               </div>
-              <input class="name-input" id="p1-name-input" value="PLAYER 1">
+              <input class="name-input" id="p1-name-input" aria-label="Player one name" value="PLAYER 1">
             </div>
             <div class="setup-col">
               <div class="opt-label">SERPENTINE E-INK CHAIN</div>
@@ -390,101 +399,164 @@ function renderSuitSVG(suit, size=14) {
 
 
 
-    let cfg={variant:'DRAW',mode:'ai'}, boneyard=[], chain=[], players=[], turn=0, selIdx=-1, scores=[0,0], hideTray=false;
+    const cfg = {variant: 'DRAW', mode: 'ai'};
+    let variant, players, boneyard, chain, scores, turn, selected;
+    let passes, hidden, handoff, finished, aiTimer;
+    const el = id => document.getElementById(id);
 
-    function selectOpt(btn,k,v){ btn.parentElement.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('selected')); btn.classList.add('selected'); cfg[k]=v; }
-    function startMatch(){
-      const p1=(document.getElementById('p1-name-input').value||'PLAYER 1').toUpperCase();
-      boneyard=[];
-      for(let a=0;a<=6;a++) for(let b=a;b<=6;b++) boneyard.push([a,b]);
-      boneyard.sort(()=>Math.random()-0.5);
-      players=[{name:p1,isAi:false,hand:[]},{name:cfg.mode==='ai'?'AI · OPPONENT':'PLAYER 2',isAi:cfg.mode==='ai',hand:[]}];
-      players.forEach(p=>{ for(let i=0;i<7;i++) p.hand.push(boneyard.pop()); });
-      chain=[]; turn=0; selIdx=-1; scores=[0,0];
-      document.getElementById('mode-badge').textContent=`${cfg.variant} · DOUBLE-SIX`;
+    function selectOpt(btn, key, value) {
+      btn.parentElement.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('selected', b === btn));
+      cfg[key] = value;
+    }
+    function startMatch() {
+      clearTimeout(aiTimer);
+      variant = cfg.variant;
+      boneyard = [];
+      for (let a = 0; a <= 6; a++) {
+        for (let b = a; b <= 6; b++) boneyard.push([a,b]);
+      }
+      for (let i = boneyard.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [boneyard[i], boneyard[j]] = [boneyard[j], boneyard[i]];
+      }
+      const ai = cfg.mode === 'ai';
+      players = [
+        {name: (el('p1-name-input').value || 'PLAYER 1').toUpperCase(), isAi: false, hand: boneyard.splice(-7)},
+        {name: ai ? 'AI · OPPONENT' : 'PLAYER 2', isAi: ai, hand: boneyard.splice(-7)}
+      ];
+      chain = [];
+      scores = [0,0];
+      turn = passes = 0;
+      selected = -1;
+      hidden = handoff = finished = false;
+      logEntries = [];
+      el('mode-badge').textContent = variant + ' · DOUBLE-SIX';
       render();
     }
-    function tileHTML(t, dbl, extraCls='', click=''){
-      return `<div class="dom-tile ${dbl?'vert':'horiz'} ${extraCls}" ${click}>
-        <div class="dom-half">${t[0]}</div><div class="dom-div"></div><div class="dom-half">${t[1]}</div>
-      </div>`;
+    function matches(tile, side) {
+      return !!tile && (!chain.length || tile.includes(side === 'left' ? chain[0][0] : chain.at(-1)[1]));
     }
-    function toggleHide(){ hideTray=!hideTray; render(); }
-    function render(){
-      const leftEnd = chain.length ? chain[0][0] : 'ANY';
-      const rightEnd = chain.length ? chain[chain.length-1][1] : 'ANY';
-      document.getElementById('dom-status').textContent=`ENDS: [${leftEnd} | ${rightEnd}] · BONEYARD: ${boneyard.length} · SCORE ${scores[0]}-${scores[1]}`;
-      document.getElementById('dom-chain').innerHTML = chain.length
-        ? chain.map(t=>tileHTML(t, t[0]===t[1])).join('')
-        : `<div style="font-size:11px;font-weight:800;color:#666666;">SELECT A DOMINO AND TAP PLAY LEFT OR PLAY RIGHT</div>`;
-      const cur=players[turn];
-      document.getElementById('dom-hand').innerHTML = hideTray
-        ? '<div>TRAY HIDDEN</div>'
-        : cur.hand.map((t,i)=>tileHTML(t, true, i===selIdx?'sel':'', `onclick="selIdx=${i};triggerHaptic(1);render()"`)).join('');
+    function canPlay(player) {
+      return player.hand.some(t => matches(t, 'left') || matches(t, 'right'));
     }
-    function playDomino(side){
-      const cur=players[turn];
-      if(selIdx<0) return;
-      const t=[...cur.hand[selIdx]];
-      if(chain.length===0){
-        chain.push(t);
-      } else if(side==='left'){
-        const need=chain[0][0];
-        if(t[1]===need) chain.unshift(t);
-        else if(t[0]===need) chain.unshift([t[1],t[0]]);
-        else { triggerHaptic(47); return; }
-      } else {
-        const need=chain[chain.length-1][1];
-        if(t[0]===need) chain.push(t);
-        else if(t[1]===need) chain.push([t[1],t[0]]);
-        else { triggerHaptic(47); return; }
-      }
-      cur.hand.splice(selIdx,1); selIdx=-1; triggerHaptic(14);
-      if(cfg.variant==='FIVES'){
-        const sum=chain[0][0]+chain[chain.length-1][1];
-        if(sum%5===0) scores[turn]+=sum;
-      }
-      if(cur.hand.length===0){
-        triggerHaptic(52);
-        document.getElementById('gameover-summary').textContent=`${cur.name} dominoed and won the round!`;
-        openModal('modal-gameover'); return;
-      }
-      advanceDomTurn();
+    function humanTurn() {
+      return !finished && !players[turn].isAi && !hidden && !handoff;
     }
-    function drawBoneyard(){
-      const cur=players[turn];
-      if(cfg.variant!=='BLOCK' && boneyard.length>0){
-        cur.hand.push(boneyard.pop()); triggerHaptic(1); render(); return;
-      }
-      advanceDomTurn();
-    }
-    function advanceDomTurn(){
-      turn=(turn+1)%players.length;
-      if(!players[turn].isAi && cfg.mode==='pnp'){
-        document.getElementById('shield-msg').textContent=`PASS TO ${players[turn].name}`;
-        document.getElementById('privacy-shield').classList.add('active');
-      }
+    function toggleHide() {
+      if (finished || handoff || players[turn].isAi) return;
+      hidden = !hidden;
+      selected = -1;
       render();
-      if(players[turn].isAi){
-        setTimeout(()=>{
-          const ai=players[turn];
-          const l=chain[0][0], r=chain[chain.length-1][1];
-          const idx=ai.hand.findIndex(t=>t.includes(l)||t.includes(r));
-          if(idx>=0){
-            const t=ai.hand.splice(idx,1)[0];
-            if(t[0]===r) chain.push(t); else if(t[1]===r) chain.push([t[1],t[0]]);
-            else if(t[1]===l) chain.unshift(t); else chain.unshift([t[1],t[0]]);
-            if(ai.hand.length===0){
-              triggerHaptic(52);
-              document.getElementById('gameover-summary').textContent=`${ai.name} won the round!`;
-              openModal('modal-gameover'); return;
-            }
-          } else if(cfg.variant!=='BLOCK' && boneyard.length){
-            ai.hand.push(boneyard.pop());
-          }
-          turn=0; render();
-        },420);
+    }
+    function revealRack() {
+      if (!handoff) return;
+      handoff = false;
+      render();
+      el('dom-hand').querySelector('button')?.focus();
+    }
+    function tileNode(tile, index) {
+      const rack = index !== undefined;
+      const node = document.createElement(rack ? 'button' : 'span');
+      node.className = 'dom-tile ' + (rack || tile[0] === tile[1] ? 'vert' : 'horiz');
+      node.setAttribute('aria-label', tile.join(' and '));
+      if (rack) {
+        node.classList.toggle('sel', index === selected);
+        node.setAttribute('aria-pressed', String(index === selected));
+        node.onclick = () => {
+          if (!humanTurn()) return;
+          selected = index;
+          render();
+          el('dom-hand').children[index].focus();
+          triggerHaptic(1);
+        };
       }
+      for (const part of [tile[0], null, tile[1]]) {
+        const half = document.createElement('span');
+        half.className = part === null ? 'dom-div' : 'dom-half';
+        if (part !== null) half.textContent = part;
+        node.append(half);
+      }
+      return node;
+    }
+    function render() {
+      const cur = players[turn];
+      const ends = chain.length ? chain[0][0] + ' | ' + chain.at(-1)[1] : 'ANY';
+      el('dom-status').textContent = cur.name + ' · ENDS: [' + ends + '] · BONEYARD: ' + boneyard.length + ' · SCORE ' + scores.join('-');
+      el('dom-chain').replaceChildren(...chain.map(t => tileNode(t)));
+      if (!chain.length) el('dom-chain').textContent = 'Select an opening tile.';
+      el('dom-hand').replaceChildren();
+      if (humanTurn()) el('dom-hand').append(...cur.hand.map(tileNode));
+      else el('dom-hand').textContent = finished ? 'Round complete' : 'Rack hidden';
+      el('privacy-shield').classList.toggle('active', handoff);
+      if (handoff) el('shield-msg').textContent = 'PASS TO ' + cur.name;
+      for (const side of ['left','right']) el('play-' + side).disabled = !humanTurn() || !matches(cur.hand[selected], side);
+      el('draw-pass').disabled = !humanTurn() || canPlay(cur);
+      el('draw-pass').textContent = variant !== 'BLOCK' && boneyard.length ? 'DRAW' : 'PASS';
+    }
+    function finish(summary) {
+      finished = true;
+      render();
+      addLog(summary);
+      el('gameover-summary').textContent = summary;
+      triggerHaptic(52);
+      openModal('modal-gameover');
+    }
+    function place(index, side) {
+      const cur = players[turn];
+      const tile = cur.hand[index];
+      if (!matches(tile, side)) return;
+      cur.hand.splice(index, 1);
+      if (!chain.length) chain.push(tile);
+      else if (side === 'left') chain.unshift(tile[1] === chain[0][0] ? tile : [tile[1], tile[0]]);
+      else chain.push(tile[0] === chain.at(-1)[1] ? tile : [tile[1], tile[0]]);
+      passes = 0;
+      addLog(cur.name + ' played ' + tile.join('–') + ' ' + side);
+      if (variant === 'FIVES') {
+        const first = chain[0], last = chain.at(-1);
+        let sum = first[0] + last[1];
+        if (chain.length > 1) {
+          if (first[0] === first[1]) sum += first[1];
+          if (last[0] === last[1]) sum += last[0];
+        }
+        if (sum % 5 === 0) scores[turn] += sum;
+      }
+      if (!cur.hand.length) finish(cur.name + ' dominoed and won the round!');
+      else nextTurn();
+    }
+    function playDomino(side) {
+      if (humanTurn() && selected >= 0) place(selected, side);
+    }
+    function pass() {
+      addLog(players[turn].name + ' passed');
+      if (++passes < players.length) return nextTurn();
+      const totals = players.map(p => p.hand.reduce((sum,t) => sum + t[0] + t[1], 0));
+      const result = totals[0] === totals[1] ? 'Draw' : players[totals[0] < totals[1] ? 0 : 1].name + ' wins';
+      finish('Blocked round · ' + totals.join('–') + ' pips · ' + result);
+    }
+    function drawBoneyard() {
+      const cur = players[turn];
+      if (!humanTurn() || canPlay(cur)) return;
+      if (variant !== 'BLOCK' && boneyard.length) {
+        cur.hand.push(boneyard.pop());
+        render();
+      } else pass();
+    }
+    function aiMove() {
+      const cur = players[turn];
+      if (finished || !cur.isAi) return;
+      while (!canPlay(cur) && variant !== 'BLOCK' && boneyard.length) cur.hand.push(boneyard.pop());
+      const index = cur.hand.findIndex(t => matches(t, 'left') || matches(t, 'right'));
+      if (index < 0) pass();
+      else place(index, matches(cur.hand[index], 'right') ? 'right' : 'left');
+    }
+    function nextTurn() {
+      turn = 1 - turn;
+      selected = -1;
+      hidden = false;
+      handoff = !players.some(p => p.isAi);
+      render();
+      if (handoff) el('reveal-rack').focus();
+      if (players[turn].isAi) aiTimer = setTimeout(aiMove, 420);
     }
     startMatch();
     </script>
