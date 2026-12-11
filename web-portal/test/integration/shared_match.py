@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import sys
+import traceback
 import subprocess
 from tempfile import TemporaryDirectory
 from functools import partial
@@ -498,4 +499,12 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as error:
+        if os.environ.get("GITHUB_ACTIONS"):
+            frames = traceback.extract_tb(error.__traceback__)
+            frame = next(frame for frame in reversed(frames) if frame.filename == __file__)
+            print(f"::error file=web-portal/test/integration/shared_match.py,line={frame.lineno}::"
+                  f"{type(error).__name__} in {frame.name}")
+        raise
