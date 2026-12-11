@@ -81,3 +81,6 @@ jobs:
       - name: Verify Dots and Boxes AI undo and two-box capture on a phone
         if: success() || failure()
         run: python web-portal/test/integration/dots_browser.py
+      - name: Verify Gomoku draws, overlines and AI undo
+        if: success() || failure()
+        run: python web-portal/test/integration/gomoku_browser.py

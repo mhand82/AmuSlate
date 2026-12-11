@@ -107,6 +107,19 @@ html, body {
 .gom-stone.w { background: var(--ink-white); }
 .gom-stone.win { outline: 3px dashed var(--ink-dark); }
 
+.gom-pt { border: 0; background: transparent; padding: 0; }
+.gom-pt:focus-visible { outline: 2px dashed var(--ink-dark); z-index: 1; }
+@media (max-width: 640px) {
+  html, body { display: block; height: auto; overflow: auto; }
+  #viewport-wrap { width: 100%; height: auto; min-height: 100vh; transform: none !important; grid-template-rows: auto 1fr; }
+  .topbar, .tb-group { flex-wrap: wrap; gap: 4px; }
+  .main-area { height: auto; display: flex; flex-direction: column; overflow: visible; }
+  .left-rail, .right-hud { flex-direction: row; flex-wrap: wrap; border: 0; }
+  .left-rail .btn { width: auto; }
+  .gom-wrap { width: min(396px, 100%); height: auto; aspect-ratio: 1; }
+  .modal-backdrop { position: fixed; inset: 0; padding: 8px; overflow: auto; }
+  .modal-box { max-width: 100%; }
+}
   </style>
 </head>
 <body>
@@ -134,10 +147,10 @@ html, body {
         <button class="btn" onclick="AmuslateShell.openModal('quitModal')">QUIT GAME</button>
       </aside>
       <main class="board-zone">
-        <div class="gom-wrap"><svg id="gomLines" class="gom-svg"></svg><div id="gomPts" class="gom-pts"></div></div>
+        <div class="gom-wrap"><svg viewBox="0 0 396 396" id="gomLines" class="gom-svg"></svg><div id="gomPts" class="gom-pts"></div></div>
       </main>
       <aside class="right-hud">
-        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="gomTurn">BLACK TO MOVE</div></div>
+        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="gomTurn" role="status">BLACK TO MOVE</div></div>
         <div class="hud-card"><div class="hud-title">BOARD & RULE</div><div id="gomMeta">15×15 · Standard 5+</div></div>
         <div class="hud-card"><div class="hud-title">AI TIER</div><div id="gomAi">Intermediate</div></div>
       </aside>
@@ -178,7 +191,7 @@ html, body {
     <div class="modal-backdrop" id="logModal"><div class="modal-box"><div class="modal-hdr"><span>GOMOKU LOG</span><button class="btn" onclick="AmuslateShell.closeModal('logModal')">CLOSE</button></div><div class="log-list" id="gomLog"></div></div></div>
     <div class="modal-backdrop" id="undoModal"><div class="modal-box"><div class="modal-hdr"><span>UNDO STONE?</span></div><p>Remove last placed stone?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('undoModal')">CANCEL</button><button class="btn lg active" onclick="undoGom()">CONFIRM</button></div></div></div>
     <div class="modal-backdrop" id="quitModal"><div class="modal-box"><div class="modal-hdr"><span>QUIT GOMOKU?</span></div><p>Return to setup?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('quitModal')">KEEP PLAYING</button><button class="btn lg active" onclick="AmuslateShell.closeModal('quitModal');AmuslateShell.openModal('setupModal')">QUIT</button></div></div></div>
-    <div class="modal-backdrop" id="endModal"><div class="modal-box"><div class="modal-hdr"><span id="gomEndTitle">WINNER!</span></div><p id="gomEndDesc"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('endModal');AmuslateShell.openModal('setupModal')">NEW GAME</button><button class="btn lg active" onclick="AmuslateShell.closeModal('endModal')">MAIN MENU</button></div></div></div>
+    <div class="modal-backdrop" id="endModal"><div class="modal-box"><div class="modal-hdr"><span id="gomEndTitle">WINNER!</span></div><p id="gomEndDesc"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('endModal');AmuslateShell.openModal('setupModal')">NEW GAME</button><button class="btn lg active" onclick="AmuslateShell.closeModal('endModal')">VIEW BOARD</button></div></div></div>
 
   </div>
   <script>
@@ -239,11 +252,15 @@ html, body {
 
 AmuslateShell.init('Gomoku');
 let gmSz=15, gmMode='ai', gmAi='Intermediate', gmRule='Standard 5+', gmb=[], gmTurn='b', gmHist=[], gmWin=[];
-function setGmMode(m){ gmMode=m; document.getElementById('gmm-ai').classList.toggle('active',m==='ai'); document.getElementById('gmm-2p').classList.toggle('active',m==='2p'); }
-function setGmAi(t,el){ gmAi=t; el.parentElement.querySelectorAll('.btn').forEach(b=>b.classList.remove('active')); el.classList.add('active'); }
-function setGmSz(s){ gmSz=s; [13,15,19].forEach(x=>document.getElementById('gms'+x).classList.toggle('active',x===s)); }
-function setGmRule(r,el){ gmRule=r; el.parentElement.querySelectorAll('.btn').forEach(b=>b.classList.remove('active')); el.classList.add('active'); }
+const setup = {mode: gmMode, ai: gmAi, size: gmSz, rule: gmRule};
+let aiTimer;
+function setGmMode(m){ setup.mode=m; document.getElementById('gmm-ai').classList.toggle('active',m==='ai'); document.getElementById('gmm-2p').classList.toggle('active',m==='2p'); }
+function setGmAi(t,el){ setup.ai=t; el.parentElement.querySelectorAll('.btn').forEach(b=>b.classList.remove('active')); el.classList.add('active'); }
+function setGmSz(s){ setup.size=s; [13,15,19].forEach(x=>document.getElementById('gms'+x).classList.toggle('active',x===s)); }
+function setGmRule(r,el){ setup.rule=r; el.parentElement.querySelectorAll('.btn').forEach(b=>b.classList.remove('active')); el.classList.add('active'); }
 function startGom(){
+  clearTimeout(aiTimer);
+  gmSz=setup.size; gmAi=setup.ai; gmRule=setup.rule; gmMode=setup.mode;
   gmb=Array.from({length:gmSz},()=>Array(gmSz).fill(''));
   gmTurn='b'; gmHist=[]; gmWin=[];
   document.getElementById('gomMeta').textContent=`${gmSz}×${gmSz} · ${gmRule}`;
@@ -273,16 +290,17 @@ function execGom(r,c){
   gmb[r][c]=gmTurn; gmHist.push({r,c,s:gmTurn});
   AmuslateShell.pulse(14);
   const w=checkGomWin(r,c,gmTurn);
-  if(w){
-    gmWin=w; renderGom();
-    document.getElementById('gomEndTitle').textContent=(gmTurn==='b'?'BLACK':'WHITE')+' WINS!';
-    document.getElementById('gomEndDesc').textContent=`Achieved ${gmRule} in ${gmHist.length} stones.`;
+  if(w || gmHist.length===gmSz*gmSz){
+    gmWin=w ?? []; renderGom();
+    document.getElementById('gomEndTitle').textContent=w ? (gmTurn==='b'?'BLACK':'WHITE')+' WINS!' : 'DRAW GAME!';
+    document.getElementById('gomEndDesc').textContent=w ? `Achieved ${gmRule} in ${gmHist.length} stones.` : 'The board is full.';
     AmuslateShell.pulse(52); AmuslateShell.openModal('endModal'); return;
   }
   gmTurn=gmTurn==='b'?'w':'b'; renderGom();
-  if(gmMode==='ai'&&gmTurn==='w') setTimeout(aiGom,200);
+  if(gmMode==='ai'&&gmTurn==='w') aiTimer = setTimeout(aiGom,200);
 }
 function aiGom(){
+  if(gmMode!=='ai' || gmTurn!=='w' || gmWin.length) return;
   let best=null, bestSc=-1;
   for(let r=0;r<gmSz;r++) for(let c=0;c<gmSz;c++) if(!gmb[r][c]){
     let sc = 10 - Math.hypot(r-gmSz/2, c-gmSz/2)*0.2;
@@ -301,14 +319,27 @@ function aiGom(){
   }
   if(best) execGom(best[0],best[1]);
 }
-function undoGom(){ AmuslateShell.closeModal('undoModal'); if(!gmHist.length)return; const l=gmHist.pop(); gmb[l.r][l.c]=''; gmTurn=l.s; gmWin=[]; renderGom(); }
+function undoGom(){
+  AmuslateShell.closeModal('undoModal');
+  if(!gmHist.length) return;
+  clearTimeout(aiTimer);
+  let last;
+  do {
+    last=gmHist.pop();
+    gmb[last.r][last.c]='';
+  } while(gmMode==='ai' && last.s==='w' && gmHist.length);
+  gmTurn=last.s; gmWin=[]; renderGom();
+}
 function renderGomLog(){ document.getElementById('gomLog').innerHTML=gmHist.length?gmHist.map((x,i)=>`<div>${i+1}. ${x.s.toUpperCase()} (${x.r+1},${x.c+1})</div>`).join(''):'No stones yet.'; }
 function renderGom(){
   const pts=document.getElementById('gomPts'); pts.innerHTML='';
   pts.style.gridTemplateColumns=`repeat(${gmSz}, 1fr)`;
   pts.style.gridTemplateRows=`repeat(${gmSz}, 1fr)`;
   for(let r=0;r<gmSz;r++) for(let c=0;c<gmSz;c++){
-    const pt=document.createElement('div'); pt.className='gom-pt';
+    const pt=document.createElement('button'); pt.className='gom-pt';
+    const stone=gmb[r][c];
+    pt.setAttribute('aria-label', `Row ${r+1}, column ${c+1}, ${stone==='b'?'black':stone==='w'?'white':'empty'}`);
+    pt.disabled=Boolean(stone || gmWin.length || (gmMode==='ai' && gmTurn==='w'));
     if(gmb[r][c]){
       const s=document.createElement('div'); s.className='gom-stone '+gmb[r][c];
       if(gmWin.some(([wr,wc])=>wr===r&&wc===c)) s.classList.add('win');
@@ -317,7 +348,7 @@ function renderGom(){
     pt.onclick=()=>playGom(r,c);
     pts.appendChild(pt);
   }
-  document.getElementById('gomTurn').textContent=(gmTurn==='b'?'BLACK':'WHITE')+' TO MOVE';
+  document.getElementById('gomTurn').textContent=gmWin.length || gmHist.length===gmSz*gmSz ? 'GAME OVER' : (gmTurn==='b'?'BLACK':'WHITE')+' TO MOVE';
 }
 startGom();
 AmuslateShell.openModal('setupModal');
