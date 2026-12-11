@@ -164,6 +164,19 @@ def main():
         play_uno(page, next(link for link in links if link.endswith("/uno_v1.html")))
         play_chess(page, next(link for link in links if link.endswith("/chess_game.html")))
         play_othello(page, next(link for link in links if link.endswith("/othello_v1.html")))
+        phone = browser.new_page(viewport={"width":320, "height":568}, is_mobile=True, has_touch=True)
+        phone.on("pageerror", lambda error: errors.append((phone.url, str(error))))
+        for link in links:
+            if "/card-tile-dice/" not in link:
+                continue
+            phone.goto(link)
+            setup = phone.locator("#modal-setup")
+            sizes = setup.locator("button:visible").evaluate_all(
+                "buttons => buttons.map(b => [b.getBoundingClientRect().width, b.getBoundingClientRect().height])")
+            assert sizes and all(min(size) >= 44 for size in sizes), (link, sizes)
+            setup.locator(".modal-footer button").last.click()
+            expect(setup).to_be_hidden()
+            assert phone.evaluate("document.documentElement.scrollWidth <= innerWidth"), link
         assert not errors, errors
         browser.close()
         server.shutdown()

@@ -1,0 +1,15 @@
+@media (max-width: 700px) {
+  #amuslate-viewport { flex: none; }
+  #amuslate-viewport:has(.modal-backdrop.active) {
+    width: 100%;
+    height: 100dvh;
+    transform: none !important;
+  }
+  .modal-backdrop { position: fixed; padding: 6px; }
+  .modal-card { max-width: 100%; max-height: calc(100dvh - 12px); }
+  .modal-body { overflow: auto; min-height: 0; }
+  .modal-footer { flex-wrap: wrap; }
+  .modal-backdrop .setup-grid { grid-template-columns: minmax(0, 1fr); }
+  .modal-backdrop button { min-width: 44px; min-height: 44px; }
+  .modal-backdrop input { max-width: 100%; min-height: 44px; font-size: 16px; }
+}
