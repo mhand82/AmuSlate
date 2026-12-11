@@ -55,7 +55,10 @@ int main() {
     if (!client.beginOutbox()) return 2;
     MatchRequestResult result;
     if (operation == "snapshot") client.snapshot(session, match, result);
-    else if (operation == "retry") client.retry(session, match, result);
+    else if (operation == "list") {
+        client.list(session, input["beforeCreatedAt"].as<const char*>(),
+                    input["beforeMatchId"].as<const char*>(), result);
+    } else if (operation == "retry") client.retry(session, match, result);
     else if (operation == "move") {
         loseResponse = input["loseResponse"] | false;
         client.submit(session, match, MatchAction::Move, input["version"], input["column"], result);
