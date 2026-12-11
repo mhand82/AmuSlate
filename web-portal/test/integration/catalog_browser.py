@@ -89,6 +89,29 @@ def play_uno(page, url):
     expect(page.locator("#hand-cards button")).to_have_count(0)
 
 
+def assert_console_fit(page, link):
+    # Measure the rendered surface rather than just its declared CSS dimensions.
+    # The three export families have two outer IDs and the puzzles also have an
+    # inner screen. Resize without reloading to exercise the original fit hooks.
+    for width, height in ((320, 568), (390, 844), (568, 320), (844, 390), (800, 480), (1280, 800)):
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_function("""() => {
+            const outer = document.querySelector('#amuslate-viewport,#viewport-wrap');
+            const screen = document.querySelector('#screen') || outer;
+            if (!outer || !screen || outer.offsetWidth !== 800 || outer.offsetHeight !== 480
+                || screen.offsetWidth !== 800 || screen.offsetHeight !== 480) return false;
+            const rect = screen.getBoundingClientRect();
+            const wrap = outer.getBoundingClientRect();
+            return rect.width > 0 && Math.abs(rect.width / rect.height - 5/3) < 0.005
+                && Math.abs(wrap.width - rect.width) < 1 && Math.abs(wrap.height - rect.height) < 1
+                && rect.left >= -1 && rect.top >= -1
+                && rect.right <= innerWidth + 1 && rect.bottom <= innerHeight + 1
+                && Math.abs(rect.left + rect.right - innerWidth) < 2
+                && Math.abs(rect.top + rect.bottom - innerHeight) < 2;
+        }""", timeout=3000)
+    page.set_viewport_size({"width": 320, "height": 568})
+
+
 def main():
     handler = partial(SimpleHTTPRequestHandler, directory="web-portal/dist")
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
@@ -176,6 +199,7 @@ def main():
             assert sizes and all(min(size) >= 44 for size in sizes), (link, sizes)
             start.click()
             expect(setup).to_be_hidden()
+            assert_console_fit(phone, link)
             assert phone.evaluate("document.documentElement.scrollWidth <= innerWidth"), link
         toggle = phone.locator("#haptics-toggle,#haptics-btn,#btn-haptic-toggle")
         expect(toggle).to_be_visible()
