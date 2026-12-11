@@ -6,9 +6,9 @@ const read = (path) => readFile(new URL(path, source), 'utf8');
 const layout = await read('layout.html');
 const pages = [
   { file: 'index.html', title: 'Make room for play', description: 'Meet Amuslate, a portable E-ink tabletop game console, and explore its browser companion.' },
-  { file: 'player.html', title: 'Player preview', description: 'Play a local game of Tic-tac-toe and try the Amuslate player name settings.' },
+  { file: 'player.html', title: 'Game library', description: 'Browse and play the 29 local Amuslate games.' },
   { file: 'matches.html', title: 'Online matches', description: 'Open a shared Amuslate match and manage your player profile.' },
-  { file: 'admin.html', title: 'Admin preview', description: 'Explore the planned Amuslate administration workspace.' },
+  { file: 'admin.html', title: 'Catalog administration', description: 'Open the Amuslate site owner’s catalog controls.' },
 ];
 
 await mkdir(output, { recursive: true });
@@ -17,6 +17,7 @@ for (const page of pages) {
   const html = layout.replace(/\{\{(\w+)\}\}/g, (_, key) => {
     if (key === 'content') return content;
     if (key === 'playerCurrent') return page.file === 'player.html' ? ' aria-current="page"' : '';
+    if (key === 'matchesCurrent') return page.file === 'matches.html' ? ' aria-current="page"' : '';
     if (key === 'adminCurrent') return page.file === 'admin.html' ? ' aria-current="page"' : '';
     return page[key];
   });

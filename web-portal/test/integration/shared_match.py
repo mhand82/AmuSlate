@@ -260,6 +260,32 @@ def main():
                 assert final["status"] == "completed" and final["version"] == len(history)+3
                 assert final["public_state"]["history"] == history and final["public_state"]["winner_seat"] == winner
                 assert page.locator("#online-board button:disabled").count() == 7
+            match = rpc("create_match", {"p_action_id": str(uuid4()), "p_game_id": "connect_four",
+                        "p_game_mode": "online", "p_invited_users": [second]}, player)["match_id"]
+            args = {"p_match_id": match}
+            rpc("accept_match_invitation", args, console)
+            rpc("start_authoritative_match", {**args, "p_action_id": str(uuid4()), "p_expected_version": 2}, player)
+            page.get_by_role("button", name="Refresh matches").click()
+            page.get_by_role("button", name="Connect Four · active", exact=False).click()
+            page.get_by_role("button", name="Column 4, empty").click()
+            expect(page.locator("#turn-info")).to_have_text("console_river to play.")
+            lost_quit = firmware("quit", version=4, loseResponse=True)
+            assert lost_quit["retry"]
+            recovered = firmware("retry")
+            assert recovered["cleared"] and recovered["action"] == lost_quit["action"]
+            assert firmware("snapshot")["accessDenied"]
+            rpc("read_my_match_messages", args, console, status=403, code="42501")
+            rpc("set_my_human_game_alert", {"p_event": "your_turn", "p_channel": "email", "p_enabled": True}, player)
+            sql(f"select private.execute_authoritative_ai_turn('{match}',5)")
+            assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}' "
+                       "and event_type='your_turn'") == "0"
+            page.get_by_role("button", name="Reconnect to match").click()
+            expect(page.locator("#turn-info")).to_have_text("online_robin to play.")
+            expect(page.get_by_label("Message", exact=True)).to_be_hidden()
+            page.once("dialog", lambda dialog: dialog.accept())
+            page.get_by_role("button", name="End for everyone").click()
+            expect(page.get_by_role("status")).to_have_text("Match ended for everyone.")
+            assert rpc("get_authoritative_match", args, player)["status"] == "cancelled"
         page.get_by_role("button", name="Sign out").click()
         expect(page.get_by_label("Password")).to_be_visible()
         expect(page.get_by_label("Drop a disc")).to_be_hidden()

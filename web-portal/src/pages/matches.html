@@ -13,6 +13,7 @@
     <section class="sheet">
       <h2>My matches</h2>
       <button id="refresh" class="button secondary-button">Refresh matches</button>
+      <button id="resume" class="button secondary-button" hidden>Reconnect previous match</button>
       <form id="invite-form">
         <label>Opponent’s username <input name="opponent" autocomplete="off" required></label>
         <button class="button">Invite to Connect Four</button>
@@ -24,6 +25,10 @@
         <p id="turn-info"></p>
         <div id="online-board" role="group" aria-label="Drop a disc"></div>
         <button id="retry" class="button secondary-button">Reconnect to match</button>
+        <div class="match-actions">
+          <button id="quit-match" type="button" hidden>Leave match</button>
+          <button id="end-match" type="button" hidden>End for everyone</button>
+        </div>
         <h4>Match messages</h4>
         <ol id="messages" aria-label="Match messages"></ol>
         <form id="send-message">

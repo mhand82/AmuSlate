@@ -9,6 +9,8 @@ let config, session, client, match, registered = false, busy = false;
 
 function clearMatch() {
   match = null;
+  byId('quit-match').hidden = true;
+  byId('end-match').hidden = true;
   byId('messages').replaceChildren();
   byId('arena').hidden = true;
   byId('online-board').replaceChildren();
@@ -70,8 +72,18 @@ async function auth(path, body, token) {
   return res.status === 204 ? null : res.json();
 }
 
+function previousMatch(id) {
+  const key = 'amuslate-last-match/' + session.accountId;
+  try {
+    if (id === null) sessionStorage.removeItem(key);
+    else if (id) sessionStorage.setItem(key, id);
+    return sessionStorage.getItem(key);
+  } catch { return null; }
+}
+
 async function list() {
   clearMatch();
+  byId('resume').hidden = !previousMatch();
   const matchList = byId('match-list');
   matchList.replaceChildren();
   const pending = byId('lobbies');
@@ -112,14 +124,26 @@ async function reconnect(id) {
   byId('turn-info').textContent = 'Waiting for the latest board.';
   byId('retry').onclick = () => task(() => reconnect(id));
   byId('arena').hidden = false;
+  previousMatch(id);
   const receipt = await client.retry(id);
+  if (receipt.status === 'accepted' && ['last_human_departed','replaced_with_intermediate_ai'].includes(receipt.data?.action)) {
+    previousMatch(null);
+    await list();
+    status.textContent = 'You left the match.';
+    return;
+  }
   if (['refresh-match','rejected'].includes(receipt.status)) {
     // The server definitively rejected this exact command. Read current state before another move.
     if (!await client.discardPending(id, receipt.actionId)) throw new Error('Could not clear the declined move.');
   } else if (!['accepted','no-pending-action'].includes(receipt.status)) {
     accepted(receipt);
   }
-  const snapshot = accepted(await client.snapshot(id));
+  const result = await client.snapshot(id);
+  if (result.status === 'access-denied') {
+    previousMatch(null);
+    await list();
+  }
+  const snapshot = accepted(result);
   const state = snapshot.public_state;
   if (snapshot.engine_id !== 'connect_four' || snapshot.rules_version !== 1 ||
       !Array.isArray(state?.board) || state.board.length !== 42 || !state.board.every(v => [0,1,2].includes(v))) {
@@ -162,6 +186,8 @@ async function reconnect(id) {
     });
     byId('online-board').append(button);
   }
+  byId('quit-match').hidden = snapshot.status !== 'active';
+  byId('end-match').hidden = snapshot.can_cancel !== true;
   status.textContent = 'Match updated.';
 }
 
@@ -330,6 +356,18 @@ byId('logout').onclick = () => task(async () => {
   status.textContent = 'Signed out of this page.';
   await auth('logout?scope=local', {}, token);
 });
+async function leaveMatch(kind) {
+  const { match_id: id, version } = match;
+  const question = kind === 'quit' ? 'Leave this match and give up your seat?' : 'End this match for both players?';
+  if (!window.confirm(question)) return;
+  accepted(await client.submit({ matchId: id, expectedVersion: version, kind }));
+  previousMatch(null);
+  await list();
+  status.textContent = kind === 'quit' ? 'You left the match.' : 'Match ended for everyone.';
+}
+byId('quit-match').onclick = () => task(() => leaveMatch('quit'));
+byId('end-match').onclick = () => task(() => leaveMatch('cancel'));
+byId('resume').onclick = () => task(() => reconnect(previousMatch()));
 byId('refresh-devices').onclick = () => task(loadOwnerControls);
 byId('refresh').onclick = () => task(list);
 

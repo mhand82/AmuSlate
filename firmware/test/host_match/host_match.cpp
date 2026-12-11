@@ -59,9 +59,13 @@ int main() {
     else if (operation == "move") {
         loseResponse = input["loseResponse"] | false;
         client.submit(session, match, MatchAction::Move, input["version"], input["column"], result);
+    } else if (operation == "quit") {
+        loseResponse = input["loseResponse"] | false;
+        client.submit(session, match, MatchAction::Quit, input["version"], -1, result);
     } else return 3;
     JsonDocument output;
     output["accepted"] = result.status == MatchRequestStatus::Accepted;
+    output["accessDenied"] = result.status == MatchRequestStatus::AccessDenied;
     output["retry"] = result.status == MatchRequestStatus::RetrySameAction;
     output["cleared"] = result.outboxCleared;
     output["action"] = result.actionId;
