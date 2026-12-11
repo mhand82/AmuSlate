@@ -276,7 +276,36 @@ def main():
         page.get_by_role("button", name="Start match").click()
         expect(page.get_by_role("button", name="Connect Four · active", exact=False)).to_be_visible()
         rpc("get_authoritative_match", args, other, status=403, code="42501")
-        rpc("get_authoritative_match", args, status=401, code="42501")
+        # A guest can reach the local library even with a real member match on the server.
+        # Knowing the match and console identifiers grants no private reads or writes.
+        guest_context = browser.new_context(viewport={"width":320,"height":700})
+        guest = guest_context.new_page()
+        origin = f"http://127.0.0.1:{server.server_port}"
+        guest.goto(origin + "/player.html")
+        expect(guest.get_by_role("heading", name="Game library")).to_be_visible()
+        guest.get_by_role("link", name="Online matches and account").click()
+        expect(guest.get_by_role("button", name="Sign in", exact=True)).to_be_visible()
+        expect(guest.locator("#member")).to_be_hidden()
+        guest_context.close()
+        before = rpc("get_authoritative_match", args, player)
+        for endpoint, payload in (
+            ("get_authoritative_match", args),
+            ("apply_authoritative_command", {**args, "p_action_id":str(uuid4()),
+                "p_expected_version":before["version"], "p_command":{"column":0}}),
+            ("read_my_match_messages", args),
+            ("send_human_match_message", {**args, "p_message_id":str(uuid4()), "p_body":"Guest message"}),
+            ("get_my_account", {}),
+            ("get_my_human_game_alerts", {}),
+            ("set_my_human_game_alert", {"p_event":"message","p_channel":"sms","p_enabled":True}),
+            ("get_my_recovery_controls", {}),
+            ("change_my_recovery_control", {**edit_device,"p_action":"enable"}),
+            ("get_my_catalog_controls", {}),
+            ("set_catalog_game_active", edit_catalog),
+        ):
+            rpc(endpoint, payload, status=401, code="42501")
+        assert rpc("get_authoritative_match", args, player) == before
+        assert rpc("read_my_match_messages", args, player) == []
+        assert rpc("get_my_recovery_controls", {}, player)[0]["consent"] is False
         page.get_by_role("button", name="Refresh matches").click()
         lose_response.add("list_my_connect_four_lobbies")
         page.get_by_role("button", name="Refresh matches").click()
