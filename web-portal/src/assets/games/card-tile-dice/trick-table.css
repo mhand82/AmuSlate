@@ -1,0 +1,15 @@
+.compass-table { min-height: 0; grid-template-rows: auto minmax(0,1fr) auto; }
+.trick-well { grid-template-rows: auto; }
+.north-bar, .south-tray > div:first-child { flex-wrap: wrap; gap: 4px; }
+.fan-row { overflow-x: auto; padding: 4px 0; }
+.fan-row .std-card { flex: 0 0 46px; height: 58px; }
+.fan-row .std-card:disabled { background: var(--ink-light); }
+#bid-controls select { min-height: 36px; }
+@media (max-width: 700px) {
+  .compass-table { min-width: 0; gap: 8px; }
+  .mid-compass { grid-template-columns: 1fr 1fr; }
+  .trick-well { order: 1; grid-column: 1 / -1; min-height: 160px; }
+  #score-strip { white-space: normal; }
+  .south-tray { min-width: 0; }
+  #bid-controls select { min-height: 44px; }
+}

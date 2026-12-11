@@ -145,3 +145,6 @@ jobs:
       - name: Complete both Word Solitaire packs and verify loss, stacking and undo
         if: success() || failure()
         run: python web-portal/test/integration/word_solitaire_browser.py
+      - name: Play Hearts and Spades rounds through moon, nil and bag settlement
+        if: success() || failure()
+        run: python web-portal/test/integration/trick_table_browser.py

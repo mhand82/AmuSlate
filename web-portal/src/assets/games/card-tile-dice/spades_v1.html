@@ -155,6 +155,8 @@ html, body {
         .fan-row { display:flex; gap:3px; align-items:center; overflow:hidden; }
         </style>
 <link rel="stylesheet" href="phone-dialogs.css">
+<link rel="stylesheet" href="dice-phone.css">
+<link rel="stylesheet" href="trick-table.css">
 </head>
 <body>
 <div id="amuslate-viewport">
@@ -204,9 +206,11 @@ html, body {
               </div>
               <div class="south-tray">
                 <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:900;">
-                  <span id="south-prompt">SOUTH (YOU) — TAP A LEGAL CARD TO PLAY</span>
+                  <span id="south-prompt" role="status">SOUTH (YOU) — TAP A LEGAL CARD TO PLAY</span>
                   <span id="trump-status">TRUMP: ♠ SPADES</span>
                 </div>
+                <div id="bid-controls" hidden><label>Your bid <select id="south-bid"></select></label>
+                  <button class="btn" onclick="submitBid()">Confirm bid</button></div>
                 <div class="fan-row" id="south-hand"></div>
               </div>
             </div>
@@ -233,7 +237,7 @@ html, body {
       </div>
     
                   <div class="opt-label">YOUR DISPLAY NAME</div>
-                  <input class="name-input" id="p1-name-input" value="SOUTH">
+                  <input class="name-input" id="p1-name-input" aria-label="Your display name" value="SOUTH">
                 </div>
                 <div class="setup-col">
                   <div class="opt-label">COMPASS LAYOUT & E-INK SUITS</div>
@@ -250,7 +254,7 @@ html, body {
         <div class="modal-backdrop" id="modal-rules">
     <div class="modal-card">
       <div class="modal-header"><span>HOW TO PLAY & RULES</span><button class="top-btn" onclick="closeModal('modal-rules')">CLOSE</button></div>
-      <div class="modal-body"><p>Partnerships (South & North vs West & East) bid total tricks. Spades are always trump. 10 overtrick bags incur a -100 pt sandbagging penalty.</p></div>
+      <div class="modal-body"><p>Partnerships (South & North vs West & East) bid total tricks. Spades are always trump. Make the team bid for 10 points per bid trick plus 1 per overtrick, or lose 10 per bid trick. Ten bags cost 100 points. When enabled, nil scores +100 for taking no tricks or −100 otherwise. All tricks count toward the team bid.</p></div>
     </div>
   </div>
   <div class="modal-backdrop" id="modal-log">
@@ -402,98 +406,8 @@ function renderSuitSVG(suit, size=14) {
 
 
 
-        const IS_HEARTS = false;
-        const SUITS=['S','H','C','D'], RANKS=['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
-        let cfg={ai:'INTERMEDIATE',target:IS_HEARTS?50:250}, hands=[[],[],[],[]], trick={}, scores=[0,0,0,0], tricksWon=[0,0,0,0], leadSuit=null, broken=false, peekHide=false, pName='SOUTH';
-
-        function selectOpt(btn,k,v){ btn.parentElement.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('selected')); btn.classList.add('selected'); cfg[k]=v; }
-        function startMatch(){
-          pName=(document.getElementById('p1-name-input').value||'SOUTH').toUpperCase();
-          scores=[0,0,0,0]; dealHand();
-        }
-        function dealHand(){
-          const deck=[];
-          SUITS.forEach(s=>RANKS.forEach((r,i)=>deck.push({s,r,v:i+2})));
-          deck.sort(()=>Math.random()-0.5);
-          hands=[[],[],[],[]];
-          for(let i=0;i<52;i++) hands[i%4].push(deck[i]);
-          hands.forEach(h=>h.sort((a,b)=>a.s.localeCompare(b.s)||a.v-b.v));
-          trick={}; leadSuit=null; broken=false; tricksWon=[0,0,0,0];
-          addLog(`New ${IS_HEARTS?'Hearts':'Spades'} hand dealt.`);
-          render();
-        }
-        function miniCard(c, idx=-1){
-          return `<div class="std-card" style="width:46px;height:66px;padding:2px;" ${idx>=0?`onclick="playSouth(${idx})"`:''}>
-            <div style="font-size:9.5px;font-weight:900;">${c.r}</div>
-            <div style="align-self:center;">${renderSuitSVG(c.s,14)}</div>
-            <div style="font-size:9.5px;font-weight:900;text-align:right;">${c.r}</div>
-          </div>`;
-        }
-        function togglePeek(){ peekHide=!peekHide; render(); }
-        function render(){
-          document.getElementById('north-info').textContent=`NORTH (AI) · ${hands[2].length} CARDS`;
-          document.getElementById('west-seat').innerHTML=`WEST (AI)<br>${hands[1].length} CARDS`;
-          document.getElementById('east-seat').innerHTML=`EAST (AI)<br>${hands[3].length} CARDS`;
-          document.getElementById('score-strip').textContent = IS_HEARTS
-            ? `PTS: ${pName} ${scores[0]} · W ${scores[1]} · N ${scores[2]} · E ${scores[3]}`
-            : `TEAM S&N: ${scores[0]} · TEAM W&E: ${scores[1]}`;
-          ['S','W','N','E'].forEach(dir=>{
-            document.getElementById('slot-'+dir).innerHTML = trick[dir] ? miniCard(trick[dir]) : dir;
-          });
-          document.getElementById('south-hand').innerHTML = peekHide
-            ? '<div>HAND HIDDEN</div>'
-            : hands[0].map((c,i)=>miniCard(c,i)).join('');
-        }
-        function playSouth(idx){
-          if(trick.S) return;
-          const card = hands[0][idx];
-          if(leadSuit && hands[0].some(c=>c.s===leadSuit) && card.s!==leadSuit){ triggerHaptic(47); return; }
-          if(!leadSuit && IS_HEARTS && card.s==='H' && !broken && hands[0].some(c=>c.s!=='H')){ triggerHaptic(47); return; }
-          hands[0].splice(idx,1);
-          if(!leadSuit) leadSuit=card.s;
-          if(card.s==='H') broken=true;
-          trick.S = card; triggerHaptic(14);
-          ['W','N','E'].forEach((dir,offset)=>{
-            const seat = offset+1;
-            const legal = hands[seat].filter(c=>c.s===leadSuit);
-            const pick = legal.length ? legal[0] : hands[seat][0];
-            hands[seat].splice(hands[seat].indexOf(pick),1);
-            if(pick.s==='H') broken=true;
-            trick[dir]=pick;
-          });
-          render();
-          setTimeout(resolveTrick, 650);
-        }
-        function resolveTrick(){
-          const order=['S','W','N','E'];
-          let winIdx=0, bestVal=-1, pts=0;
-          order.forEach((d,i)=>{
-            const c=trick[d];
-            if(IS_HEARTS){ if(c.s==='H') pts+=1; if(c.s==='S'&&c.r==='Q') pts+=13; }
-            const effective = (!IS_HEARTS && c.s==='S') ? c.v+20 : (c.s===leadSuit ? c.v : -1);
-            if(effective>bestVal){ bestVal=effective; winIdx=i; }
-          });
-          tricksWon[winIdx]++;
-          if(IS_HEARTS) scores[winIdx]+=pts;
-          addLog(`Trick won by ${order[winIdx]} (${IS_HEARTS?'+'+pts+' pts':'Trick #'+tricksWon[winIdx]}).`);
-          trick={}; leadSuit=null;
-          if(hands[0].length===0){
-            if(!IS_HEARTS){
-              scores[0] += (tricksWon[0]+tricksWon[2])*10;
-              scores[1] += (tricksWon[1]+tricksWon[3])*10;
-            }
-            if(Math.max(...scores)>=cfg.target){
-              triggerHaptic(52);
-              document.getElementById('gameover-summary').textContent = IS_HEARTS
-                ? `Target ${cfg.target} reached! Lowest score wins.`
-                : `Match complete! S&N: ${scores[0]} vs W&E: ${scores[1]}`;
-              openModal('modal-gameover'); return;
-            }
-            dealHand(); return;
-          }
-          render();
-        }
-        startMatch();
-        </script>
+const IS_HEARTS = false;
+</script>
+<script src="trick-table.js"></script>
 </body>
 </html>
