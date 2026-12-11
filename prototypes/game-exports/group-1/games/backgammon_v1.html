@@ -118,7 +118,7 @@ html, body {
   <div id="viewport-wrap">
     <header class="topbar">
       <div class="tb-group">
-        <span>AMUSLATE � BACKGAMMON</span>
+        <span>AMUSLATE · BACKGAMMON</span>
         <span class="badge" id="mode-badge">v1</span>
       </div>
       <div class="tb-group">
@@ -154,7 +154,7 @@ html, body {
     </div>
     <div class="modal-backdrop open" id="setupModal">
       <div class="modal-box">
-        <div class="modal-hdr"><span>BACKGAMMON - SETUP</span><span>POP-OUT DICE ROLLER</span></div>
+        <div class="modal-hdr"><span>BACKGAMMON — SETUP</span><span>POP-OUT DICE ROLLER</span></div>
         <div class="setup-grid">
           <div class="hud-card"><div class="hud-title">MODE & 3-TIER AI</div>
             <div class="opt-group">
@@ -273,7 +273,7 @@ function rollBgDice(cb){
         AmuslateShell.pulse(14);
         renderBg();
         if(!hasAnyBgMove()){
-          bgLog.push(`${bgTurn.toUpperCase()} blocked - pass`);
+          bgLog.push(`${bgTurn.toUpperCase()} blocked — pass`);
           dice=[]; bgTurn=bgTurn==='d'?'l':'d'; renderBg();
           if(bgMode==='ai'&&bgTurn==='l') setTimeout(()=>rollBgDice(aiBgTurn),260);
         } else if(cb) cb();
@@ -403,7 +403,7 @@ function renderBg(){
   offEl.onclick=()=>clickBgPoint('off');
   b.appendChild(offEl);
   document.getElementById('bgTurn').textContent=bgTurn==='d'?'DARK (P1)':'LIGHT (P2/AI)';
-  document.getElementById('bgDiceTxt').textContent=dice.length?dice.join(' � '):'Tap ROLL DICE';
+  document.getElementById('bgDiceTxt').textContent=dice.length?dice.join(' · '):'Tap ROLL DICE';
 }
 startBg();
 AmuslateShell.openModal('setupModal');
