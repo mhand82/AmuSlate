@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amuslate Go (v.01)</title>
+  <style>
+/* Amuslate 800x480 4-Level Grayscale E-Ink Base Stylesheet */
+:root {
+  --ink-white: #FFFFFF;
+  --ink-light: #CCCCCC;
+  --ink-mid:   #666666;
+  --ink-dark:  #111111;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: var(--ink-light); color: var(--ink-dark);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex; align-items: center; justify-content: center;
+}
+#viewport-wrap {
+  width: 800px; height: 480px; transform-origin: center center;
+  background: var(--ink-white); border: 3px solid var(--ink-dark);
+  display: grid; grid-template-rows: 42px 1fr; overflow: hidden; position: relative;
+}
+#viewport-wrap.eink-flash { filter: invert(1); }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 10px; border-bottom: 2px solid var(--ink-dark);
+  background: var(--ink-white); font-weight: 700; font-size: 13px;
+}
+.tb-group { display: flex; align-items: center; gap: 8px; }
+.badge {
+  border: 2px solid var(--ink-dark); padding: 2px 7px; font-size: 11px;
+  background: var(--ink-light); font-weight: 800; letter-spacing: 0.3px;
+}
+.btn {
+  min-height: 36px; min-width: 44px; padding: 0 10px;
+  border: 2px solid var(--ink-dark); background: var(--ink-white); color: var(--ink-dark);
+  font-weight: 800; font-size: 12px; cursor: pointer; display: inline-flex;
+  align-items: center; justify-content: center; gap: 5px;
+}
+.btn:active, .btn.active { background: var(--ink-dark); color: var(--ink-white); }
+.btn.lg { min-height: 44px; font-size: 13px; padding: 0 14px; }
+.bat-box { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; }
+.bat-icon {
+  width: 24px; height: 12px; border: 2px solid var(--ink-dark); position: relative; padding: 1px;
+}
+.bat-icon::after {
+  content: ""; position: absolute; right: -4px; top: 2px; width: 2px; height: 4px; background: var(--ink-dark);
+}
+.bat-fill { height: 100%; width: 94%; background: var(--ink-dark); }
+.main-area { display: grid; grid-template-columns: 146px 1fr 186px; height: 438px; overflow: hidden; }
+.left-rail {
+  border-right: 2px solid var(--ink-dark); background: var(--ink-light);
+  padding: 8px; display: flex; flex-direction: column; gap: 7px;
+}
+.left-rail .btn { width: 100%; min-height: 44px; justify-content: flex-start; text-align: left; }
+.board-zone {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 6px; position: relative; background: var(--ink-white); overflow: hidden;
+}
+.right-hud {
+  border-left: 2px solid var(--ink-dark); padding: 8px;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+  background: var(--ink-white); font-size: 12px;
+}
+.hud-card { border: 2px solid var(--ink-dark); padding: 7px; background: var(--ink-white); }
+.hud-card.inverted { background: var(--ink-dark); color: var(--ink-white); }
+.hud-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; }
+.modal-backdrop {
+  position: absolute; inset: 42px 0 0 0; background: rgba(255,255,255,0.94);
+  display: none; align-items: center; justify-content: center; z-index: 30; padding: 12px;
+}
+.modal-backdrop.open { display: flex; }
+.modal-box {
+  width: 100%; max-width: 680px; border: 3px solid var(--ink-dark);
+  background: var(--ink-white); box-shadow: 5px 5px 0 var(--ink-dark);
+  padding: 12px; display: flex; flex-direction: column; gap: 10px;
+}
+.modal-hdr {
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 2px solid var(--ink-dark); padding-bottom: 6px; font-weight: 900; font-size: 15px;
+}
+.setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.opt-group { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.log-list {
+  max-height: 220px; overflow-y: auto; border: 2px solid var(--ink-dark);
+  padding: 6px; font-family: monospace; font-size: 12px; background: var(--ink-white);
+}
+.popout-dice {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  border: 3px solid var(--ink-dark); background: var(--ink-white);
+  box-shadow: 6px 6px 0 var(--ink-dark); padding: 12px 18px; z-index: 25;
+  display: none; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+}
+.popout-dice.open { display: flex; }
+
+
+.go-board { position: relative; border: 3px solid var(--ink-dark); background: var(--ink-white); }
+.go-grid-svg { width: 100%; height: 100%; display: block; }
+.go-pts { position: absolute; inset: 0; display: grid; }
+.go-pt { display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; }
+.go-stone { width: 82%; height: 82%; border-radius: 50%; border: 2px solid var(--ink-dark); }
+.go-stone.b { background: var(--ink-dark); }
+.go-stone.w { background: var(--ink-white); }
+.go-pt.tut::after { content: ""; width: 65%; height: 65%; border: 3px dashed var(--ink-dark); border-radius: 50%; }
+
+  </style>
+</head>
+<body>
+  <div id="viewport-wrap">
+    <header class="topbar">
+      <div class="tb-group">
+        <span>AMUSLATE � GO</span>
+        <span class="badge" id="mode-badge">v.01</span>
+      </div>
+      <div class="tb-group">
+        <button class="btn active" id="haptics-toggle" type="button">HAPTICS: ON</button>
+        <button class="btn" id="refresh-btn" type="button">REFRESH</button>
+        <div class="bat-box" aria-label="Battery 94 percent">
+          <div class="bat-icon"><div class="bat-fill"></div></div>
+          <span>94%</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="main-area">
+      <aside class="left-rail">
+        <button class="btn" onclick="AmuslateShell.openModal('setupModal')">NEW / SETUP</button>
+        <button class="btn" onclick="passGo()">PASS TURN</button>
+        <button class="btn" onclick="renderGoLog();AmuslateShell.openModal('logModal')">MOVE LOG</button>
+        <button class="btn" onclick="AmuslateShell.openModal('quitModal')">QUIT GAME</button>
+      </aside>
+      <main class="board-zone">
+        <div id="goWrap" class="go-board" style="width:396px;height:396px;">
+          <svg id="goLines" class="go-grid-svg"></svg>
+          <div id="goPts" class="go-pts"></div>
+        </div>
+      </main>
+      <aside class="right-hud">
+        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="goTurn">BLACK TO MOVE</div></div>
+        <div class="hud-card"><div class="hud-title">CAPTURES</div><div id="goCap">B: 0 | W: 0</div></div>
+        <div class="hud-card" id="goCoachCard"><div class="hud-title">COACH / INFO</div><div id="goCoach">Tap any intersection to place a stone.</div></div>
+      </aside>
+    </div>
+    <div class="modal-backdrop open" id="setupModal">
+      <div class="modal-box">
+        <div class="modal-hdr"><span>GO - PRE-GAME SETUP</span><span>9x9 / 13x13 / 19x19</span></div>
+        <div class="setup-grid">
+          <div class="hud-card"><div class="hud-title">MODE</div>
+            <div class="opt-group">
+              <button class="btn lg active" id="gm-ai" onclick="setGMode('ai')">1P VS AI</button>
+              <button class="btn lg" id="gm-tut" onclick="setGMode('tut')">HOW TO PLAY</button>
+              <button class="btn lg" id="gm-2p" onclick="setGMode('2p')">2P</button>
+            </div>
+            <div class="hud-title" style="margin-top:8px;">BOARD SIZE</div>
+            <div class="opt-group">
+              <button class="btn active" id="gs9" onclick="setGSize(9)">9x9</button>
+              <button class="btn" id="gs13" onclick="setGSize(13)">13x13</button>
+              <button class="btn" id="gs19" onclick="setGSize(19)">19x19</button>
+            </div>
+          </div>
+          <div class="hud-card"><div class="hud-title">BEGINNER TUTORIAL & RULES</div>
+            <p style="font-size:12px;line-height:1.4;">Includes flood-fill liberties, capture removal, suicide prevention, pass/scoring with Komi (6.5), and the guided 9x9 beginner How to Play walkthrough.</p>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <button class="btn lg" onclick="AmuslateShell.closeModal('setupModal')">CANCEL</button>
+          <button class="btn lg active" onclick="startGo()">START MATCH</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-backdrop" id="logModal"><div class="modal-box"><div class="modal-hdr"><span>GO MOVE LOG</span><button class="btn" onclick="AmuslateShell.closeModal('logModal')">CLOSE</button></div><div class="log-list" id="gLog"></div></div></div>
+    <div class="modal-backdrop" id="quitModal"><div class="modal-box"><div class="modal-hdr"><span>QUIT GO?</span></div><p>Exit to Go setup?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('quitModal')">KEEP PLAYING</button><button class="btn lg active" onclick="AmuslateShell.closeModal('quitModal');AmuslateShell.openModal('setupModal')">QUIT</button></div></div></div>
+    <div class="modal-backdrop" id="endModal"><div class="modal-box"><div class="modal-hdr"><span id="gEndTitle">GAME SCORED</span></div><p id="gEndDesc"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('endModal');AmuslateShell.openModal('setupModal')">NEW GAME</button><button class="btn lg active" onclick="AmuslateShell.closeModal('endModal')">MAIN MENU</button></div></div></div>
+
+  </div>
+  <script>
+/* Amuslate Shared E-Ink Shell Controller */
+(function(){
+  window.AmuslateShell = {
+    hapticsOn: true,
+    init: function(gameTitle) {
+      const wrap = document.getElementById('viewport-wrap');
+      function fit() {
+        const sx = window.innerWidth / 800;
+        const sy = window.innerHeight / 480;
+        const s = Math.min(sx, sy, 1.35);
+        wrap.style.transform = 'scale(' + s.toFixed(4) + ')';
+      }
+      window.addEventListener('resize', fit);
+      fit();
+      const hapBtn = document.getElementById('haptics-toggle');
+      if (hapBtn) {
+        hapBtn.addEventListener('click', () => {
+          this.hapticsOn = !this.hapticsOn;
+          hapBtn.textContent = this.hapticsOn ? 'HAPTICS: ON' : 'HAPTICS: OFF';
+          hapBtn.classList.toggle('active', this.hapticsOn);
+          this.pulse(1);
+        });
+      }
+      const refBtn = document.getElementById('refresh-btn');
+      if (refBtn) {
+        refBtn.addEventListener('click', () => this.refreshScreen());
+      }
+    },
+    pulse: function(effectId) {
+      if (!this.hapticsOn) return;
+      if (navigator.vibrate) {
+        const ms = effectId === 47 ? [30, 30, 30] : effectId === 52 ? [60, 40, 80] : [18];
+        navigator.vibrate(ms);
+      }
+    },
+    refreshScreen: function() {
+      const wrap = document.getElementById('viewport-wrap');
+      if (!wrap) return;
+      wrap.classList.add('eink-flash');
+      setTimeout(() => wrap.classList.remove('eink-flash'), 120);
+    },
+    openModal: function(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('open');
+      this.pulse(1);
+    },
+    closeModal: function(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('open');
+      this.pulse(1);
+    }
+  };
+})();
+
+
+AmuslateShell.init('Go');
+let gSize=9, gMode='ai', gb=[], gTurn='b', gCap={b:0,w:0}, gPasses=0, gLog=[], tutStep=0;
+const TUT_TARGETS=[[3,3],[4,3],[3,5],[5,2]];
+const TUT_TEXT=[
+  'Step 1 (Intersections): Place your first Black stone on the ringed star point D6.',
+  'Step 2 (Liberties): Connect at D5 to share breathing spaces (liberties).',
+  'Step 3 (Capturing): White has 1 liberty left! Tap F5 to capture the White stone.',
+  'Step 4 (Territory): Secure corner point C4, then finish the guided 9x9 practice match!'
+];
+function setGMode(m){
+  gMode=m; ['ai','tut','2p'].forEach(x=>document.getElementById('gm-'+x).classList.toggle('active',x===m));
+  if(m==='tut') setGSize(9);
+}
+function setGSize(s){ gSize=s; [9,13,19].forEach(x=>document.getElementById('gs'+x).classList.toggle('active',x===s)); }
+function startGo(){
+  gb=Array.from({length:gSize},()=>Array(gSize).fill(''));
+  gTurn='b'; gCap={b:0,w:0}; gPasses=0; gLog=[]; tutStep=0;
+  if(gMode==='tut'){
+    gb[3][4]='w'; gb[2][4]='b'; gb[4][4]='b';
+    document.getElementById('goCoach').textContent=TUT_TEXT[0];
+  } else {
+    document.getElementById('goCoach').textContent='Place stones on intersections to surround territory.';
+  }
+  AmuslateShell.closeModal('setupModal'); AmuslateShell.refreshScreen(); drawGoGrid(); renderGo();
+}
+function drawGoGrid(){
+  const svg=document.getElementById('goLines');
+  const step=396/gSize, off=step/2;
+  let lines='';
+  for(let i=0;i<gSize;i++){
+    const p=off+i*step;
+    lines+=`<line x1="${off}" y1="${p}" x2="${396-off}" y2="${p}" stroke="#111111" stroke-width="1.5"/>`;
+    lines+=`<line x1="${p}" y1="${off}" x2="${p}" y2="${396-off}" stroke="#111111" stroke-width="1.5"/>`;
+  }
+  svg.innerHTML=lines;
+}
+function groupAndLibs(b,r,c){
+  const color=b[r][c], vis=new Set(), group=[], libs=new Set();
+  const stack=[[r,c]]; vis.add(r+','+c);
+  while(stack.length){
+    const [cr,cc]=stack.pop(); group.push([cr,cc]);
+    [[-1,0],[1,0],[0,-1],[0,1]].forEach(([dr,dc])=>{
+      const nr=cr+dr, nc=cc+dc;
+      if(nr<0||nr>=gSize||nc<0||nc>=gSize) return;
+      if(!b[nr][nc]) libs.add(nr+','+nc);
+      else if(b[nr][nc]===color && !vis.has(nr+','+nc)){ vis.add(nr+','+nc); stack.push([nr,nc]); }
+    });
+  }
+  return {group, libs:libs.size};
+}
+function playGo(r,c){
+  if(gMode==='ai'&&gTurn==='w') return;
+  if(gMode==='tut'&&tutStep<TUT_TARGETS.length){
+    const [tr,tc]=TUT_TARGETS[tutStep];
+    if(r!==tr||c!==tc){ AmuslateShell.pulse(47); return; }
+  }
+  execGo(r,c);
+}
+function execGo(r,c){
+  if(gb[r][c]){ AmuslateShell.pulse(47); return; }
+  const opp=gTurn==='b'?'w':'b';
+  gb[r][c]=gTurn;
+  let captured=0;
+  [[-1,0],[1,0],[0,-1],[0,1]].forEach(([dr,dc])=>{
+    const nr=r+dr, nc=c+dc;
+    if(nr>=0&&nr<gSize&&nc>=0&&nc<gSize&&gb[nr][nc]===opp){
+      const gl=groupAndLibs(gb,nr,nc);
+      if(gl.libs===0){ gl.group.forEach(([gr,gc])=>{gb[gr][gc]='';captured++;}); }
+    }
+  });
+  if(groupAndLibs(gb,r,c).libs===0){ gb[r][c]=''; AmuslateShell.pulse(47); return; }
+  gCap[gTurn]+=captured; gPasses=0;
+  gLog.push(`${gTurn.toUpperCase()}: (${r+1},${c+1})${captured?' cap '+captured:''}`);
+  AmuslateShell.pulse(14);
+  if(gMode==='tut'&&tutStep<TUT_TARGETS.length){
+    tutStep++;
+    document.getElementById('goCoach').textContent=tutStep<TUT_TARGETS.length?TUT_TEXT[tutStep]:'Tutorial complete! Finish the 9x9 practice match.';
+    if(tutStep<TUT_TARGETS.length){ renderGo(); return; }
+  }
+  gTurn=opp; renderGo();
+  if((gMode==='ai'||gMode==='tut')&&gTurn==='w') setTimeout(aiGo,220);
+}
+function aiGo(){
+  const empties=[];
+  for(let r=0;r<gSize;r++) for(let c=0;c<gSize;c++) if(!gb[r][c]) empties.push([r,c]);
+  if(!empties.length){ passGo(); return; }
+  empties.sort((a,b)=>Math.hypot(a[0]-gSize/2,a[1]-gSize/2)-Math.hypot(b[0]-gSize/2,b[1]-gSize/2));
+  for(const [r,c] of empties){
+    gb[r][c]='w';
+    const ok=groupAndLibs(gb,r,c).libs>1;
+    gb[r][c]='';
+    if(ok){ execGo(r,c); return; }
+  }
+  passGo();
+}
+function passGo(){
+  gPasses++; gLog.push(`${gTurn.toUpperCase()}: PASS`);
+  if(gPasses>=2){
+    let bs=gCap.b, ws=gCap.w+6.5;
+    for(let r=0;r<gSize;r++) for(let c=0;c<gSize;c++){ if(gb[r][c]==='b')bs++; if(gb[r][c]==='w')ws++; }
+    document.getElementById('gEndTitle').textContent=(bs>ws?'BLACK':'WHITE')+' WINS!';
+    document.getElementById('gEndDesc').textContent=`Stones + Captures + 6.5 Komi - Black: ${bs}, White: ${ws}`;
+    AmuslateShell.pulse(52); AmuslateShell.openModal('endModal'); return;
+  }
+  gTurn=gTurn==='b'?'w':'b'; renderGo();
+  if((gMode==='ai'||gMode==='tut')&&gTurn==='w') setTimeout(aiGo,220);
+}
+function renderGoLog(){ document.getElementById('gLog').innerHTML=gLog.length?gLog.map((x,i)=>`<div>${i+1}. ${x}</div>`).join(''):'No moves yet.'; }
+function renderGo(){
+  const pts=document.getElementById('goPts'); pts.innerHTML='';
+  pts.style.gridTemplateColumns=`repeat(${gSize}, 1fr)`;
+  pts.style.gridTemplateRows=`repeat(${gSize}, 1fr)`;
+  for(let r=0;r<gSize;r++) for(let c=0;c<gSize;c++){
+    const pt=document.createElement('div');
+    pt.className='go-pt';
+    if(gMode==='tut'&&tutStep<TUT_TARGETS.length&&TUT_TARGETS[tutStep][0]===r&&TUT_TARGETS[tutStep][1]===c) pt.classList.add('tut');
+    if(gb[r][c]){ const s=document.createElement('div'); s.className='go-stone '+gb[r][c]; pt.appendChild(s); }
+    pt.onclick=()=>playGo(r,c);
+    pts.appendChild(pt);
+  }
+  document.getElementById('goTurn').textContent=(gTurn==='b'?'BLACK':'WHITE')+' TO MOVE';
+  document.getElementById('goCap').textContent=`B: ${gCap.b} | W: ${gCap.w}`;
+}
+startGo();
+AmuslateShell.openModal('setupModal');
+
+  </script>
+</body>
+</html>
