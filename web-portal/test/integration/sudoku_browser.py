@@ -58,6 +58,27 @@ def main():
             solutions = completions(clues)
             assert len(solutions) == 1, f"{tier} clues admit {len(solutions)} solutions"
             if tier == "Easy":
+                first = clues.index(0)
+                row, col = divmod(first, 9)
+                peer = next(i for i in range(81) if i != first and not clues[i] and
+                            (i//9 == row or i%9 == col or (i//27,i%9//3) == (row//3,col//3)))
+                digit = solutions[0][first]
+                cells.nth(peer).click()
+                page.locator("#btn-notes").click()
+                page.locator(".num-btn").nth(digit-1).click()
+                page.locator("#btn-notes").click()
+                cells.nth(first).click()
+                page.locator(".num-btn").nth(digit-1).click()
+                expect(cells.nth(peer)).to_be_empty()
+                undo = page.get_by_role("button", name="Undo", exact=False)
+                undo.click()
+                expect(cells.nth(peer)).to_have_text(str(digit), timeout=1000)
+                page.get_by_role("button", name="Smart Hint", exact=False).click()
+                expect(cells.nth(first)).to_have_text(str(digit))
+                expect(cells.nth(peer)).to_be_empty()
+                undo.click()
+                expect(cells.nth(first)).to_be_empty()
+                expect(cells.nth(peer)).to_have_text(str(digit))
                 for i in range(81):
                     if not clues[i]:
                         cells.nth(i).click()
@@ -65,6 +86,21 @@ def main():
                 expect(page.locator("#go-title")).to_have_text("Sudoku Solved!")
             else:
                 page.get_by_role("button", name="New / Setup", exact=False).click()
+        page.locator("#gameover-modal").get_by_role("button", name="Main Menu").click()
+        page.get_by_role("button", name="ON (MAX 3)", exact=True).click()
+        page.get_by_role("button", name="Start Sudoku").click()
+        clues = [int(v or 0) for v in cells.all_text_contents()]
+        first = clues.index(0)
+        answer = completions(clues)[0][first]
+        cells.nth(first).click()
+        for wrong in [d for d in range(1,10) if d != answer][:3]:
+            page.locator(".num-btn").nth(wrong-1).click()
+        expect(page.locator("#go-title")).to_have_text("3 Errors Reached!")
+        page.locator("#gameover-modal").get_by_role("button", name="Close", exact=True).click()
+        undo.click()
+        expect(cells.nth(first)).to_have_text(str(wrong))
+        page.get_by_role("button", name="Smart Hint", exact=False).click()
+        expect(cells.nth(first)).to_have_text(str(wrong))
         browser.close()
 
 

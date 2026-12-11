@@ -661,6 +661,7 @@
   let errors = 0;
   let elapsed = 0;
   let timerId = null;
+  let finished = false;
 
   function setOpt(grp, val) {
     haptic(12);
@@ -719,6 +720,7 @@
   function startSudoku() {
     closeModal('setup-modal');
     generatePuzzle();
+    finished = false;
     undoStack = [];
     errors = 0;
     elapsed = 0;
@@ -756,31 +758,36 @@
     renderNumpad();
   }
 
+  function saveCell(r, c) {
+    const move = {r, c, val: board[r][c], notes: new Set(notes[r][c]), removed: []};
+    undoStack.push(move);
+    return move;
+  }
+
+  function placeDigit(r, c, digit) {
+    const move = saveCell(r, c);
+    board[r][c] = digit;
+    notes[r][c].clear();
+    for (let rr = 0; rr < 9; rr++) {
+      for (let cc = 0; cc < 9; cc++) {
+        const peer = r === rr || c === cc ||
+          (Math.floor(r/3) === Math.floor(rr/3) && Math.floor(c/3) === Math.floor(cc/3));
+        if (peer && notes[rr][cc].delete(digit)) move.removed.push({r:rr, c:cc, digit});
+      }
+    }
+  }
+
   function inputDigit(d) {
     const { r, c } = sel;
-    if (given[r][c]) return;
+    if (finished || given[r][c]) return;
     haptic(15);
-    undoStack.push({
-      r, c,
-      val: board[r][c],
-      notes: new Set(notes[r][c])
-    });
     if (notesMode) {
+      saveCell(r, c);
       board[r][c] = 0;
       if (notes[r][c].has(d)) notes[r][c].delete(d);
       else notes[r][c].add(d);
     } else {
-      board[r][c] = d;
-      notes[r][c].clear();
-      // Peer note cleanup
-      for (let i = 0; i < 9; i++) {
-        notes[r][i].delete(d);
-        notes[i][c].delete(d);
-      }
-      const br = Math.floor(r / 3) * 3, bc = Math.floor(c / 3) * 3;
-      for (let rr = br; rr < br + 3; rr++) {
-        for (let cc = bc; cc < bc + 3; cc++) notes[rr][cc].delete(d);
-      }
+      placeDigit(r, c, d);
       if (d !== solution[r][c]) {
         errors++;
         if (cfg.errLimit && errors >= 3) {
@@ -797,32 +804,33 @@
 
   function eraseCell() {
     const { r, c } = sel;
-    if (given[r][c]) return;
+    if (finished || given[r][c]) return;
     haptic(12);
-    undoStack.push({ r, c, val: board[r][c], notes: new Set(notes[r][c]) });
+    saveCell(r, c);
     board[r][c] = 0;
     notes[r][c].clear();
     renderAll();
   }
 
   function undoMove() {
-    if (undoStack.length === 0) return;
+    if (finished || undoStack.length === 0) return;
     haptic(14);
     const last = undoStack.pop();
     board[last.r][last.c] = last.val;
     notes[last.r][last.c] = last.notes;
+    for (const mark of last.removed) notes[mark.r][mark.c].add(mark.digit);
     sel = { r: last.r, c: last.c };
     renderAll();
   }
 
   function useHint() {
+    if (finished) return;
     haptic(18);
     for (let r = 0; r < 9; r++) {
       for (let c = 0; c < 9; c++) {
         if (board[r][c] !== solution[r][c]) {
           sel = { r, c };
-          board[r][c] = solution[r][c];
-          notes[r][c].clear();
+          placeDigit(r, c, solution[r][c]);
           renderAll();
           checkWin();
           return;
@@ -842,6 +850,7 @@
   }
 
   function finishGame(won, title) {
+    finished = true;
     document.getElementById('go-header').textContent = won ? "Puzzle Complete" : "Game Over";
     document.getElementById('go-title').textContent = title;
     document.getElementById('go-sub').textContent = `${cfg.diff.toUpperCase()} 9×9 Sudoku`;
