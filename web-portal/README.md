@@ -20,6 +20,8 @@ The site owner is assigned in the isolated database. That account can change gam
 
 The preview build workflow runs the Node tests and uploads the static site as an Actions artifact. Its Chromium test covers Connect Four at phone width, both winners, draw, turn ownership, undo and restart.
 
+If Chrome is installed outside your shell's search path, set `AMUSLATE_CHROME` to the full path to its executable before running the tests.
+
 The browser and console workflow builds a separate account-enabled site and runs GoTrue, PostgREST and PostgreSQL on the runner. It applies the pinned development SQL contracts and the preview review drafts to this disposable database. The workflow also opens all 29 game pages in Chromium. The firmware integration compiles the pinned `AuthoritativeMatchClient` and identifier routines with ArduinoJson. Host files and loopback HTTP stand in for LittleFS flash and the ESP32 network stack. This exercises command serialization, durable retries and acknowledgements. Physical flash, Wi-Fi/TLS, touch and panel refresh still require a console.
 
 Account-enabled builds use `AMUSLATE_PREVIEW_AUTH_ORIGIN` and `AMUSLATE_PREVIEW_PUBLISHABLE_KEY`. CI supplies an isolated origin and a public fixture key. Public artifacts use the default offline configuration.
