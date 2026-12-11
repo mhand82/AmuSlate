@@ -115,6 +115,16 @@ function previousMatch(id) {
   } catch { return null; }
 }
 
+async function refreshAfterLobbyAction(result, message) {
+  if (result.status !== 'retry') accepted(result);
+  await list();
+  if (result.status === 'retry') {
+    status.textContent = byId('lobby-warning').hidden
+      ? 'Request interrupted. Review your updated matches.'
+      : 'Request interrupted. Refresh matches to check pending invitations.';
+  } else if (message) status.textContent = message;
+}
+
 async function list() {
   clearMatch();
   byId('resume').hidden = !previousMatch();
@@ -135,9 +145,10 @@ async function list() {
       const start = lobby.can_start;
       button.textContent = start ? 'Start match' : 'Accept invitation';
       button.onclick = () => task(async () => {
-        if (start) accepted(await client.submit({ matchId: lobby.match_id, kind: 'start', expectedVersion: lobby.version }));
-        else accepted(await client.acceptInvitation(lobby.match_id));
-        await list();
+        const result = start
+          ? await client.submit({ matchId: lobby.match_id, kind: 'start', expectedVersion: lobby.version })
+          : await client.acceptInvitation(lobby.match_id);
+        await refreshAfterLobbyAction(result);
       });
       item.append(button);
       if (!start) {
@@ -145,9 +156,7 @@ async function list() {
         decline.textContent = 'Decline invitation';
         decline.onclick = () => task(async () => {
           if (!confirm('Decline this Connect Four invitation?')) return;
-          accepted(await client.declineInvitation(lobby.match_id));
-          await list();
-          status.textContent = 'Invitation declined.';
+          await refreshAfterLobbyAction(await client.declineInvitation(lobby.match_id), 'Invitation declined.');
         });
         item.append(decline);
       }

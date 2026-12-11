@@ -235,9 +235,11 @@ def main():
         page.once("dialog", lambda dialog: dialog.dismiss())
         decline.click()
         expect(decline).to_be_visible()
+        lose_response.add("decline_connect_four_invitation")
         page.once("dialog", lambda dialog: dialog.accept())
         decline.click()
-        expect(page.get_by_role("status")).to_have_text("Invitation declined.")
+        expect(page.get_by_role("status")).to_contain_text("Review your updated matches.")
+        expect(decline).to_have_count(0)
         assert rpc("decline_connect_four_invitation", invitation, player) is True
         rpc("accept_match_invitation", invitation, player, status=500, code="55000")
         assert rpc("list_my_connect_four_lobbies", {}, console) == []
@@ -611,7 +613,13 @@ def main():
             match = rpc("create_match", {"p_action_id":str(uuid4()), "p_game_id":"connect_four",
                         "p_game_mode":"online", "p_invited_users":[first]}, console)["match_id"]
             page.get_by_role("button", name="Refresh matches").click()
-            page.get_by_role("button", name="Accept invitation").click()
+            accept = page.get_by_role("button", name="Accept invitation")
+            lose_request.add("accept_match_invitation")
+            accept.click()
+            expect(page.get_by_role("status")).to_contain_text("Review your updated matches.")
+            expect(accept).to_be_enabled()
+            lose_response.add("accept_match_invitation")
+            accept.click()
             expect(page.locator("#lobbies")).to_contain_text("Waiting for the other player")
             staged = firmware("start", version=2, loseResponse=True)
             assert staged["retry"]
