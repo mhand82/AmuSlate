@@ -90,3 +90,6 @@ jobs:
       - name: Verify Go captures, ko, suicide and pass ownership
         if: success() || failure()
         run: python web-portal/test/integration/go_browser.py
+      - name: Verify backgammon bar entry and bearing off
+        if: success() || failure()
+        run: python web-portal/test/integration/backgammon_browser.py
