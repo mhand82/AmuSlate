@@ -14,7 +14,8 @@
       <summary>Leave beta feedback</summary>
       <form id="beta-feedback-form">
         <p>Your feedback goes to the Amuslate site owner.</p>
-        <label>Category <select name="category" required>
+        <label><span id="feedback-category-label">Category</span>
+          <select name="category" aria-labelledby="feedback-category-label" required>
           <option value="">Choose a category</option>
           <option>Gameplay</option>
           <option>Controls and interface</option>

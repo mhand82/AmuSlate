@@ -130,9 +130,9 @@ def main():
 
         login(tester, email, password)
         tester.locator("#beta-feedback summary").click()
-        tester.get_by_label("Category").select_option("Gameplay")
+        tester.get_by_role("combobox", name="Category", exact=True).select_option("Gameplay")
         tester.get_by_label("Game (optional)").fill("Connect Four")
-        tester.get_by_label("Comments").fill("The game opened on my phone.")
+        tester.get_by_role("textbox", name="Comments", exact=True).fill("The game opened on my phone.")
         send = tester.get_by_role("button", name="Send feedback")
         send.click()
         expect(tester.locator("#beta-feedback-status")).to_have_text("Feedback was not confirmed. Try sending it again.")
@@ -143,8 +143,8 @@ def main():
         rpc("list_beta_feedback", {}, grants[email], status=403, code="42501")
         assert request("/rpc/list_beta_feedback", {})[0] == 401
 
-        tester.get_by_label("Category").select_option("Website design")
-        tester.get_by_label("Comments").fill("Follow-up is fine.")
+        tester.get_by_role("combobox", name="Category", exact=True).select_option("Website design")
+        tester.get_by_role("textbox", name="Comments", exact=True).fill("Follow-up is fine.")
         tester.get_by_label("Share my account email", exact=False).check()
         send.click()
         expect(tester.get_by_role("status").filter(has_text="Feedback sent. Thank you!")).to_be_visible()
