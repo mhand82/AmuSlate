@@ -111,7 +111,7 @@ html, body {
   <div id="viewport-wrap">
     <header class="topbar">
       <div class="tb-group">
-        <span>AMUSLATE � OTHELLO</span>
+        <span>AMUSLATE · OTHELLO</span>
         <span class="badge" id="mode-badge">V.1</span>
       </div>
       <div class="tb-group">
@@ -141,7 +141,7 @@ html, body {
     </div>
     <div class="modal-backdrop open" id="setupModal">
       <div class="modal-box">
-        <div class="modal-hdr"><span>OTHELLO / REVERSI - SETUP</span><span>8x8 BOARD</span></div>
+        <div class="modal-hdr"><span>OTHELLO / REVERSI — SETUP</span><span>8×8 BOARD</span></div>
         <div class="setup-grid">
           <div class="hud-card"><div class="hud-title">MODE</div>
             <div class="opt-group">
@@ -279,7 +279,7 @@ function execOth(r,c){
       let bc=0, wc=0;
       for(let i=0;i<8;i++) for(let j=0;j<8;j++){ if(ob[i][j]==='b')bc++; if(ob[i][j]==='w')wc++; }
       document.getElementById('oEndTitle').textContent=bc===wc?'DRAW GAME!':(bc>wc?'BLACK WINS!':'WHITE WINS!');
-      document.getElementById('oEndDesc').textContent=`Final Disc Count - Black: ${bc}, White: ${wc}`;
+      document.getElementById('oEndDesc').textContent=`Final Disc Count — Black: ${bc}, White: ${wc}`;
       AmuslateShell.pulse(52); AmuslateShell.openModal('endModal'); return;
     }
   }
