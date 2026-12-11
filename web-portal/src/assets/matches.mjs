@@ -7,9 +7,14 @@ const profile = byId('profile');
 const matchPageSize = 10;
 let nextMatchPage;
 let pendingMessage;
+let composerMatchId;
 let config, session, client, match, registered = false, busy = false;
 
-function clearMatch() {
+function clearMatch(retainComposer = false) {
+  if (!retainComposer) {
+    composerMatchId = null;
+    byId('send-message').reset();
+  }
   match = null;
   byId('quit-match').hidden = true;
   byId('end-match').hidden = true;
@@ -23,7 +28,6 @@ function signOut() {
   nextMatchPage = null;
   byId('older-matches').hidden = true;
   pendingMessage = null;
-  byId('send-message').reset();
   session = null;
   credentials.reset();
   profile.reset();
@@ -149,7 +153,8 @@ async function appendMatchPage() {
 }
 
 async function reconnect(id) {
-  clearMatch();
+  clearMatch(composerMatchId === id);
+  composerMatchId = id;
   byId('send-message').hidden = true;
   byId('turn-info').textContent = 'Waiting for the latest board.';
   byId('retry').onclick = () => task(() => reconnect(id));
@@ -185,8 +190,11 @@ async function reconnect(id) {
   const awaiting = messageReceipt(id);
   const delivered = awaiting && messages.some(message => message.mine && message.id === awaiting);
   if (delivered) messageReceipt(id, null);
+  const composer = byId('send-message').elements.body;
+  if (delivered && pendingMessage?.matchId === id && composer.value.trim() === pendingMessage.body) {
+    composer.value = '';
+  }
   if (delivered || pendingMessage?.matchId !== id) pendingMessage = null;
-  byId('send-message').elements.body.value = pendingMessage?.body ?? '';
   const opponent = snapshot.seats.find(seat =>
     seat.seat_index !== snapshot.your_seat && seat.status === 'active' && !seat.is_ai);
   for (const message of messages) {
@@ -194,8 +202,8 @@ async function reconnect(id) {
     item.textContent = (message.mine ? 'You' : (opponent?.display_name ?? 'Opponent')) + ' · ' + (message.body ?? message.quick_reply_code);
     byId('messages').append(item);
   }
-  byId('send-message').hidden = chatUnavailable || snapshot.status !== 'active' ||
-    !opponent;
+  if (snapshot.status !== 'active' || !opponent) composer.value = '';
+  byId('send-message').hidden = chatUnavailable || snapshot.status !== 'active' || !opponent;
   match = snapshot;
   const seat = index => snapshot.seats.find(s => s.seat_index === index)?.display_name ?? 'Player ' + (index + 1);
   byId('turn-info').textContent = snapshot.status === 'active' ? seat(snapshot.active_seat) + ' to play.'
@@ -374,6 +382,7 @@ byId('send-message').onsubmit = event => {
     if (ack !== pendingMessage.id) throw new Error('Could not confirm the message.');
     messageReceipt(match.match_id, null);
     pendingMessage = null;
+    input.value = '';
     await reconnect(match.match_id);
   });
 };

@@ -263,6 +263,8 @@ def main():
             login()
             page.get_by_role("button", name="Connect Four · active", exact=False).click()
             expect(page.get_by_role("button", name="Column 4, dark, light")).to_be_enabled()
+            composer = page.get_by_label("Message", exact=True)
+            composer.fill("Still typing")
             drop_snapshot = True
             retry = page.get_by_role("button", name="Reconnect to match")
             retry.click()
@@ -279,6 +281,7 @@ def main():
             retry.click()
             expect(page.get_by_label("Match messages")).to_contain_text("console_river · Your move!")
             expect(page.get_by_label("Message", exact=True)).to_be_visible()
+            expect(composer).to_have_value("Still typing")
             assert len(commands) == 2 and commands[0] == commands[1]
             assert rpc("get_authoritative_match", args, console)["public_state"]["history"] == [3, 3]
             assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}' and account_id='{first}'") == "2"
@@ -318,6 +321,7 @@ def main():
                 rpc("start_authoritative_match", {**args, "p_action_id": str(uuid4()), "p_expected_version": 2}, player)
                 page.get_by_role("button", name="Refresh matches").click()
                 page.get_by_role("button", name="Connect Four · active", exact=False).click()
+                expect(composer).to_have_value("")
                 for index, column in enumerate(history):
                     if index % 2 == 0:
                         page.locator("#online-board button").nth(column).click()
