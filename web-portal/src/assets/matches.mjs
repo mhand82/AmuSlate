@@ -199,6 +199,15 @@ async function appendMatchPage() {
     ? 'Your matches are up to date.' : 'No Connect Four matches in your latest matches.';
 }
 
+async function acceptedSeatResult(result) {
+  if (result.status === 'access-denied') {
+    previousMatch(null);
+    pendingMessage = null;
+    await list();
+  }
+  return accepted(result);
+}
+
 async function reconnect(id) {
   clearMatch(composerMatchId === id);
   composerMatchId = id;
@@ -221,11 +230,7 @@ async function reconnect(id) {
     accepted(receipt);
   }
   const result = await client.snapshot(id);
-  if (result.status === 'access-denied') {
-    previousMatch(null);
-    await list();
-  }
-  const snapshot = accepted(result);
+  const snapshot = await acceptedSeatResult(result);
   const state = snapshot.public_state;
   if (snapshot.engine_id !== 'connect_four' || snapshot.rules_version !== 1 ||
       !Array.isArray(state?.board) || state.board.length !== 42 || !state.board.every(v => [0,1,2].includes(v))) {
@@ -233,13 +238,13 @@ async function reconnect(id) {
   }
   const messageResult = await client.messages(id);
   let chatUnavailable = messageResult.status === 'retry';
-  const messages = chatUnavailable ? [] : accepted(messageResult);
+  const messages = chatUnavailable ? [] : await acceptedSeatResult(messageResult);
   const awaiting = messageReceipt(id);
   let delivered = awaiting && messages.some(message => message.mine && message.id === awaiting);
   if (awaiting && !delivered && messages.length >= 50) {
     const lookup = await client.hasMyMessage(id, awaiting);
     if (lookup.status === 'retry') chatUnavailable = true;
-    else delivered = accepted(lookup) === true;
+    else delivered = await acceptedSeatResult(lookup) === true;
   }
   if (delivered) messageReceipt(id, null);
   const composer = byId('send-message').elements.body;
@@ -263,11 +268,7 @@ async function reconnect(id) {
   let earliest = messages[0];
   older.onclick = () => task(async () => {
     const result = await client.messages(id, earliest);
-    if (result.status === 'access-denied') {
-      previousMatch(null);
-      await list();
-    }
-    const rows = accepted(result);
+    const rows = await acceptedSeatResult(result);
     prependMessages(rows);
     earliest = rows[0];
     status.textContent = rows.length ? 'Older messages loaded.' : 'You reached the first message.';
@@ -493,11 +494,16 @@ byId('send-message').onsubmit = event => {
       messageReceipt(match.match_id, id);
     }
     const result = await client.sendMessage(match.match_id, pendingMessage.id, body);
-    if (result.status === 'rejected') {
+    if (['rejected','access-denied'].includes(result.status)) {
       messageReceipt(match.match_id, null);
       pendingMessage = null;
     }
-    const ack = accepted(result);
+    if (result.status === 'rejected' && result.code === '55000') {
+      await reconnect(match.match_id);
+      status.textContent = 'Message not sent. This match is closed to new messages.';
+      return;
+    }
+    const ack = await acceptedSeatResult(result);
     if (ack !== pendingMessage.id) throw new Error('Could not confirm the message.');
     messageReceipt(match.match_id, null);
     pendingMessage = null;

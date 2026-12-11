@@ -86,9 +86,6 @@ def main():
             bearer = req.headers["authorization"].removeprefix("Bearer ")
             if path.endswith("/send_human_match_message"):
                 message_sends.append(req.post_data_json)
-                if len(message_sends) == 1:
-                    route.abort("failed")
-                    return
             method = path.rsplit("/", 1)[-1]
             if method in lose_request:
                 lose_request.remove(method)
@@ -99,9 +96,6 @@ def main():
             code, body = request(path.removeprefix("/rest/v1"), req.post_data_json, bearer)
             if method in lose_response and code == 200:
                 lose_response.remove(method)
-                route.abort("failed")
-                return
-            if path.endswith("/send_human_match_message") and len(message_sends) in (2, 3) and code == 200:
                 route.abort("failed")
                 return
             if code >= 400:
@@ -324,6 +318,7 @@ def main():
             assert page.locator("#online-board").evaluate(
                 "board => board.getBoundingClientRect().left >= 0 && board.getBoundingClientRect().right <= innerWidth")
 
+        lose_request.add("send_human_match_message")
         page.get_by_label("Message", exact=True).fill("Ready to play?")
         page.get_by_role("button", name="Send", exact=True).click()
         expect(page.get_by_role("status")).to_contain_text("Could not confirm")
@@ -331,6 +326,7 @@ def main():
         login()
         page.get_by_role("button", name="Connect Four · active", exact=False).click()
         expect(page.get_by_label("Match messages")).to_be_empty()
+        lose_response.add("send_human_match_message")
         page.get_by_label("Message", exact=True).fill("Ready to play?")
         page.get_by_role("button", name="Send", exact=True).click()
         expect(page.get_by_role("status")).to_contain_text("Could not confirm")
@@ -539,7 +535,10 @@ def main():
             sql(f"select private.execute_authoritative_ai_turn('{match}',5)")
             assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}' "
                        "and event_type='your_turn'") == "0"
-            page.get_by_role("button", name="Reconnect to match").click()
+            composer.fill("Are you still there?")
+            page.get_by_role("button", name="Send", exact=True).click()
+            expect(page.get_by_role("status")).to_contain_text("closed to new messages")
+            assert rpc("read_my_match_messages", args, player) == []
             expect(page.locator("#turn-info")).to_have_text("online_robin to play.")
             expect(page.get_by_label("Message", exact=True)).to_be_hidden()
             page.once("dialog", lambda dialog: dialog.accept())
@@ -616,6 +615,7 @@ def main():
             # A second signed-in client leaves while this browser has an unconfirmed move.
             match = expected[0]["match_id"]
             entries.first.click()
+            lose_response.add("send_human_match_message")
             composer.fill("A message before the busy conversation")
             page.get_by_role("button", name="Send", exact=True).click()
             expect(page.get_by_role("status")).to_contain_text("Could not confirm")
@@ -656,6 +656,17 @@ def main():
             expect(page.locator("#arena")).to_be_hidden()
             expect(page.get_by_role("button", name="Reconnect previous match")).to_be_hidden()
             assert firmware("snapshot")["data"]["public_state"]["history"] == []
+            # Another device relinquishes the browser's seat while its composer is still open.
+            match = expected[2]["match_id"]
+            page.locator("#match-" + match).click()
+            composer.fill("Message from my former seat")
+            rpc("quit_authoritative_match", {"p_match_id":match,"p_action_id":str(uuid4()),"p_expected_version":3}, player)
+            page.get_by_role("button", name="Send", exact=True).click()
+            expect(page.get_by_role("status")).to_contain_text("Access to this action was denied")
+            expect(page.locator("#arena")).to_be_hidden()
+            expect(page.locator("#messages li")).to_have_count(0)
+            expect(page.get_by_role("button", name="Reconnect previous match")).to_be_hidden()
+            assert rpc("read_my_match_messages", {"p_match_id":match}, console) == []
             # Reverse the seats. Only the host can start or end this match.
             match = rpc("create_match", {"p_action_id":str(uuid4()), "p_game_id":"connect_four",
                         "p_game_mode":"online", "p_invited_users":[first]}, console)["match_id"]
