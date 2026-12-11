@@ -773,8 +773,21 @@ def main():
             expect(page.get_by_role("status")).to_have_text("Connect Four is closed to new matches.")
             rpc("create_match", {"p_action_id":str(uuid4()), "p_game_id":"connect_four",
                 "p_game_mode":"online", "p_invited_users":[first]}, console, status=400, code="22023")
+            composer.fill("Draft while waiting")
+            # Opt in while waiting. A failed first read leaves the board intact.
+            page.clock.install()
+            lose_response.add("get_authoritative_match")
+            watch = page.get_by_label("Check for opponent moves while I wait")
+            watch.check()
+            expect(page.get_by_role("status")).to_contain_text("Checking again")
+            expect(board.get_by_role("button", name="Column 3, empty")).to_be_disabled()
             assert firmware("move", version=3, column=2)["accepted"]
-            page.get_by_role("button", name="Reconnect to match").click()
+            composer.focus()
+            page.clock.fast_forward(15000)
+            expect(board.get_by_role("button", name="Column 3, dark")).to_be_enabled()
+            expect(composer).to_be_focused()
+            expect(composer).to_have_value("Draft while waiting")
+            watch.uncheck()
             board.get_by_role("button", name="Column 3, dark").click()
             expect(board.get_by_role("button", name="Column 3, dark, light")).to_be_disabled()
             view = firmware("snapshot")["data"]

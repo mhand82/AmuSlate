@@ -7,11 +7,13 @@ const profile = byId('profile');
 const matchPageSize = 10;
 let nextMatchPage, nextLobbyPage;
 let pendingMessage;
+let watchTimer, watching = false, taskGeneration = 0;
 let composerMatchId;
 let config, session, client, match, registered = false, busy = false;
 
 function clearMatch(retainComposer = false) {
   if (!retainComposer) {
+    stopWatching();
     composerMatchId = null;
     byId('send-message').reset();
   }
@@ -21,6 +23,7 @@ function clearMatch(retainComposer = false) {
   byId('messages').replaceChildren();
   byId('older-messages').hidden = true;
   byId('arena').hidden = true;
+  byId('watch-label').hidden = true;
   byId('online-board').replaceChildren();
   byId('turn-info').textContent = '';
   byId('disc-seats').textContent = '';
@@ -69,6 +72,7 @@ async function task(work, focusBoard = false) {
   const origin = document.activeElement;
   const keyboardMatchAction = focusBoard && origin?.matches(':focus-visible');
   busy = true;
+  taskGeneration++;
   byId('member').inert = true;
   credentials.inert = true;
   try { await work(); }
@@ -106,16 +110,23 @@ async function fetchWithSession(url, options) {
   const original = session;
   const response = await fetch(url, options);
   if (response.status !== 401 || !original?.refreshToken || original !== session) return response;
-  let data;
-  try {
-    data = await auth('token?grant_type=refresh_token', { refresh_token: original.refreshToken });
-  } catch (error) {
-    if ([400,401,403].includes(error.status)) return response;
-    throw error;
+  // A background board read and a button press can share the same expiring grant.
+  if (options.headers.Authorization === 'Bearer ' + original.accessToken) {
+    original.renewal ??= auth('token?grant_type=refresh_token', { refresh_token: original.refreshToken });
+    let data;
+    try {
+      data = await original.renewal;
+    } catch (error) {
+      if ([400,401,403].includes(error.status)) return response;
+      throw error;
+    } finally {
+      delete original.renewal;
+    }
+    if (original !== session || data?.user?.id !== original.accountId ||
+        !data.access_token || !data.refresh_token) return response;
+    original.accessToken = data.access_token;
+    original.refreshToken = data.refresh_token;
   }
-  if (original !== session || data?.user?.id !== original.accountId ||
-      !data.access_token || !data.refresh_token) return response;
-  session = { accountId: original.accountId, accessToken: data.access_token, refreshToken: data.refresh_token };
   return fetch(url, { ...options, headers: { ...options.headers, Authorization: 'Bearer ' + session.accessToken },
     signal: AbortSignal.timeout(8000) });
 }
@@ -292,11 +303,7 @@ async function reconnect(id) {
   }
   const result = await client.snapshot(id);
   const snapshot = await acceptedSeatResult(result);
-  const state = snapshot.public_state;
-  if (snapshot.engine_id !== 'connect_four' || snapshot.rules_version !== 1 ||
-      !Array.isArray(state?.board) || state.board.length !== 42 || !state.board.every(v => [0,1,2].includes(v))) {
-    throw new Error('This match format is unavailable.');
-  }
+  validateBoard(snapshot);
   const messageResult = await client.messages(id);
   let chatUnavailable = messageResult.status === 'retry';
   const messages = chatUnavailable ? [] : await acceptedSeatResult(messageResult);
@@ -336,7 +343,25 @@ async function reconnect(id) {
   });
   if (snapshot.status !== 'active' || !opponent) composer.value = '';
   byId('send-message').hidden = chatUnavailable || snapshot.status !== 'active' || !opponent;
+  paintBoard(snapshot);
+  status.textContent = chatUnavailable
+    ? 'Board updated. Match messages are unavailable. Reconnect to load them.'
+    : delivered ? 'Your last message was delivered.' : 'Match updated.';
+}
+
+function validateBoard(snapshot) {
+  const state = snapshot.public_state;
+  if (snapshot.engine_id !== 'connect_four' || snapshot.rules_version !== 1 ||
+      !Array.isArray(state?.board) || state.board.length !== 42 || !state.board.every(v => [0,1,2].includes(v))) {
+    throw new Error('This match format is unavailable.');
+  }
+}
+
+function paintBoard(snapshot) {
+  const id = snapshot.match_id;
+  const state = snapshot.public_state;
   match = snapshot;
+  byId('online-board').replaceChildren();
   const entry = byId('match-' + id);
   if (entry) entry.textContent = matchLabel(snapshot);
   const seat = index => snapshot.seats.find(s => s.seat_index === index)?.display_name ?? 'Player ' + (index + 1);
@@ -369,10 +394,56 @@ async function reconnect(id) {
   }
   byId('quit-match').hidden = snapshot.status !== 'active';
   byId('end-match').hidden = snapshot.can_cancel !== true;
-  status.textContent = chatUnavailable
-    ? 'Board updated. Match messages are unavailable. Reconnect to load them.'
-    : delivered ? 'Your last message was delivered.' : 'Match updated.';
+  byId('watch-label').hidden = snapshot.status !== 'active';
+  if (snapshot.status !== 'active') stopWatching();
 }
+
+function stopWatching() {
+  byId('watch-turn').checked = false;
+  clearInterval(watchTimer);
+}
+
+async function checkOpponentTurn() {
+  const current = match;
+  const generation = taskGeneration;
+  const watch = byId('watch-turn');
+  if (watching || busy || document.hidden || !watch.checked || current?.status !== 'active' ||
+      current.active_seat === current.your_seat) return;
+  watching = true;
+  try {
+    const result = await client.snapshot(current.match_id);
+    if (document.hidden || !watch.checked || generation !== taskGeneration || match !== current) return;
+    if (result.status === 'retry') {
+      status.textContent = 'Opponent update unavailable. Checking again while you wait.';
+      return;
+    }
+    if (result.status !== 'accepted') {
+      stopWatching();
+      await task(() => acceptedSeatResult(result));
+      return;
+    }
+    if (result.data.version <= current.version) return;
+    validateBoard(result.data);
+    paintBoard(result.data);
+    if (match.status !== 'active' || !match.seats.some(s => s.seat_index !== match.your_seat && s.status === 'active' && !s.is_ai)) {
+      byId('send-message').reset();
+      byId('send-message').hidden = true;
+    }
+    status.textContent = 'Board updated from the server.';
+  } catch {
+    status.textContent = 'Could not update the board. Reconnect to match.';
+  } finally {
+    watching = false;
+  }
+}
+
+byId('watch-turn').onchange = event => {
+  clearInterval(watchTimer);
+  if (event.target.checked) {
+    watchTimer = setInterval(checkOpponentTurn, 15000);
+    void checkOpponentTurn();
+  }
+};
 
 async function loadOwnerControls() {
   const controls = byId('device-controls');
