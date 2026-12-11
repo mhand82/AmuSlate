@@ -215,6 +215,8 @@ def main():
         assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}' "
                    f"and account_id='{second}' and event_type='invitation' and channel='sms'") == "1"
         rpc("accept_match_invitation", args, console)
+        stale_start = {**args, "p_action_id": str(uuid4()), "p_expected_version": 1}
+        rpc("start_authoritative_match", stale_start, player, status=409, code="40001")
         page.get_by_role("button", name="Refresh matches").click()
         page.get_by_role("button", name="Start match").click()
         expect(page.get_by_role("button", name="Connect Four · active", exact=False)).to_be_visible()
@@ -282,8 +284,11 @@ def main():
             assert observed["accepted"]
             snapshot = observed["data"]
             assert snapshot["version"] == 4 and snapshot["public_state"]["board"][3] == 1
+            for name, bearer in (("quit_authoritative_match", console), ("cancel_authoritative_match", player)):
+                rpc(name, {**args, "p_action_id": str(uuid4()), "p_expected_version": 3}, bearer,
+                    status=409, code="40001")
             stale = firmware("move", version=3, column=1)
-            if not stale["refresh"] or stale["cleared"]:
+            if stale["httpStatus"] != 409 or not stale["refresh"] or stale["cleared"]:
                 print(f"::error::Stale move returned HTTP {stale['httpStatus']} "
                       f"with code {stale['responseCode']} and retry={stale['retry']}.")
                 raise AssertionError("Console failed to classify the stale move")
@@ -367,7 +372,14 @@ def main():
                 board = [0] * 42
                 tested_full = False
                 for index, column in enumerate(history):
-                    if index % 2 == 0:
+                    if winner == 1 and index == 0:
+                        # Another session submitted the move while this browser showed version three.
+                        rpc("apply_authoritative_command", {**args, "p_action_id": str(uuid4()),
+                            "p_expected_version":3, "p_command":{"column":column}}, player)
+                        page.locator("#online-board button").nth(1).click()
+                        expect(page.get_by_role("status")).to_contain_text("The match changed")
+                        page.get_by_role("button", name="Reconnect to match").click()
+                    elif index % 2 == 0:
                         page.locator("#online-board button").nth(column).click()
                     else:
                         if winner is None and not tested_full:

@@ -27,3 +27,4 @@ psql -Xq -v ON_ERROR_STOP=1 -f ../../supabase/review-drafts/preview_connect_four
 psql -Xq -v ON_ERROR_STOP=1 -f ../../supabase/review-drafts/preview_match_messages.sql
 psql -Xq -v ON_ERROR_STOP=1 -f ../../supabase/review-drafts/preview_human_game_alerts.sql
 psql -Xq -v ON_ERROR_STOP=1 -f ../../supabase/review-drafts/preview_owner_controls.sql
+psql -Xq -v ON_ERROR_STOP=1 -f ../../supabase/review-drafts/preview_match_conflicts.sql
