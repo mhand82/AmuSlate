@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=800, height=480, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Amuslate · TEXAS HOLD'EM POKER</title>
 <style>
 :root {
@@ -155,6 +155,27 @@ html, body {
     .lower-tray { height:132px; border:2px solid var(--ink-dark); border-radius:5px; padding:6px; display:flex; justify-content:space-between; gap:8px; }
     .ctrl-box { width:260px; border-left:2px solid var(--ink-dark); padding-left:8px; display:flex; flex-direction:column; justify-content:space-between; }
     .act-grid { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
+    @media (max-width: 700px) {
+      html, body { display: block; overflow: auto; background: white; }
+      #amuslate-viewport { width: 100%; height: auto; min-height: 100%; transform: none !important; }
+      .top-bar, .top-left, .top-right { height: auto; flex-wrap: wrap; }
+      .main-body { display: block; }
+      .left-rail, .rail-group { width: auto; flex-direction: row; flex-wrap: wrap; }
+      .seats-strip { display: grid; grid-template-columns: 1fr 1fr; }
+      .seat-pill { min-width: 0; overflow-wrap: anywhere; gap: 4px; }
+      .board-center { padding: 8px 0; }
+      .comm-row { width: 100%; justify-content: center; }
+      .comm-row > * { min-width: 0; }
+      .lower-tray { height: auto; flex-direction: column; }
+      .ctrl-box { width: 100%; padding: 6px 0 0; border-left: 0; border-top: 2px solid; gap: 6px; }
+      .modal-backdrop { position: fixed; }
+      .modal-card { max-height: 95dvh; }
+      .modal-body { overflow-y: auto; }
+      .setup-grid { grid-template-columns: 1fr; }
+      .pill-btn, .top-btn, .btn, .name-input { min-height: 44px; }
+      .pill-btn { min-width: 44px; }
+      .name-input { font-size: 16px; }
+    }
     </style>
 </head>
 <body>
@@ -189,7 +210,7 @@ html, body {
         <div class="privacy-shield" id="privacy-shield">
           <div style="font-size:16px;font-weight:900;" id="shield-msg">PASS TO PLAYER 2</div>
           <div style="font-size:11px;font-weight:700;">Tap to reveal your private hole cards</div>
-          <button class="btn primary" onclick="document.getElementById('privacy-shield').classList.remove('active')">TAP TO REVEAL HAND</button>
+          <button class="btn primary" onclick="revealHand()">TAP TO REVEAL HAND</button>
         </div>
         <div class="poker-table">
           <div class="seats-strip" id="seats-strip"></div>
@@ -482,7 +503,8 @@ function renderSuitSVG(suit, size=14) {
       return -1;
     }
     function renderCard(c) {
-      return `<div class="std-card"><div style="font-size:11px;font-weight:900;">${c.r}</div><div style="align-self:center;">${renderSuitSVG(c.s,18)}</div><div style="font-size:11px;font-weight:900;text-align:right;">${c.r}</div></div>`;
+      const suit = {S:'spades', H:'hearts', D:'diamonds', C:'clubs'}[c.s];
+      return `<div class="std-card" role="img" aria-label="${c.r} of ${suit}"><div style="font-size:11px;font-weight:900;">${c.r}</div><div style="align-self:center;">${renderSuitSVG(c.s,18)}</div><div style="font-size:11px;font-weight:900;text-align:right;">${c.r}</div></div>`;
     }
     const handNames = ['HIGH CARD', 'ONE PAIR', 'TWO PAIR', 'THREE OF A KIND',
       'STRAIGHT', 'FLUSH', 'FULL HOUSE', 'FOUR OF A KIND', 'STRAIGHT FLUSH'];
@@ -552,9 +574,12 @@ function renderSuitSVG(suit, size=14) {
       for(let i=0;i<5;i++) commHTML += comm[i] ? renderCard(comm[i]) : `<div class="card-slot">${i<3?'FLOP':(i===3?'TURN':'RIVER')}</div>`;
       document.getElementById('comm-row').innerHTML = commHTML;
       const cur = players[turn];
+      const passing = document.getElementById('privacy-shield').classList.contains('active');
+      const concealed = passing || hideCards || cur.isAi;
+      document.querySelector('.lower-tray').inert = passing;
       document.getElementById('active-player-label').textContent = `${cur.name} · STACK $${cur.stack}`;
-      document.getElementById('hand-eval-badge').textContent = (hideCards || cur.isAi) ? 'HIDDEN' : handNames[rankHand([...cur.hand, ...comm])[0]];
-      document.getElementById('hole-cards-row').innerHTML = (hideCards || cur.isAi)
+      document.getElementById('hand-eval-badge').textContent = concealed ? 'HIDDEN' : handNames[rankHand([...cur.hand, ...comm])[0]];
+      document.getElementById('hole-cards-row').innerHTML = concealed
         ? `<div class="std-card back"></div><div class="std-card back"></div>`
         : cur.hand.map(renderCard).join('');
       const toCall = Math.max(0, currentBet - cur.bet);
@@ -568,6 +593,11 @@ function renderSuitSVG(suit, size=14) {
     function adjRaise(d) {
       raiseTo = Math.min(players[turn].bet + players[turn].stack, Math.max(currentBet + minRaise, raiseTo + d));
       render();
+    }
+    function revealHand() {
+      document.getElementById('privacy-shield').classList.remove('active');
+      render();
+      document.getElementById('call-btn').focus();
     }
     function toggleHideCards() { hideCards = !hideCards; triggerHaptic(1); render(); }
     function playerAction(act) {
@@ -630,6 +660,7 @@ function renderSuitSVG(suit, size=14) {
       if (pass && cfg.mode === 'pnp') {
         document.getElementById('shield-msg').textContent = 'PASS TO ' + players[seat].name;
         document.getElementById('privacy-shield').classList.add('active');
+        document.querySelector('#privacy-shield button').focus();
       }
       render();
       if (players[seat].isAi) aiTimer = setTimeout(() => takeAction('call'), 420);

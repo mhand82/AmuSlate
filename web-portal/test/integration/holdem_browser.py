@@ -9,14 +9,20 @@ def main():
     game, = Path("web-portal/dist").rglob("texas_holdem_v1.html")
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("google-chrome"))
-        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         def button(name):
             return page.get_by_role("button", name=name, exact=True)
         page.goto(game.resolve().as_uri())
         button("2P PASS & PLAY").click()
         page.locator("#p1-name-input").fill("Table <B>")
         button("START MATCH").click()
+        assert page.evaluate("innerWidth") == 390
+        assert button("CALL $10").bounding_box()["height"] >= 44
         button("CALL $10").click()
+        expect(button("TAP TO REVEAL HAND")).to_be_focused()
+        expect(page.locator("#hole-cards-row .back")).to_have_count(2)
+        page.locator("#call-btn").evaluate("button => button.focus()")
+        expect(button("TAP TO REVEAL HAND")).to_be_focused()
         button("TAP TO REVEAL HAND").click()
         button("BET / RAISE").click()
         expect(page.locator("#street-badge")).to_have_text("PRE-FLOP", timeout=1000)
