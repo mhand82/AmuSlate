@@ -121,3 +121,6 @@ jobs:
       - name: Verify Snakes and Ladders finish rules and AI turn ownership
         if: success() || failure()
         run: python web-portal/test/integration/snakes_browser.py
+      - name: Verify Yahtzee category scores and bonus settlement
+        if: success() || failure()
+        run: python web-portal/test/integration/yahtzee_browser.py

@@ -148,6 +148,7 @@ html, body {
     .score-cols { flex:1; display:grid; grid-template-columns:1fr 1fr; gap:8px; overflow:hidden; }
     .sc-table { border:2px solid var(--ink-dark); border-radius:4px; display:flex; flex-direction:column; font-size:9.5px; font-weight:800; }
     .sc-row { display:flex; justify-content:space-between; padding:2.5px 6px; border-bottom:1px solid var(--ink-light); cursor:pointer; }
+    button.sc-row { width:100%; color:inherit; background:white; border:0; border-bottom:1px solid var(--ink-light); font:inherit; }
     .sc-row:hover { background:var(--ink-light); }
     .sc-row.locked { background:#EEEEEE; cursor:default; font-weight:900; }
     .dice-tray { height:84px; border:2px solid var(--ink-dark); border-radius:5px; padding:6px 10px; display:flex; align-items:center; justify-content:space-between; }
@@ -384,14 +385,13 @@ function renderSuitSVG(suit, size=14) {
     function selectOpt(btn,k,v){ btn.parentElement.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('selected')); btn.classList.add('selected'); }
     function startMatch(){
       pName=(document.getElementById('p1-name-input').value||'PLAYER 1').toUpperCase();
-      sheet={}; yahtzeeBonus=0; rollsLeft=3; held=[false,false,false,false,false];
+      sheet={}; logEntries=[]; yahtzeeBonus=0; rollsLeft=3; held=[false,false,false,false,false];
       rollDice();
     }
     function rollDice(){
-      if(rollsLeft<=0) return;
+      if(rollsLeft<=0 || Object.keys(sheet).length===13) return;
       dice=dice.map((d,i)=>held[i]?d:(1+Math.floor(Math.random()*6)));
       rollsLeft--; triggerHaptic(14);
-      if(rollsLeft<2 && new Set(dice).size===1 && sheet['Yahtzee']===50) yahtzeeBonus+=100;
       render();
     }
     function toggleHold(i){ if(rollsLeft===3) return; held[i]=!held[i]; triggerHaptic(1); render(); }
@@ -412,6 +412,7 @@ function renderSuitSVG(suit, size=14) {
     }
     function pickCategory(cat){
       if(sheet[cat]!==undefined || rollsLeft===3) return;
+      if (sheet.Yahtzee === 50 && new Set(dice).size === 1) yahtzeeBonus += 100;
       sheet[cat]=calcScore(cat);
       addLog(`${pName} scored ${sheet[cat]} in ${cat}.`);
       triggerHaptic(14);
@@ -419,7 +420,7 @@ function renderSuitSVG(suit, size=14) {
         const tot=grandTotal();
         triggerHaptic(52);
         document.getElementById('gameover-summary').textContent=`${pName} finished Yahtzee with ${tot} total points!`;
-        openModal('modal-gameover'); return;
+        rollsLeft=0; render(); openModal('modal-gameover'); return;
       }
       rollsLeft=3; held=[false,false,false,false,false]; rollDice();
     }
@@ -429,15 +430,21 @@ function renderSuitSVG(suit, size=14) {
       const low=LOWER.reduce((s,c)=>s+(sheet[c]||0),0);
       return up+bonus+low+yahtzeeBonus;
     }
+    function scoreRow(category) {
+      const locked = sheet[category] !== undefined;
+      const value = locked ? sheet[category] : '[' + calcScore(category) + ']';
+      return `<button type="button" class="sc-row ${locked?'locked':''}" ${locked?'disabled':''}
+        onclick="pickCategory('${category}')"><span>${category}</span><span>${value}</span></button>`;
+    }
     function render(){
       const upSum=UPPER.reduce((s,c)=>s+(sheet[c]||0),0);
       document.getElementById('upper-table').innerHTML =
-        UPPER.map(c=>`<div class="sc-row ${sheet[c]!==undefined?'locked':''}" onclick="pickCategory('${c}')"><span>${c}</span><span>${sheet[c]!==undefined?sheet[c]:'['+calcScore(c)+']'}</span></div>`).join('') +
+        UPPER.map(scoreRow).join('') +
         `<div class="sc-row locked"><span>UPPER SUBTOTAL (/63)</span><span>${upSum} (+${upSum>=63?35:0})</span></div>`;
       document.getElementById('lower-table').innerHTML =
-        LOWER.map(c=>`<div class="sc-row ${sheet[c]!==undefined?'locked':''}" onclick="pickCategory('${c}')"><span>${c}</span><span>${sheet[c]!==undefined?sheet[c]:'['+calcScore(c)+']'}</span></div>`).join('') +
+        LOWER.map(scoreRow).join('') +
         `<div class="sc-row locked"><span>GRAND TOTAL</span><span>${grandTotal()}</span></div>`;
-      document.getElementById('dice-row').innerHTML = dice.map((d,i)=>`<button class="die-btn ${held[i]?'held':''}" onclick="toggleHold(${i})"><span>${d}</span><span style="font-size:7px;">${held[i]?'HELD':'HOLD'}</span></button>`).join('');
+      document.getElementById('dice-row').innerHTML = dice.map((d,i)=>`<button aria-pressed="${held[i]}" aria-label="Die ${i+1}, ${d}" ${Object.keys(sheet).length===13?"disabled":""} class="die-btn ${held[i]?'held':''}" onclick="toggleHold(${i})"><span>${d}</span><span style="font-size:7px;">${held[i]?'HELD':'HOLD'}</span></button>`).join('');
       document.getElementById('rolls-left').textContent=`ROLLS LEFT: ${rollsLeft}`;
       document.getElementById('roll-btn').disabled = rollsLeft<=0;
     }
