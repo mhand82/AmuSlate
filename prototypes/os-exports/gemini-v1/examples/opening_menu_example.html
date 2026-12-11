@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Amuslate OS v1.0 — Visual Example: Opening Menu (Boot & Wake)</title>
+<style>
+  :root {
+    --eink-white: #FFFFFF;
+    --eink-light: #CCCCCC;
+    --eink-mid: #666666;
+    --eink-black: #111111;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #222222;
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #viewport-scaler {
+    width: 800px; height: 480px;
+    transform-origin: center center;
+    position: relative;
+  }
+  #amuslate-screen {
+    width: 800px; height: 480px;
+    background: var(--eink-white);
+    color: var(--eink-black);
+    border: 3px solid var(--eink-black);
+    display: flex; flex-direction: column;
+    overflow: hidden; position: relative;
+  }
+
+  /* E-Ink Refresh & Haptic Visual Feedback */
+  @keyframes einkFullFlash {
+    0% { filter: invert(0); }
+    30% { filter: invert(1); }
+    65% { filter: invert(0.85); }
+    100% { filter: invert(0); }
+  }
+  .eink-full-refresh { animation: einkFullFlash 0.34s steps(2, end); }
+  @keyframes einkPartialFlash {
+    0% { background-color: var(--eink-black); color: var(--eink-white); }
+    100% { background-color: transparent; color: inherit; }
+  }
+  .eink-partial-cue { animation: einkPartialFlash 0.18s steps(1, end); }
+  @keyframes hapticNudge {
+    0%, 100% { transform: translate(0,0); }
+    25% { transform: translate(-1.5px, 1px); }
+    75% { transform: translate(1.5px, -1px); }
+  }
+  .haptic-pulse { animation: hapticNudge 0.09s linear; }
+
+  /* Persistent Top Bar (38px) */
+  #top-bar {
+    height: 38px; min-height: 38px;
+    border-bottom: 2px solid var(--eink-black);
+    background: var(--eink-white);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 8px; gap: 6px;
+  }
+  .top-left { display: flex; align-items: center; gap: 6px; }
+  .brand-title {
+    font-weight: 900; font-size: 16px; letter-spacing: 1.5px;
+    background: var(--eink-black); color: var(--eink-white);
+    padding: 3px 8px;
+  }
+  .status-badge {
+    font-size: 11px; font-weight: 800; letter-spacing: 0.5px;
+    border: 2px solid var(--eink-black);
+    background: var(--eink-light);
+    padding: 2px 7px; text-transform: uppercase;
+  }
+  .top-right { display: flex; align-items: center; gap: 5px; }
+  .alert-pill {
+    height: 28px; min-width: 44px; padding: 0 6px;
+    border: 2px solid var(--eink-black);
+    background: var(--eink-white);
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+  .alert-pill.has-items { background: var(--eink-light); }
+  .alert-pill.urgent { background: var(--eink-black); color: var(--eink-white); }
+  .top-btn {
+    height: 28px; padding: 0 8px;
+    border: 2px solid var(--eink-black);
+    background: var(--eink-white);
+    font-size: 11px; font-weight: 800; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .top-btn.active-black { background: var(--eink-black); color: var(--eink-white); }
+  .battery-box {
+    display: flex; align-items: center; gap: 4px;
+    font-size: 11px; font-weight: 900;
+    padding-left: 2px;
+  }
+
+  /* Main Body Split */
+  #main-body {
+    flex: 1; display: flex; overflow: hidden;
+  }
+
+  /* Left Navigation Rail (114px) */
+  #left-rail {
+    width: 114px; min-width: 114px;
+    border-right: 2px solid var(--eink-black);
+    background: var(--eink-light);
+    padding: 7px 6px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .rail-group { display: flex; flex-direction: column; gap: 6px; }
+  .rail-btn {
+    width: 100%; min-height: 44px; padding: 5px 6px;
+    border: 2px solid var(--eink-black);
+    background: var(--eink-white);
+    box-shadow: 2px 2px 0 var(--eink-black);
+    font-size: 11px; font-weight: 900; text-align: left;
+    cursor: pointer; display: flex; flex-direction: column; justify-content: center;
+    line-height: 1.15;
+  }
+  .rail-btn .sub { font-size: 9px; font-weight: 700; color: var(--eink-mid); margin-top: 2px; }
+  .rail-btn.active {
+    background: var(--eink-black); color: var(--eink-white);
+    box-shadow: none; transform: translate(1px, 1px);
+  }
+  .rail-btn.active .sub { color: var(--eink-light); }
+
+  /* Right Workspace */
+  #workspace {
+    flex: 1; display: flex; flex-direction: column; overflow: hidden;
+    background: var(--eink-white);
+  }
+  .view-panel { display: none; flex: 1; flex-direction: column; overflow: hidden; padding: 7px 9px; }
+  .view-panel.active { display: flex; }
+
+  /* Front-Menu Wi-Fi Bar */
+  .wifi-strip {
+    height: 30px; min-height: 30px;
+    border: 2px solid var(--eink-black);
+    background: var(--eink-white);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 7px; margin-bottom: 6px; font-size: 11px; font-weight: 800;
+  }
+  .wifi-actions { display: flex; gap: 5px; }
+  .mini-btn {
+    height: 22px; padding: 0 7px;
+    border: 1.5px solid var(--eink-black);
+    background: var(--eink-light); font-size: 10px; font-weight: 800; cursor: pointer;
+  }
+  .mini-btn.dark { background: var(--eink-black); color: var(--eink-white); }
+
+  /* Category Strip */
+  .cat-strip {
+    display: flex; gap: 4px; margin-bottom: 6px; flex-wrap: nowrap;
+  }
+  .cat-tab {
+    height: 28px; padding: 0 7px;
+    border: 2px solid var(--eink-black);
+    background: var(--eink-white);
+    font-size: 10px; font-weight: 800; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; white-space: nowrap;
+  }
+  .cat-tab.active { background: var(--eink-black); color: var(--eink-white); }
+
+  /* 2x3 Game Grid */
+  .game-grid {
+    flex: 1; display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .game-card {
+    border: 2px solid var(--eink-black);
+    background: var(--eink-white);
+    box-shadow: 2px 2px 0 var(--eink-black);
+    padding: 6px 8px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    position: relative; cursor: pointer;
+  }
+  .game-card:active { transform: translate(1px, 1px); box-shadow: none; }
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .turn-marker {
+    background: var(--eink-black); color: var(--eink-white);
+    font-size: 9px; font-weight: 900; padding: 2px 5px; letter-spacing: 0.4px;
+  }
+  .mode-tags { font-size: 9px; font-weight: 800; color: var(--eink-mid); }
+  .card-center {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; flex: 1;
+  }
+  .game-title { font-size: 13px; font-weight: 900; text-align: center; letter-spacing: 0.3px; }
+  .card-bottom { display: flex; justify-content: space-between; align-items: flex-end; }
+  .cat-label { font-size: 9px; font-weight: 700; color: var(--eink-mid); text-transform: uppercase; }
+  .fav-btn {
+    width: 32px; height: 28px;
+    border: 1.5px solid var(--eink-black);
+    background: var(--eink-white);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; z-index: 2;
+  }
+  .fav-btn.is-fav { background: var(--eink-light); }
+
+  /* Pager Footer */
+  .pager-bar {
+    height: 36px; min-height: 36px; margin-top: 6px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .pager-btn {
+    height: 34px; min-width: 110px;
+    border: 2px solid var(--eink-black);
+    background: var(--eink-white);
+    box-shadow: 2px 2px 0 var(--eink-black);
+    font-size: 11px; font-weight: 900; cursor: pointer;
+  }
+  .pager-btn:disabled { opacity: 0.4; box-shadow: none; cursor: default; }
+  .page-info { font-size: 11px; font-weight: 900; letter-spacing: 0.6px; }
+
+  /* ACTIVE Matches List */
+  .active-list { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+  .match-row {
+    border: 2px solid var(--eink-black);
+    padding: 6px 8px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--eink-white);
+  }
+  .match-row.your-turn { background: var(--eink-light); }
+  .match-meta { display: flex; flex-direction: column; gap: 2px; }
+  .match-title { font-size: 13px; font-weight: 900; }
+  .match-sub { font-size: 10px; font-weight: 700; color: var(--eink-black); }
+  .match-badges { display: flex; align-items: center; gap: 6px; }
+  .pill-tag {
+    border: 1.5px solid var(--eink-black);
+    padding: 2px 6px; font-size: 10px; font-weight: 800; background: var(--eink-white);
+  }
+  .pill-tag.black { background: var(--eink-black); color: var(--eink-white); }
+  .resume-btn {
+    height: 36px; padding: 0 12px;
+    border: 2px solid var(--eink-black);
+    background: var(--eink-black); color: var(--eink-white);
+    font-size: 11px; font-weight: 900; cursor: pointer;
+  }
+
+  /* Arena View */
+  .arena-header {
+    display: flex; justify-content: space-between; align-items: center;
+    border: 2px solid var(--eink-black); padding: 5px 8px; margin-bottom: 6px;
+    background: var(--eink-light); font-size: 11px; font-weight: 900;
+  }
+  .arena-board-box {
+    flex: 1; border: 2px solid var(--eink-black);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 8px; position: relative; background: var(--eink-white); gap: 8px;
+  }
+  .arena-actions {
+    display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap;
+  }
+  .action-btn {
+    height: 44px; padding: 0 10px;
+    border: 2px solid var(--eink-black);
+    background: var(--eink-white); box-shadow: 2px 2px 0 var(--eink-black);
+    font-size: 11px; font-weight: 900; cursor: pointer;
+  }
+  .action-btn.primary { background: var(--eink-black); color: var(--eink-white); }
+
+  /* Privacy Shield Overlay */
+  .privacy-shield {
+    position: absolute; inset: 0;
+    background: var(--eink-light);
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; z-index: 10; text-align: center; padding: 16px;
+  }
+  .privacy-shield.visible { display: flex; }
+
+  /* Account & System Panels */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1; }
+  .box-card {
+    border: 2px solid var(--eink-black); padding: 8px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    background: var(--eink-white);
+  }
+  .box-title {
+    font-size: 12px; font-weight: 900; border-bottom: 2px solid var(--eink-black);
+    padding-bottom: 4px; margin-bottom: 6px; text-transform: uppercase;
+  }
+  .msg-item {
+    border: 1.5px solid var(--eink-black); padding: 5px; margin-bottom: 5px;
+    font-size: 10px; font-weight: 700;
+  }
+  .quick-replies { display: flex; flex-wrap: wrap; gap: 4px; }
+
+  /* Overlays: Opening Menu (Boot/Wake), Standby, Modals */
+  .full-overlay {
+    position: absolute; inset: 0;
+    background: var(--eink-white);
+    z-index: 50; display: none; flex-direction: column;
+    align-items: center; justify-content: center; padding: 18px;
+  }
+  .full-overlay.visible { display: flex; }
+  .boot-frame {
+    width: 680px; border: 3px solid var(--eink-black);
+    padding: 20px; background: var(--eink-white);
+    box-shadow: 6px 6px 0 var(--eink-black);
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .boot-logo-row {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 2px solid var(--eink-black); padding-bottom: 10px;
+  }
+  .boot-wordmark { font-size: 32px; font-weight: 900; letter-spacing: 3px; }
+  .boot-progress {
+    height: 16px; border: 2px solid var(--eink-black); padding: 2px;
+  }
+  .boot-bar { height: 100%; width: 100%; background: var(--eink-black); }
+  .boot-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .boot-choice {
+    border: 2px solid var(--eink-black); padding: 14px;
+    background: var(--eink-white); box-shadow: 3px 3px 0 var(--eink-black);
+    cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 6px;
+  }
+  .boot-choice.primary { background: var(--eink-black); color: var(--eink-white); }
+
+  /* Modal Dialog */
+  #modal-backdrop {
+    position: absolute; inset: 0; background: rgba(17,17,17,0.45);
+    z-index: 60; display: none; align-items: center; justify-content: center;
+  }
+  #modal-backdrop.visible { display: flex; }
+  #modal-box {
+    width: 560px; max-height: 410px;
+    border: 3px solid var(--eink-black);
+    background: var(--eink-white);
+    box-shadow: 5px 5px 0 var(--eink-black);
+    padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .modal-header {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 2px solid var(--eink-black); padding-bottom: 6px;
+    font-size: 14px; font-weight: 900;
+  }
+  .keypad-grid {
+    display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px;
+  }
+  .key-btn {
+    height: 34px; border: 2px solid var(--eink-black);
+    background: var(--eink-white); font-size: 12px; font-weight: 900; cursor: pointer;
+  }
+  .ttt-grid {
+    display: grid; grid-template-columns: repeat(3, 54px); gap: 4px; margin: 6px auto;
+  }
+  .ttt-cell {
+    width: 54px; height: 54px; border: 2px solid var(--eink-black);
+    font-size: 24px; font-weight: 900; background: var(--eink-white); cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div id="viewport-scaler">
+  <div id="amuslate-screen">
+
+    <!-- PERSISTENT TOP BAR -->
+    <header id="top-bar">
+      <div class="top-left">
+        <div class="brand-title">AMUSLATE</div>
+        <div id="status-badge" class="status-badge">HOME · ALEX</div>
+      </div>
+      <div class="top-right">
+        <!-- Messages Envelope Alert -->
+        <button class="alert-pill has-items" id="alert-msg" onclick="openAccountTab('messages')" title="Messages">
+          <svg width="14" height="11" viewBox="0 0 14 11"><rect x="1" y="1" width="12" height="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M1 1.5L7 6L13 1.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+          <span id="msg-count">2</span>
+        </button>
+        <!-- Game Invites Outlined Knight Alert -->
+        <button class="alert-pill has-items" id="alert-inv" onclick="openAccountTab('invites')" title="Game Invites">
+          <svg width="13" height="14" viewBox="0 0 24 24"><path d="M6 21h12v-2H6v2zm2-3h8l-1-5 3-3-1-4-3-2-2 1-2-1-3 3v3l3 1-2 7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+          <span id="inv-count">1</span>
+        </button>
+        <!-- Your Turn Clock Alert -->
+        <button class="alert-pill urgent" id="alert-turn" onclick="switchView('active')" title="Your Turn">
+          <svg width="13" height="13" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 4.2V8.2L10.8 9.8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+          <span id="turn-count">2</span>
+        </button>
+        <!-- Standalone HAPTICS Toggle Only -->
+        <button class="top-btn active-black" id="btn-haptics" onclick="toggleHaptics()">HAPTICS: ON</button>
+        <!-- Manual Ghost-Clearing Refresh -->
+        <button class="top-btn" onclick="triggerFullRefresh()">REFRESH</button>
+        <!-- Battery Icon + Percentage -->
+        <div class="battery-box">
+          <svg width="22" height="12" viewBox="0 0 22 12">
+            <rect x="1" y="1" width="18" height="10" fill="none" stroke="#111111" stroke-width="1.8"/>
+            <rect x="19.5" y="3.5" width="2" height="5" fill="#111111"/>
+            <rect x="3" y="3" width="13" height="6" fill="#111111"/>
+          </svg>
+          <span>94%</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN BODY -->
+    <div id="main-body">
+      <!-- LEFT NAVIGATION RAIL (ACCOUNT ABOVE SYSTEM) -->
+      <nav id="left-rail">
+        <div class="rail-group">
+          <button class="rail-btn active" id="nav-launcher" onclick="switchView('launcher')">
+            <span>LIBRARY</span>
+            <span class="sub">ALL GAMES</span>
+          </button>
+          <button class="rail-btn" id="nav-active" onclick="switchView('active')">
+            <span>ACTIVE (<span id="rail-active-count">4</span>)</span>
+            <span class="sub">TURN HUB</span>
+          </button>
+          <button class="rail-btn" id="nav-mode" onclick="cyclePlayMode()">
+            <span>PLAY MODE</span>
+            <span class="sub" id="rail-mode-label">ALL MODES</span>
+          </button>
+        </div>
+        <div class="rail-group">
+          <button class="rail-btn" id="nav-account" onclick="switchView('account')">
+            <span>ACCOUNT</span>
+            <span class="sub" id="rail-user-label">ALEX · IN</span>
+          </button>
+          <button class="rail-btn" id="nav-system" onclick="switchView('system')">
+            <span>SYSTEM</span>
+            <span class="sub">TOUR & SLEEP</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- WORKSPACE -->
+      <main id="workspace">
+
+        <!-- 1. HOME GAME LAUNCHER VIEW -->
+        <section id="view-launcher" class="view-panel active">
+          <!-- Front-Menu Wi-Fi Setup Bar -->
+          <div class="wifi-strip">
+            <div id="wifi-status-text">WI-FI: CONNECTED · HOME_MESH_5G</div>
+            <div class="wifi-actions">
+              <button class="mini-btn" onclick="openWifiScan()">SCAN</button>
+              <button class="mini-btn" onclick="openHiddenWifi()">ADD HIDDEN</button>
+            </div>
+          </div>
+
+          <!-- Category Ribbon (ALL + FAVORITES + Checklist Categories) -->
+          <div class="cat-strip" id="category-strip">
+            <button class="cat-tab active" data-cat="All" onclick="selectCategory('All')">ALL</button>
+            <button class="cat-tab" data-cat="Favorites" onclick="selectCategory('Favorites')">♥ FAVORITES</button>
+            <button class="cat-tab" data-cat="Grid & Strategy" onclick="selectCategory('Grid & Strategy')">STRATEGY</button>
+            <button class="cat-tab" data-cat="Card & Tile" onclick="selectCategory('Card & Tile')">CARD & TILE</button>
+            <button class="cat-tab" data-cat="Track, Dice & Story" onclick="selectCategory('Track, Dice & Story')">DICE & STORY</button>
+            <button class="cat-tab" data-cat="Deduction & Tabletop" onclick="selectCategory('Deduction & Tabletop')">TABLETOP</button>
+            <button class="cat-tab" data-cat="Casual & Puzzles" onclick="selectCategory('Casual & Puzzles')">PUZZLES</button>
+          </div>
+
+          <!-- 2x3 Game Grid -->
+          <div class="game-grid" id="game-grid"></div>
+
+          <!-- Pager Footer -->
+          <div class="pager-bar">
+            <button class="pager-btn" id="btn-prev-page" onclick="changePage(-1)">◀ PREV</button>
+            <div class="page-info" id="page-indicator">PAGE 1 OF 3</div>
+            <button class="pager-btn" id="btn-next-page" onclick="changePage(1)">NEXT ▶</button>
+          </div>
+        </section>
+
+        <!-- 2. ZERO-SCROLL ACTIVE MATCHES HUB -->
+        <section id="view-active" class="view-panel">
+          <div class="active-list" id="active-matches-list"></div>
+        </section>
+
+        <!-- 3. ACTIVE GAME ARENA -->
+        <section id="view-arena" class="view-panel">
+          <div class="arena-header">
+            <span id="arena-match-title">CHESS VS. MASON · YOUR TURN</span>
+            <span id="arena-sync-tag">SYNCED · RTC CHECKPOINT</span>
+          </div>
+          <div class="arena-board-box" id="arena-board">
+            <div style="font-size:15px;font-weight:900;" id="arena-board-state">BOARD READY — SELECT YOUR MOVE</div>
+            <div style="font-size:11px;font-weight:700;color:#666666;" id="arena-board-sub">Private hand/board state isolated for active seat</div>
+            <div style="display:flex;gap:8px;margin-top:6px;">
+              <button class="action-btn primary" onclick="submitArenaMove(true)">PLAY VALID MOVE</button>
+              <button class="action-btn" onclick="submitArenaMove(false)">TEST INVALID MOVE</button>
+              <button class="action-btn" id="btn-hide-peek" onclick="togglePrivacyShield()">HIDE / PEEK</button>
+            </div>
+            <!-- Pass-and-Play Privacy Shield -->
+            <div class="privacy-shield" id="privacy-shield">
+              <div style="font-size:18px;font-weight:900;">PASS TO NEXT PLAYER</div>
+              <div style="font-size:12px;font-weight:700;">Private hand/rack concealed from shared view</div>
+              <button class="action-btn primary" onclick="togglePrivacyShield()">TAP TO REVEAL HAND</button>
+            </div>
+          </div>
+          <div class="arena-actions">
+            <button class="action-btn" onclick="openInGameMessages()">MESSAGES</button>
+            <button class="action-btn" onclick="openInviteSeatModal()">+ INVITE</button>
+            <button class="action-btn" onclick="openMoveLogModal()">MOVE LOG</button>
+            <button class="action-btn" onclick="finishCurrentMatch()">FINISH MATCH</button>
+            <button class="action-btn" onclick="openCreatorQuitModal()">QUIT GAME</button>
+          </div>
+        </section>
+
+        <!-- 4. ACCOUNT HUB (MESSAGES, INVITES, STAY LOGGED IN, PIN, LOGOUT) -->
+        <section id="view-account" class="view-panel">
+          <div class="two-col">
+            <div class="box-card">
+              <div>
+                <div class="box-title">MESSAGES & QUICK REPLIES</div>
+                <div id="account-msg-feed">
+                  <div class="msg-item"><b>MASON (Chess):</b> Nice knight fork!</div>
+                  <div class="msg-item"><b>BROOKE (Chess):</b> Ready when you are.</div>
+                </div>
+              </div>
+              <div>
+                <div style="font-size:10px;font-weight:800;margin-bottom:4px;">SEND QUICK REPLY:</div>
+                <div class="quick-replies">
+                  <button class="mini-btn" onclick="sendQuickReply('Good move!')">Good move!</button>
+                  <button class="mini-btn" onclick="sendQuickReply('Congrats!')">Congrats!</button>
+                  <button class="mini-btn" onclick="sendQuickReply('Thoughts?')">Thoughts?</button>
+                  <button class="mini-btn dark" onclick="openCustomNoteModal()">CUSTOM NOTE</button>
+                </div>
+              </div>
+            </div>
+            <div class="box-card">
+              <div>
+                <div class="box-title">GAME INVITES & SESSION</div>
+                <div class="msg-item" id="invite-card">
+                  <b>BROOKE</b> invited you to <b>HEARTS (4P)</b>
+                  <div style="margin-top:5px;display:flex;gap:5px;">
+                    <button class="mini-btn dark" onclick="acceptInvite()">ACCEPT</button>
+                    <button class="mini-btn" onclick="declineInvite()">DECLINE</button>
+                  </div>
+                </div>
+                <div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;border:2px solid #111111;padding:6px;">
+                  <span style="font-size:11px;font-weight:900;">STAY LOGGED IN</span>
+                  <button class="mini-btn dark" id="btn-stay-logged" onclick="toggleStayLoggedIn()">CHECKED ✓</button>
+                </div>
+                <div style="font-size:10px;color:#666666;margin-top:4px;">When unchecked, sleeping auto-logs out and requires 4-digit PIN on wake.</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="action-btn" style="flex:1;" onclick="openPinModal()">SWITCH USER</button>
+                <button class="action-btn primary" style="flex:1;" onclick="confirmLogout()">LOG OUT</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. SYSTEM HUB (QUITABLE TUTORIAL + TIC-TAC-TOE + SLEEP/WAKE) -->
+        <section id="view-system" class="view-panel">
+          <div class="two-col">
+            <div class="box-card">
+              <div>
+                <div class="box-title">QUITABLE SYSTEM TUTORIAL</div>
+                <p style="font-size:11px;line-height:1.35;margin-bottom:6px;">
+                  Walk through top-bar alerts (Messages, Knight Invites, Clock Turn), Haptics/Refresh, Mode Filtering, and play a guided <b>Tic-Tac-Toe</b> test round.
+                </p>
+                <div id="tutorial-box" style="border:2px solid #111111;padding:6px;background:#CCCCCC;">
+                  <div style="font-size:11px;font-weight:900;" id="tut-step-title">READY TO START TOUR</div>
+                  <div style="font-size:10px;" id="tut-step-desc">Tap Start Tutorial below. Exit anytime with Quit Tutorial.</div>
+                  <div id="tut-ttt-area" style="display:none;text-align:center;">
+                    <div class="ttt-grid" id="ttt-grid"></div>
+                  </div>
+                </div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="action-btn primary" style="flex:1;" id="btn-tut-next" onclick="advanceTutorial()">START TUTORIAL</button>
+                <button class="action-btn" id="btn-tut-quit" onclick="quitTutorial()">QUIT TUTORIAL</button>
+              </div>
+            </div>
+            <div class="box-card">
+              <div>
+                <div class="box-title">DISPLAY, STORAGE & POWER</div>
+                <div class="msg-item"><b>DISPLAY:</b> 800×480 4-Level Grayscale · Idle Refresh 0/sec</div>
+                <div class="msg-item"><b>CHECKPOINTS:</b> RTC Fast State + LittleFS + microSD Packs</div>
+                <div class="msg-item"><b>OTA & SYNC:</b> Dual-Partition Ready · Battery 94%</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="action-btn" style="flex:1;" onclick="triggerFullRefresh()">FULL REFRESH</button>
+                <button class="action-btn primary" style="flex:1;" onclick="enterSleepStandby()">SLEEP CONSOLE</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <!-- OPENING MENU / BOOT & WAKE OVERLAY -->
+    <div id="opening-overlay" class="full-overlay visible">
+      <div class="boot-frame">
+        <div class="boot-logo-row">
+          <div>
+            <div class="boot-wordmark">AMUSLATE</div>
+            <div style="font-size:11px;font-weight:800;letter-spacing:1px;">PORTABLE E-INK TABLETOP CONSOLE · OS V1.0</div>
+          </div>
+          <div style="text-align:right;font-size:11px;font-weight:900;">
+            <div>ACTIVE USER: ALEX</div>
+            <div>BATTERY: 94% · WI-FI READY</div>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:900;margin-bottom:4px;">RTC CHECKPOINT & LITTLEFS INDEX MOUNTED</div>
+          <div class="boot-progress"><div class="boot-bar"></div></div>
+        </div>
+        <div class="boot-cards">
+          <button class="boot-choice primary" onclick="dismissOpeningMenu('launcher')">
+            <span style="font-size:14px;font-weight:900;">ENTER MAIN MENU →</span>
+            <span style="font-size:11px;">Open Game Library, Favorites, Mode Filter & Front-Menu Wi-Fi</span>
+          </button>
+          <button class="boot-choice" onclick="dismissOpeningMenu('resume')">
+            <span style="font-size:14px;font-weight:900;">RESUME LAST MATCH</span>
+            <span style="font-size:11px;">Chess vs. Mason · Your Turn (RTC Fast Restore)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- STANDBY / SLEEP OVERLAY -->
+    <div id="standby-overlay" class="full-overlay">
+      <div class="boot-frame" style="text-align:center;">
+        <div class="boot-wordmark">AMUSLATE</div>
+        <div style="font-size:13px;font-weight:900;">CONSOLE IN DEEP-SLEEP STANDBY</div>
+        <div style="font-size:11px;font-weight:700;color:#666666;" id="standby-session-note">Session saved to RTC & LittleFS</div>
+        <button class="action-btn primary" style="margin:0 auto;min-width:200px;" onclick="wakeFromStandby()">WAKE CONSOLE</button>
+      </div>
+    </div>
+
+    <!-- MODAL DIALOG -->
+    <div id="modal-backdrop">
+      <div id="modal-box">
+        <div class="modal-header">
+          <span id="modal-title">SETUP</span>
+          <button class="mini-btn" onclick="closeModal()">CLOSE ✕</button>
+        </div>
+        <div id="modal-content" style="font-size:12px;line-height:1.4;"></div>
+        <div id="modal-footer" style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const GAMES = [
+  { id:'avalon', title:'Avalon', cat:'Deduction & Tabletop', modes:['Local Network','Amuslate Network'], fav:false, turn:false,
+    icon:`<svg width="46" height="46" viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" fill="none" stroke="#111" stroke-width="3"/><path d="M16 30c2-8 6-14 14-14-3 4-2 7 2 8-4 2-6 5-6 9-4-2-7-2-10-3z" fill="#111"/></svg>` },
+  { id:'battleship', title:'Battleship', cat:'Deduction & Tabletop', modes:['Single Screen','Local Network','Amuslate Network'], fav:false, turn:false,
+    icon:`<svg width="46" height="46" viewBox="0 0 48 48"><rect x="6" y="6" width="36" height="36" fill="none" stroke="#111" stroke-width="2.5"/><path d="M18 6v36M30 6v36M6 18h36M6 30h36" stroke="#666" stroke-width="1.5"/><circle cx="24" cy="24" r="9" fill="none" stroke="#111" stroke-width="2.5"/><path d="M24 11v26M11 24h26" stroke="#111" stroke-width="2"/></svg>` },
+  { id:'catan', title:'Catan', cat:'Deduction & Tabletop', modes:['Local Network','Amuslate Network'], fav:false, turn:false,
+    icon:`<svg width="46" height="46" viewBox="0 0 48 48"><polygon points="24,5 41,15 41,33 24,43 7,33 7,15" fill="#CCC" stroke="#111" stroke-width="2.5"/><text x="24" y="27" text-anchor="middle" font-size="11" font-weight="900" fill="#111">CATAN</text><path d="M13 33c7 4 15 4 22 0" fill="none" stroke="#111" stroke-width="2"/></svg>` },
+  { id:'checkers', title:'Checkers', cat:'Grid & Strategy', modes:['Single Screen','Local Network','Amuslate Network'], fav:false, turn:false,
+    icon:`<svg width="46" height="46" viewBox="0 0 48 48"><circle cx="24" cy="25" r="16" fill="#CCC" stroke="#111" stroke-width="3"/><circle cx="24" cy="25" r="10" fill="none" stroke="#111" stroke-width="2"/><path d="M17 27l3-6 4 4 4-4 3 6z" fill="#111"/></svg>` },
+  { id:'chess', title:'Chess', cat:'Grid & Strategy', modes:['Single Screen','Local Network','Amuslate Network'], fav:true, turn:true,
+    icon:`<svg width="46" height="46" viewBox="0 0 48 48"><path d="M13 41h22v-4H13v4zm3-6h16l-2-10 6-6-2-8-6-4-4 2-4-2-6 6v6l6 2-4 14z" fill="none" stroke="#111" stroke-width="2.8" stroke-linejoin="round"/></svg>` },
+  { id:'clue', title:'Clue', cat:'Deduction & Tabletop', modes:['Single Screen','Local Network','Amuslate Network'], fav:false, turn:false,
+    icon:`<svg width="46" height="46" viewBox="0 0 48 48"><circle cx="21" cy="21" r="12" fill="none" stroke="#111" stroke-width="3"/><line x1="30" y1="30" x2="41" y2="41" stroke="#111" stroke-width="4" stroke-linecap="round"/></svg>` },
+  { id:'connect4', title:'Connect Four', cat:'Grid & Strategy', modes:['Single Screen','Local Network','Amuslate Network'], fav:false, turn:false,
+    icon:`<svg width="46" height="46" viewBox="0 0 48 48"><rect x="6" y="8" width="36" height="32" fill="#CCC" stroke="#111" stroke-width="2.5"/><circle cx="16" cy="18" r="4.5" fill="#FFF" stroke="#111" stroke-width="2"/><circle cx="32" cy="18" r="4.5" fill="#111"/><circle cx="16" cy="30" r="4.5" fill="#111"/><circle cx="32" cy="30" r="4.5" fill="#FFF" stroke="#111" stroke-width="2"/></svg>` },
+  { id:'crosswords', title:'Crosswords', cat:'Casual & Puzzles', modes:['Single Screen'], fav:false, turn:false,
+    icon:`<svg width="46" height="46" viewBox="0 0 48 48"><rect x="7" y="7" width="34" height="34" fill="none" stroke="#111" stroke-width="2.5"/><path d="M18 7v34M29 7v34M7 18h34M7 29h34" stroke="#111" stroke-width="2"/><rect x="7" y="7" width="11" height="11" fill="#111"/><rect x="29" y="29" width="12" height="12" fill="#111"/></svg>` },
+  { id:'dominoes', title:'Dominoes', cat:'Card & Tile', modes:['Single Screen','Local Network','Amuslate Network'], fav:false, turn:false,
+    icon:`<svg width="46" height="46" viewBox="0 0 48 48"><rect x="14" y="5" width="20" height="38" rx="3" fill="#FFF" stroke="#111" stroke-width="2.5"/><line x1="14" y1="24" x2="34" y2="24" stroke="#111" stroke-width="2"/><circle cx="24" cy="14" r="2.5" fill="#111"/><circle cx="19" cy="30" r="2.5" fill="#111"/><circle cx="29" cy="37" r="2.5" fill="#111"/></svg>` },
+  { id:'go', title:'Go', cat:'Grid & Strategy', modes:['Single Screen','Local Network','Amuslate Network'], fav:false, turn:false,
+    icon:`<svg width="46" height="46" viewBox="0 0 48 48"><path d="M12 8v32M24 8v32M36 8v32M8 12h32M8 24h32M8 36h32" stroke="#111" stroke-width="1.8"/><circle cx="18" cy="18" r="6" fill="#111"/><circle cx="30" cy="30" r="6" fill="#FFF" stroke="#111" stroke-width="2.2"/></svg>` },
+  { id:'hearts', title:'Hearts', cat:'Card & Tile', modes:['Single Screen','Local Network','Amuslate Network'], fav:true, turn:true,
+    icon:`<svg width="46" height="46" viewBox="0 0 48 48"><path d="M24 40S9 29 9 18a8 8 0 0 1 15-4 8 8 0 0 1 15 4c0 11-15 22-15 22z" fill="none" stroke="#111" stroke-width="3"/></svg>` },
+  { id:'mahjong', title:'Mahjong', cat:'Card & Tile', modes:['Single Screen','Local Network','Amuslate Network'], fav:false, turn:false,
+    icon:`<svg width="46" height="46" viewBox="0 0 48 48"><rect x="11" y="6" width="24" height="34" rx="3" fill="#FFF" stroke="#111" stroke-width="2.5"/><path d="M35 9h3v33H14v-3" fill="none" stroke="#111" stroke-width="2"/><circle cx="23" cy="17" r="4" fill="none" stroke="#111" stroke-width="2"/><path d="M17 28h12M23 23v11" stroke="#111" stroke-width="2.2"/></svg>` },
+  { id:'prohibition', title:'Prohibition', cat:'Track, Dice & Story', modes:['Single Screen'], fav:false, turn:false,
+    icon:`<svg width="46" height="46" viewBox="0 0 48 48"><rect x="16" y="7" width="16" height="5" fill="#CCC" stroke="#111" stroke-width="2"/><rect x="12" y="12" width="24" height="30" rx="4" fill="#FFF" stroke="#111" stroke-width="2.5"/><text x="24" y="30" text-anchor="middle" font-size="9" font-weight="900" fill="#111">XXX</text></svg>` },
+  { id:'rummikub', title:'Rummikub', cat:'Card & Tile', modes:['Single Screen','Local Network','Amuslate Network'], fav:false, turn:false,
+    icon:`<svg width="46" height="46" viewBox="0 0 48 48"><rect x="11" y="6" width="26" height="36" rx="3" fill="#FFF" stroke="#111" stroke-width="2.5"/><circle cx="24" cy="24" r="9" fill="#CCC" stroke="#111" stroke-width="2"/><circle cx="21" cy="22" r="1.5" fill="#111"/><circle cx="27" cy="22" r="1.5" fill="#111"/><path d="M20 27c2 2.5 6 2.5 8 0" fill="none" stroke="#111" stroke-width="2"/></svg>` },
+  { id:'snakes', title:'Snakes & Ladders', cat:'Track, Dice & Story', modes:['Single Screen','Local Network'], fav:false, turn:false,
+    icon:`<svg width="46" height="46" viewBox="0 0 48 48"><path d="M13 38V10M21 38V10M13 16h8M13 24h8M13 32h8" stroke="#111" stroke-width="2.2"/><path d="M31 10c6 5-6 11 0 16s-6 10 0 13" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/></svg>` },
+  { id:'solitaire', title:'Solitaire', cat:'Casual & Puzzles', modes:['Single Screen'], fav:true, turn:false,
+    icon:`<svg width="46" height="46" viewBox="0 0 48 48"><rect x="8" y="12" width="16" height="24" rx="2" fill="#CCC" stroke="#111" stroke-width="2" transform="rotate(-12 16 24)"/><rect x="16" y="10" width="16" height="24" rx="2" fill="#FFF" stroke="#111" stroke-width="2"/><rect x="24" y="12" width="16" height="24" rx="2" fill="#FFF" stroke="#111" stroke-width="2" transform="rotate(12 32 24)"/></svg>` },
+  { id:'sudoku', title:'Sudoku', cat:'Casual & Puzzles', modes:['Single Screen'], fav:false, turn:false,
+    icon:`<svg width="46" height="46" viewBox="0 0 48 48"><rect x="7" y="7" width="34" height="34" fill="#FFF" stroke="#111" stroke-width="2.5"/><path d="M18 7v34M29 7v34M7 18h34M7 29h34" stroke="#111" stroke-width="1.8"/><text x="12.5" y="15.5" text-anchor="middle" font-size="9" font-weight="900">6</text><text x="23.5" y="26.5" text-anchor="middle" font-size="9" font-weight="900">8</text><text x="34.5" y="37.5" text-anchor="middle" font-size="9" font-weight="900">5</text></svg>` },
+  { id:'wordle', title:'Wordle', cat:'Casual & Puzzles', modes:['Single Screen'], fav:false, turn:false,
+    icon:`<svg width="46" height="46" viewBox="0 0 48 48"><rect x="7" y="7" width="15" height="15" fill="#111"/><text x="14.5" y="18" text-anchor="middle" font-size="10" font-weight="900" fill="#FFF">W</text><rect x="26" y="7" width="15" height="15" fill="#CCC" stroke="#111" stroke-width="2"/><text x="33.5" y="18" text-anchor="middle" font-size="10" font-weight="900">O</text><rect x="7" y="26" width="15" height="15" fill="#FFF" stroke="#111" stroke-width="2"/><text x="14.5" y="37" text-anchor="middle" font-size="10" font-weight="900">R</text><rect x="26" y="26" width="15" height="15" fill="#111"/><text x="33.5" y="37" text-anchor="middle" font-size="10" font-weight="900" fill="#FFF">D</text></svg>` }
+];
+
+const MODES = ['ALL MODES', 'Single Screen', 'Local Network', 'Amuslate Network'];
+let state = {
+  haptics: true,
+  activeUser: 'ALEX',
+  stayLoggedIn: true,
+  pinLockActive: false,
+  wifiSsid: 'HOME_MESH_5G',
+  wifiConnected: true,
+  currentView: 'launcher',
+  currentCategory: 'All',
+  modeIndex: 0,
+  page: 0,
+  activeMatchId: 'm1',
+  tutStep: 0,
+  tttBoard: Array(9).fill(''),
+  matches: [
+    { id:'m1', gameId:'chess', title:'Chess vs. Mason', mode:'Amuslate Network', turn:'YOUR TURN', status:'SYNCED · RTC', unread:1, isCreator:true },
+    { id:'m2', gameId:'chess', title:'Chess vs. Brooke', mode:'Amuslate Network', turn:'WAITING', status:'SYNCED · LITTLEFS', unread:1, isCreator:false },
+    { id:'m3', gameId:'hearts', title:'Hearts (4P Pass & Play)', mode:'Single Screen', turn:'YOUR TURN', status:'LOCAL · SHIELD', unread:0, isCreator:true },
+    { id:'m4', gameId:'solitaire', title:'Solitaire (Draw 3)', mode:'Single Screen', turn:'SOLO', status:'SAVED · RTC', unread:0, isCreator:true }
+  ],
+  moveLog: ['1. e4 e5', '2. Nf3 Nc6', '3. Bb5 a6']
+};
+
+function fitViewport() {
+  const s = Math.min(window.innerWidth / 800, window.innerHeight / 480);
+  document.getElementById('viewport-scaler').style.transform = `scale(${s})`;
+}
+window.addEventListener('resize', fitViewport);
+fitViewport();
+
+function triggerHaptic() {
+  if (!state.haptics) return;
+  const el = document.getElementById('amuslate-screen');
+  el.classList.remove('haptic-pulse');
+  void el.offsetWidth;
+  el.classList.add('haptic-pulse');
+}
+
+function triggerFullRefresh() {
+  triggerHaptic();
+  const el = document.getElementById('amuslate-screen');
+  el.classList.remove('eink-full-refresh');
+  void el.offsetWidth;
+  el.classList.add('eink-full-refresh');
+}
+
+function toggleHaptics() {
+  state.haptics = !state.haptics;
+  const btn = document.getElementById('btn-haptics');
+  btn.textContent = state.haptics ? 'HAPTICS: ON' : 'HAPTICS: OFF';
+  btn.classList.toggle('active-black', state.haptics);
+  if (state.haptics) triggerHaptic();
+}
+
+function updateTopBadge() {
+  const map = { launcher:'HOME', active:'ACTIVE', arena:'ARENA', account:'ACCOUNT', system:'SYSTEM' };
+  document.getElementById('status-badge').textContent = `${map[state.currentView]} · ${state.activeUser}`;
+  const yourTurns = state.matches.filter(m => m.turn === 'YOUR TURN').length;
+  document.getElementById('turn-count').textContent = yourTurns;
+  document.getElementById('rail-active-count').textContent = state.matches.length;
+  GAMES.forEach(g => {
+    g.turn = state.matches.some(m => m.gameId === g.id && m.turn === 'YOUR TURN');
+  });
+}
+
+function switchView(viewId) {
+  triggerHaptic();
+  state.currentView = viewId;
+  document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById(`view-${viewId}`).classList.add('active');
+  document.querySelectorAll('.rail-btn').forEach(b => b.classList.remove('active'));
+  const nav = document.getElementById(`nav-${viewId}`);
+  if (nav) nav.classList.add('active');
+  updateTopBadge();
+  if (viewId === 'launcher') renderLauncher();
+  if (viewId === 'active') renderActiveMatches();
+}
+
+function dismissOpeningMenu(target) {
+  triggerFullRefresh();
+  document.getElementById('opening-overlay').classList.remove('visible');
+  if (target === 'resume') {
+    resumeMatch('m1');
+  } else {
+    switchView('launcher');
+  }
+}
+
+function cyclePlayMode() {
+  triggerHaptic();
+  state.modeIndex = (state.modeIndex + 1) % MODES.length;
+  state.page = 0;
+  document.getElementById('rail-mode-label').textContent = MODES[state.modeIndex].toUpperCase();
+  if (state.currentView !== 'launcher') switchView('launcher');
+  else renderLauncher();
+}
+
+function selectCategory(cat) {
+  triggerHaptic();
+  state.currentCategory = cat;
+  state.page = 0;
+  document.querySelectorAll('.cat-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.cat === cat);
+  });
+  renderLauncher();
+}
+
+function getFilteredGames() {
+  const mode = MODES[state.modeIndex];
+  return GAMES.filter(g => {
+    const catOk = state.currentCategory === 'All'
+      || (state.currentCategory === 'Favorites' && g.fav)
+      || g.cat === state.currentCategory;
+    const modeOk = mode === 'ALL MODES' || g.modes.includes(mode);
+    return catOk && modeOk;
+  });
+}
+
+function renderLauncher() {
+  updateTopBadge();
+  const list = getFilteredGames();
+  const totalPages = Math.max(1, Math.ceil(list.length / 6));
+  if (state.page >= totalPages) state.page = totalPages - 1;
+  const slice = list.slice(state.page * 6, state.page * 6 + 6);
+  const grid = document.getElementById('game-grid');
+  grid.innerHTML = '';
+
+  if (slice.length === 0) {
+    grid.innerHTML = `<div style="grid-column:1/-1;display:flex;align-items:center;justify-content:center;border:2px dashed #111;font-weight:900;">NO GAMES MATCH THIS CATEGORY + PLAY MODE</div>`;
+  } else {
+    slice.forEach(g => {
+      const card = document.createElement('div');
+      card.className = 'game-card';
+      card.onclick = () => openGameSetup(g);
+      card.innerHTML = `
+        <div class="card-top">
+          ${g.turn ? '<span class="turn-marker">YOUR TURN</span>' : '<span class="mode-tags">' + g.modes.map(m => m === 'Single Screen' ? '1P/PnP' : m === 'Local Network' ? 'LOCAL' : 'NET').join(' · ') + '</span>'}
+        </div>
+        <div class="card-center">
+          ${g.icon}
+          <div class="game-title">${g.title.toUpperCase()}</div>
+        </div>
+        <div class="card-bottom">
+          <span class="cat-label">${g.cat}</span>
+          <button class="fav-btn ${g.fav ? 'is-fav' : ''}" onclick="toggleFav(event, '${g.id}')" title="Favorite">
+            ${g.fav
+              ? '<svg width="16" height="15" viewBox="0 0 24 24"><path d="M12 21s-8.5-5.7-8.5-12A5 5 0 0 1 12 6a5 5 0 0 1 8.5 3c0 6.3-8.5 12-8.5 12z" fill="#111111" stroke="#111111" stroke-width="2"/></svg>'
+              : '<svg width="16" height="15" viewBox="0 0 24 24"><path d="M12 21s-8.5-5.7-8.5-12A5 5 0 0 1 12 6a5 5 0 0 1 8.5 3c0 6.3-8.5 12-8.5 12z" fill="none" stroke="#111111" stroke-width="2.2"/></svg>'}
+          </button>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+  }
+  document.getElementById('page-indicator').textContent = `PAGE ${state.page + 1} OF ${totalPages}`;
+  document.getElementById('btn-prev-page').disabled = state.page === 0;
+  document.getElementById('btn-next-page').disabled = state.page >= totalPages - 1;
+}
+
+function changePage(delta) {
+  triggerHaptic();
+  state.page += delta;
+  renderLauncher();
+}
+
+function toggleFav(ev, gameId) {
+  ev.stopPropagation();
+  triggerHaptic();
+  const g = GAMES.find(x => x.id === gameId);
+  if (g) g.fav = !g.fav;
+  renderLauncher();
+}
+
+function renderActiveMatches() {
+  updateTopBadge();
+  const container = document.getElementById('active-matches-list');
+  container.innerHTML = '';
+  state.matches.forEach(m => {
+    const row = document.createElement('div');
+    row.className = `match-row ${m.turn === 'YOUR TURN' ? 'your-turn' : ''}`;
+    row.innerHTML = `
+      <div class="match-meta">
+        <div class="match-title">${m.title}</div>
+        <div class="match-sub">${m.mode} · ${m.status}</div>
+      </div>
+      <div class="match-badges">
+        <span class="pill-tag ${m.turn === 'YOUR TURN' ? 'black' : ''}">${m.turn}</span>
+        <button class="resume-btn" onclick="resumeMatch('${m.id}')">RESUME</button>
+      </div>
+    `;
+    container.appendChild(row);
+  });
+}
+
+function openGameSetup(game) {
+  triggerHaptic();
+  openModal(
+    `${game.title.toUpperCase()} — MATCH SETUP`,
+    `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div style="border:2px solid #111;padding:8px;">
+        <div style="font-weight:900;margin-bottom:6px;">OPPONENT & MODE</div>
+        <div style="margin-bottom:6px;"><b>Topology:</b> ${game.modes[0]}</div>
+        <div><b>3-Tier AI:</b> Beginner · <u>Intermediate</u> · Pro</div>
+      </div>
+      <div style="border:2px solid #111;padding:8px;background:#CCCCCC;">
+        <div style="font-weight:900;margin-bottom:4px;">RULES & GAME INFO</div>
+        <div>Standard ${game.title} rules on 800×480 E-Ink. Turn checkpoints saved to RTC & LittleFS.</div>
+      </div>
+    </div>`,
+    `<button class="action-btn" onclick="closeModal()">CANCEL</button>
+     <button class="action-btn primary" onclick="startNewMatch('${game.id}', '${game.title}', '${game.modes[0]}')">START MATCH</button>`
+  );
+}
+
+function startNewMatch(gameId, title, mode) {
+  closeModal();
+  triggerFullRefresh();
+  const id = 'm' + (Date.now() % 10000);
+  state.matches.unshift({ id, gameId, title:`${title} (New Match)`, mode, turn:'YOUR TURN', status:'ACTIVE · RTC', unread:0, isCreator:true });
+  resumeMatch(id);
+}
+
+function resumeMatch(matchId) {
+  triggerFullRefresh();
+  state.activeMatchId = matchId;
+  const m = state.matches.find(x => x.id === matchId) || state.matches[0];
+  document.getElementById('arena-match-title').textContent = `${m.title.toUpperCase()} · ${m.turn}`;
+  document.getElementById('arena-sync-tag').textContent = m.status;
+  const shield = document.getElementById('privacy-shield');
+  shield.classList.toggle('visible', m.mode === 'Single Screen' && m.gameId === 'hearts');
+  switchView('arena');
+}
+
+function submitArenaMove(isValid) {
+  triggerHaptic();
+  const m = state.matches.find(x => x.id === state.activeMatchId);
+  if (!isValid) {
+    document.getElementById('arena-board-state').textContent = 'INVALID MOVE REJECTED — TRY AGAIN';
+    return;
+  }
+  document.getElementById('arena-board-state').textContent = 'MOVE COMMITTED TO RTC & OUTBOX';
+  state.moveLog.push(`${state.moveLog.length + 1}. Played tactical move`);
+  if (m && m.turn === 'YOUR TURN') {
+    m.turn = 'WAITING';
+    m.status = 'QUEUED · LITTLEFS';
+    const turnPill = document.getElementById('alert-turn');
+    turnPill.classList.remove('eink-partial-cue');
+    void turnPill.offsetWidth;
+    turnPill.classList.add('eink-partial-cue');
+  }
+  updateTopBadge();
+  document.getElementById('arena-match-title').textContent = `${m.title.toUpperCase()} · ${m.turn}`;
+}
+
+function togglePrivacyShield() {
+  triggerHaptic();
+  document.getElementById('privacy-shield').classList.toggle('visible');
+}
+
+function openInGameMessages() {
+  triggerHaptic();
+  openModal(
+    'IN-GAME QUICK REPLIES',
+    `<div style="margin-bottom:8px;">Send a quick reaction without leaving the table:</div>
+     <div class="quick-replies">
+       <button class="action-btn" onclick="sendQuickReply('Good move!');closeModal()">Good move!</button>
+       <button class="action-btn" onclick="sendQuickReply('Congrats!');closeModal()">Congrats!</button>
+       <button class="action-btn" onclick="sendQuickReply('Thoughts?');closeModal()">Thoughts?</button>
+       <button class="action-btn" onclick="sendQuickReply('Nice play!');closeModal()">Nice play!</button>
+     </div>`,
+    `<button class="action-btn" onclick="closeModal()">DONE</button>`
+  );
+}
+
+function openInviteSeatModal() {
+  triggerHaptic();
+  openModal(
+    'INVITE PLAYER TO OPEN SEAT',
+    `<div>Select an online contact to invite into this match:</div>
+     <div style="display:flex;gap:8px;margin-top:8px;">
+       <button class="action-btn primary" onclick="closeModal()">INVITE BROOKE</button>
+       <button class="action-btn" onclick="closeModal()">INVITE MASON</button>
+     </div>`,
+    `<button class="action-btn" onclick="closeModal()">CANCEL</button>`
+  );
+}
+
+function openMoveLogModal() {
+  triggerHaptic();
+  openModal(
+    'MATCH MOVE HISTORY',
+    state.moveLog.map(l => `<div class="msg-item">${l}</div>`).join(''),
+    `<button class="action-btn primary" onclick="closeModal()">CLOSE</button>`
+  );
+}
+
+function finishCurrentMatch() {
+  triggerFullRefresh();
+  const m = state.matches.find(x => x.id === state.activeMatchId);
+  openModal(
+    'MATCH COMPLETE — VICTORY',
+    `<div style="font-size:14px;font-weight:900;margin-bottom:6px;">${m ? m.title : 'Match'} Finished!</div>
+     <div>Final state checkpointed and synced.</div>`,
+    `<button class="action-btn primary" onclick="closeModal();switchView('launcher')">MAIN MENU</button>`
+  );
+}
+
+function openCreatorQuitModal() {
+  triggerHaptic();
+  openModal(
+    'QUIT MATCH — CREATOR OPTIONS',
+    `<div>As match creator, choose whether <b>Intermediate AI</b> takes over your seat or the match ends for everyone:</div>`,
+    `<button class="action-btn" onclick="closeModal()">KEEP PLAYING</button>
+     <button class="action-btn" onclick="quitMatchAction(false)">QUIT FOR ME (AI SUB-IN)</button>
+     <button class="action-btn primary" onclick="quitMatchAction(true)">END FOR ALL</button>`
+  );
+}
+
+function quitMatchAction(endAll) {
+  closeModal();
+  triggerFullRefresh();
+  if (endAll) {
+    state.matches = state.matches.filter(x => x.id !== state.activeMatchId);
+  } else {
+    const m = state.matches.find(x => x.id === state.activeMatchId);
+    if (m) { m.turn = 'AI SUB-IN'; m.status = 'INTERMEDIATE AI'; }
+  }
+  switchView('launcher');
+}
+
+/* Front-Menu Wi-Fi Modals */
+function openWifiScan() {
+  triggerHaptic();
+  openModal(
+    'WI-FI NETWORK SCAN',
+    `<div class="msg-item" style="display:flex;justify-content:space-between;align-items:center;">
+       <span><b>HOME_MESH_5G</b> · LOCKED · SIGNAL 92%</span>
+       <button class="mini-btn dark" onclick="connectWifi('HOME_MESH_5G')">CONNECT</button>
+     </div>
+     <div class="msg-item" style="display:flex;justify-content:space-between;align-items:center;">
+       <span><b>AMUSLATE_GUEST</b> · OPEN · SIGNAL 78%</span>
+       <button class="mini-btn" onclick="connectWifi('AMUSLATE_GUEST')">CONNECT</button>
+     </div>`,
+    `<button class="action-btn" onclick="closeModal()">CANCEL</button>`
+  );
+}
+
+function openHiddenWifi() {
+  triggerHaptic();
+  openModal(
+    'ADD HIDDEN WI-FI NETWORK',
+    `<div style="margin-bottom:6px;">SSID: <b id="hidden-ssid-val">CABIN_NET</b></div>
+     <div class="keypad-grid">
+       ${'1234567890QWERTYUIOP'.split('').map(c => `<button class="key-btn" onclick="appendHiddenChar('${c}')">${c}</button>`).join('')}
+     </div>`,
+    `<button class="action-btn" onclick="closeModal()">CANCEL</button>
+     <button class="action-btn primary" onclick="connectWifi(document.getElementById('hidden-ssid-val').textContent)">SAVE & CONNECT</button>`
+  );
+}
+function appendHiddenChar(c) {
+  triggerHaptic();
+  const el = document.getElementById('hidden-ssid-val');
+  el.textContent += c;
+}
+function connectWifi(ssid) {
+  triggerHaptic();
+  state.wifiSsid = ssid;
+  state.wifiConnected = true;
+  document.getElementById('wifi-status-text').textContent = `WI-FI: CONNECTED · ${ssid}`;
+  closeModal();
+}
+
+/* Account & Session Functions */
+function openAccountTab() { switchView('account'); }
+function sendQuickReply(text) {
+  triggerHaptic();
+  const feed = document.getElementById('account-msg-feed');
+  if (feed) {
+    feed.innerHTML = `<div class="msg-item"><b>YOU:</b> ${text}</div>` + feed.innerHTML;
+  }
+}
+function openCustomNoteModal() {
+  triggerHaptic();
+  openModal(
+    'CUSTOM MATCH NOTE',
+    `<div style="font-weight:800;margin-bottom:6px;">Message: <span id="custom-note-preview">GG!</span></div>
+     <div class="keypad-grid">
+       ${'ABCDEFGHIJKLMNOPQRST'.split('').map(c => `<button class="key-btn" onclick="document.getElementById('custom-note-preview').textContent+='${c}'">${c}</button>`).join('')}
+     </div>`,
+    `<button class="action-btn" onclick="closeModal()">CANCEL</button>
+     <button class="action-btn primary" onclick="sendQuickReply(document.getElementById('custom-note-preview').textContent);closeModal()">SEND</button>`
+  );
+}
+function acceptInvite() {
+  triggerHaptic();
+  document.getElementById('inv-count').textContent = '0';
+  document.getElementById('invite-card').innerHTML = '<b>INVITE ACCEPTED:</b> Hearts (4P) added to Active Hub.';
+}
+function declineInvite() {
+  triggerHaptic();
+  document.getElementById('inv-count').textContent = '0';
+  document.getElementById('invite-card').innerHTML = '<b>INVITE DECLINED.</b>';
+}
+function toggleStayLoggedIn() {
+  triggerHaptic();
+  state.stayLoggedIn = !state.stayLoggedIn;
+  const btn = document.getElementById('btn-stay-logged');
+  btn.textContent = state.stayLoggedIn ? 'CHECKED ✓' : 'UNCHECKED';
+  btn.classList.toggle('dark', state.stayLoggedIn);
+}
+function confirmLogout() {
+  triggerHaptic();
+  openModal(
+    'CONFIRM LOG OUT',
+    `<div>Log out of <b>${state.activeUser}</b>? Active games remain safely checkpointed.</div>`,
+    `<button class="action-btn" onclick="closeModal()">CANCEL</button>
+     <button class="action-btn primary" onclick="closeModal();openPinModal()">LOG OUT NOW</button>`
+  );
+}
+function openPinModal() {
+  triggerHaptic();
+  openModal(
+    'ACCOUNT PIN SIGN-IN (DEMO PIN: 1234)',
+    `<div style="font-size:16px;font-weight:900;margin-bottom:8px;">PIN: <span id="pin-display"></span></div>
+     <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;">
+       ${'1234567890'.split('').map(d => `<button class="action-btn" onclick="enterPinDigit('${d}')">${d}</button>`).join('')}
+     </div>`,
+    `<button class="action-btn" onclick="document.getElementById('pin-display').textContent=''">CLEAR</button>`
+  );
+}
+function enterPinDigit(d) {
+  triggerHaptic();
+  const el = document.getElementById('pin-display');
+  el.textContent += d;
+  if (el.textContent.length >= 4) {
+    state.activeUser = 'ALEX';
+    document.getElementById('rail-user-label').textContent = 'ALEX · IN';
+    updateTopBadge();
+    closeModal();
+  }
+}
+
+/* Quitable System Tutorial + Tic-Tac-Toe */
+const TUT_STEPS = [
+  { title:'STEP 1/3: TOP STATUS BAR', desc:'Top bar shows active user beside HOME, Message/Knight/Clock alerts, HAPTICS toggle, REFRESH, and Battery.' },
+  { title:'STEP 2/3: LEFT RAIL & FILTERS', desc:'ACCOUNT sits above SYSTEM. Use PLAY MODE and ♥ FAVORITES to filter games without scrolling.' },
+  { title:'STEP 3/3: TIC-TAC-TOE PRACTICE', desc:'Tap any square below to test touch + haptics, or press QUIT TUTORIAL anytime.' }
+];
+function advanceTutorial() {
+  triggerHaptic();
+  if (state.tutStep >= TUT_STEPS.length) { quitTutorial(); return; }
+  const s = TUT_STEPS[state.tutStep++];
+  document.getElementById('tut-step-title').textContent = s.title;
+  document.getElementById('tut-step-desc').textContent = s.desc;
+  document.getElementById('btn-tut-next').textContent = state.tutStep < TUT_STEPS.length ? 'NEXT STEP ▶' : 'FINISH TOUR';
+  const tttArea = document.getElementById('tut-ttt-area');
+  if (state.tutStep === 3) {
+    tttArea.style.display = 'block';
+    state.tttBoard = Array(9).fill('');
+    renderTtt();
+  } else {
+    tttArea.style.display = 'none';
+  }
+}
+function renderTtt() {
+  const g = document.getElementById('ttt-grid');
+  g.innerHTML = state.tttBoard.map((v, i) => `<button class="ttt-cell" onclick="playTtt(${i})">${v}</button>`).join('');
+}
+function playTtt(idx) {
+  triggerHaptic();
+  if (state.tttBoard[idx]) return;
+  state.tttBoard[idx] = 'X';
+  const empty = state.tttBoard.findIndex(v => v === '');
+  if (empty !== -1) state.tttBoard[empty] = 'O';
+  renderTtt();
+}
+function quitTutorial() {
+  triggerHaptic();
+  state.tutStep = 0;
+  document.getElementById('tut-step-title').textContent = 'TUTORIAL EXITED';
+  document.getElementById('tut-step-desc').textContent = 'Tap Start Tutorial anytime to replay.';
+  document.getElementById('tut-ttt-area').style.display = 'none';
+  document.getElementById('btn-tut-next').textContent = 'START TUTORIAL';
+}
+
+/* Sleep & Wake */
+function enterSleepStandby() {
+  triggerFullRefresh();
+  const note = document.getElementById('standby-session-note');
+  if (!state.stayLoggedIn) {
+    note.textContent = 'Stay Logged In UNCHECKED — Auto-logged out for shared security';
+  } else {
+    note.textContent = 'Stay Logged In CHECKED — Fast RTC session preserved';
+  }
+  document.getElementById('standby-overlay').classList.add('visible');
+}
+function wakeFromStandby() {
+  triggerFullRefresh();
+  document.getElementById('standby-overlay').classList.remove('visible');
+  if (!state.stayLoggedIn) {
+    openPinModal();
+  }
+}
+
+/* Modal Helpers */
+function openModal(title, html, footerHtml) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-content').innerHTML = html;
+  document.getElementById('modal-footer').innerHTML = footerHtml || '';
+  document.getElementById('modal-backdrop').classList.add('visible');
+}
+function closeModal() {
+  triggerHaptic();
+  document.getElementById('modal-backdrop').classList.remove('visible');
+}
+
+renderLauncher();
+</script>
+</body>
+</html>
