@@ -216,6 +216,10 @@ def main():
         assert rpc("get_my_recovery_controls", {}, player) == [
             {"id": device, "name": "Kitchen console", "consent": False, "lost": True, "requested": False,
              "version": str(disabled_version)}]
+        lose_request.add("set_catalog_game_active")
+        page.get_by_role("button", name="Close Connect Four to new matches").click()
+        expect(page.get_by_role("status")).to_have_text("Connect Four is open to new matches.")
+        lose_response.add("set_catalog_game_active")
         page.get_by_role("button", name="Close Connect Four to new matches").click()
         expect(page.get_by_role("button", name="Open Connect Four to new matches")).to_be_visible()
         assert not next(row for row in rpc("get_my_catalog_controls", {}, player) if row["id"] == "connect_four")["active"]
@@ -633,6 +637,10 @@ def main():
             expect(page.get_by_role("button", name="End for everyone")).to_be_hidden()
             rpc("cancel_authoritative_match", {"p_match_id":match, "p_action_id":str(uuid4()),
                 "p_expected_version":3}, player, status=403, code="42501")
+            page.get_by_role("button", name="Close Connect Four to new matches").click()
+            expect(page.get_by_role("status")).to_have_text("Connect Four is closed to new matches.")
+            rpc("create_match", {"p_action_id":str(uuid4()), "p_game_id":"connect_four",
+                "p_game_mode":"online", "p_invited_users":[first]}, console, status=400, code="22023")
             assert firmware("move", version=3, column=2)["accepted"]
             page.get_by_role("button", name="Reconnect to match").click()
             board.get_by_role("button", name="Column 3, dark").click()

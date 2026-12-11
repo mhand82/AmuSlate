@@ -296,8 +296,7 @@ async function reconnect(id) {
 async function loadOwnerControls() {
   const controls = byId('device-controls');
   controls.replaceChildren();
-  const catalog = byId('catalog-controls');
-  catalog.replaceChildren();
+  byId('catalog-controls').replaceChildren();
   byId('owner-catalog').hidden = true;
   const result = await client.recoveryControls();
   const devices = result.status === 'retry' ? null : accepted(result);
@@ -346,6 +345,13 @@ async function loadOwnerControls() {
     group.append(unpair);
     controls.append(group);
   }
+  await loadCatalog();
+  return devices;
+}
+
+async function loadCatalog() {
+  const catalog = byId('catalog-controls');
+  catalog.replaceChildren();
   const availability = await client.catalogControls();
   const games = availability.status === 'retry' ? null : accepted(availability);
   byId('owner-catalog').hidden = !Array.isArray(games);
@@ -353,13 +359,16 @@ async function loadOwnerControls() {
     const button = document.createElement('button');
     button.textContent = (game.active ? 'Close ' : 'Open ') + game.title + ' to new matches';
     button.onclick = () => task(async () => {
-      accepted(await client.setCatalogActive(game.id, !game.active));
-      await loadOwnerControls();
-      status.textContent = 'Catalog availability saved.';
+      const result = await client.setCatalogActive(game.id, !game.active);
+      if (!['retry','access-denied'].includes(result.status)) accepted(result);
+      const current = (await loadCatalog())?.find(row => row.id === game.id);
+      if (result.status === 'access-denied') accepted(result);
+      status.textContent = !current ? 'Refresh consoles to check catalog availability.' :
+        current.active ? game.title + ' is open to new matches.' : game.title + ' is closed to new matches.';
     });
     catalog.append(button);
   }
-  return devices;
+  return games;
 }
 
 async function loadAlertPreferences() {
