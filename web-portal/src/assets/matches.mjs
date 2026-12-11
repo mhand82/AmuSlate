@@ -78,6 +78,19 @@ async function auth(path, body, token) {
   return res.status === 204 ? null : res.json();
 }
 
+// Keep only the acknowledgement ID in this tab. Message text stays in the form
+// and the server checks ownership and payload when a submission is retried.
+function messageReceipt(matchId, value) {
+  const key = 'amuslate-message/' + session.accountId + '/' + matchId;
+  try {
+    if (value === null) sessionStorage.removeItem(key);
+    else if (value) sessionStorage.setItem(key, value);
+    return sessionStorage.getItem(key);
+  } catch {
+    return pendingMessage?.matchId === matchId ? pendingMessage.id : null;
+  }
+}
+
 function previousMatch(id) {
   const key = 'amuslate-last-match/' + session.accountId;
   try {
@@ -169,7 +182,10 @@ async function reconnect(id) {
   const messageResult = await client.messages(id);
   const chatUnavailable = messageResult.status === 'retry';
   const messages = chatUnavailable ? [] : accepted(messageResult);
-  if (pendingMessage?.matchId !== id) pendingMessage = null;
+  const awaiting = messageReceipt(id);
+  const delivered = awaiting && messages.some(message => message.mine && message.id === awaiting);
+  if (delivered) messageReceipt(id, null);
+  if (delivered || pendingMessage?.matchId !== id) pendingMessage = null;
   byId('send-message').elements.body.value = pendingMessage?.body ?? '';
   for (const message of messages) {
     const item = document.createElement('li');
@@ -209,7 +225,7 @@ async function reconnect(id) {
   byId('end-match').hidden = snapshot.can_cancel !== true;
   status.textContent = chatUnavailable
     ? 'Board updated. Match messages are unavailable. Reconnect to load them.'
-    : 'Match updated.';
+    : delivered ? 'Your last message was delivered.' : 'Match updated.';
 }
 
 async function loadOwnerControls() {
@@ -343,10 +359,18 @@ byId('send-message').onsubmit = event => {
     const body = input.value.trim();
     if (!body) throw new Error('Enter a message.');
     if (!pendingMessage || pendingMessage.body !== body || pendingMessage.matchId !== match.match_id) {
-      pendingMessage = { id: crypto.randomUUID(), matchId: match.match_id, body };
+      const id = messageReceipt(match.match_id) ?? crypto.randomUUID();
+      pendingMessage = { id, matchId: match.match_id, body };
+      messageReceipt(match.match_id, id);
     }
-    const ack = accepted(await client.sendMessage(match.match_id, pendingMessage.id, body));
+    const result = await client.sendMessage(match.match_id, pendingMessage.id, body);
+    if (result.status === 'rejected') {
+      messageReceipt(match.match_id, null);
+      pendingMessage = null;
+    }
+    const ack = accepted(result);
     if (ack !== pendingMessage.id) throw new Error('Could not confirm the message.');
+    messageReceipt(match.match_id, null);
     pendingMessage = null;
     await reconnect(match.match_id);
   });

@@ -58,6 +58,7 @@ def main():
         page = browser.new_page(viewport={"width": 390, "height": 844})
         errors = []
         commands = []
+        message_sends = []
         drop_snapshot = False
         drop_messages = False
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -73,7 +74,15 @@ def main():
                 return
             assert path.startswith("/rest/v1/rpc/")
             bearer = req.headers["authorization"].removeprefix("Bearer ")
+            if path.endswith("/send_human_match_message"):
+                message_sends.append(req.post_data_json)
+                if len(message_sends) == 1:
+                    route.abort("failed")
+                    return
             code, body = request(path.removeprefix("/rest/v1"), req.post_data_json, bearer)
+            if path.endswith("/send_human_match_message") and len(message_sends) == 2 and code == 200:
+                route.abort("failed")
+                return
             if drop_messages and path.endswith("/read_my_match_messages") and code == 200:
                 drop_messages = False
                 route.abort("failed")
@@ -190,7 +199,21 @@ def main():
         page.get_by_role("button", name="Connect Four · active", exact=False).click()
         page.get_by_label("Message", exact=True).fill("Ready to play?")
         page.get_by_role("button", name="Send", exact=True).click()
+        expect(page.get_by_role("status")).to_contain_text("Could not confirm")
+        page.reload()
+        login()
+        page.get_by_role("button", name="Connect Four · active", exact=False).click()
+        expect(page.get_by_label("Match messages")).to_be_empty()
+        page.get_by_label("Message", exact=True).fill("Ready to play?")
+        page.get_by_role("button", name="Send", exact=True).click()
+        expect(page.get_by_role("status")).to_contain_text("Could not confirm")
+        page.reload()
+        login()
+        page.get_by_role("button", name="Connect Four · active", exact=False).click()
+        expect(page.get_by_role("status")).to_have_text("Your last message was delivered.")
         expect(page.get_by_label("Match messages")).to_have_text("You · Ready to play?")
+        expect(page.get_by_label("Message", exact=True)).to_have_value("")
+        assert len(message_sends) == 2 and message_sends[0] == message_sends[1]
         assert rpc("read_my_match_messages", args, console)[0]["body"] == "Ready to play?"
         rpc("read_my_match_messages", args, other, status=403, code="42501")
         reply = {**args, "p_message_id": str(uuid4()), "p_body": "Your move!"}
