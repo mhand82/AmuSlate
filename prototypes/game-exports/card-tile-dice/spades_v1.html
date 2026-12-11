@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=800, height=480, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Amuslate · SPADES</title>
+<style>
+:root {
+  --ink-white: #FFFFFF;
+  --ink-light: #CCCCCC;
+  --ink-mid: #666666;
+  --ink-dark: #111111;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: "Courier New", Courier, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: #222222; display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-sans); color: var(--ink-dark);
+}
+#amuslate-viewport {
+  width: 800px; height: 480px; background: var(--ink-white);
+  border: 3px solid var(--ink-dark); position: relative;
+  display: flex; flex-direction: column; overflow: hidden;
+  transform-origin: center center;
+}
+.eink-flash { animation: einkFlash 0.22s steps(2, end); }
+@keyframes einkFlash {
+  0% { filter: invert(1); }
+  50% { filter: invert(0.3); }
+  100% { filter: invert(0); }
+}
+.top-bar {
+  height: 38px; min-height: 38px; border-bottom: 2px solid var(--ink-dark);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 8px; background: var(--ink-white); gap: 6px;
+}
+.top-left, .top-right { display: flex; align-items: center; gap: 6px; }
+.game-title { font-size: 13px; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; }
+.status-badge {
+  font-size: 10px; font-weight: 800; padding: 2px 6px;
+  border: 1.5px solid var(--ink-dark); background: var(--ink-light);
+  border-radius: 3px; text-transform: uppercase; white-space: nowrap;
+}
+.top-btn {
+  height: 28px; padding: 0 8px; border: 1.5px solid var(--ink-dark);
+  background: var(--ink-white); color: var(--ink-dark);
+  font-size: 10px; font-weight: 900; border-radius: 3px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px; text-transform: uppercase;
+}
+.top-btn.active { background: var(--ink-dark); color: var(--ink-white); }
+.battery-box { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 900; }
+.main-body { flex: 1; display: flex; overflow: hidden; position: relative; }
+.left-rail {
+  width: 112px; min-width: 112px; border-right: 2px solid var(--ink-dark);
+  padding: 6px; display: flex; flex-direction: column; justify-content: space-between;
+  background: var(--ink-white); gap: 4px;
+}
+.rail-group { display: flex; flex-direction: column; gap: 4px; }
+.rail-btn {
+  min-height: 44px; padding: 4px 6px; border: 2px solid var(--ink-dark);
+  border-radius: 4px; background: var(--ink-white); color: var(--ink-dark);
+  font-size: 10px; font-weight: 900; text-transform: uppercase; cursor: pointer;
+  text-align: center; display: flex; align-items: center; justify-content: center;
+  line-height: 1.15; box-shadow: 1.5px 1.5px 0 var(--ink-dark);
+}
+.rail-btn.shaded { background: var(--ink-light); }
+.rail-btn.dark { background: var(--ink-dark); color: var(--ink-white); }
+.rail-btn:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
+.workspace {
+  flex: 1; display: flex; flex-direction: column; padding: 6px;
+  gap: 6px; overflow: hidden; position: relative; background: var(--ink-white);
+}
+.btn {
+  min-height: 36px; padding: 4px 10px; border: 2px solid var(--ink-dark);
+  border-radius: 4px; background: var(--ink-white); color: var(--ink-dark);
+  font-size: 10.5px; font-weight: 900; text-transform: uppercase; cursor: pointer;
+  box-shadow: 1.5px 1.5px 0 var(--ink-dark);
+}
+.btn.primary { background: var(--ink-dark); color: var(--ink-white); }
+.btn.shaded { background: var(--ink-light); }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
+.modal-backdrop {
+  position: absolute; inset: 0; background: rgba(17,17,17,0.72);
+  display: none; align-items: center; justify-content: center; z-index: 80; padding: 10px;
+}
+.modal-backdrop.active { display: flex; }
+.modal-card {
+  background: var(--ink-white); border: 2.5px solid var(--ink-dark);
+  border-radius: 6px; width: 100%; max-width: 680px; max-height: 440px;
+  display: flex; flex-direction: column; overflow: hidden;
+  box-shadow: 4px 4px 0 var(--ink-dark);
+}
+.modal-header {
+  padding: 6px 10px; border-bottom: 2px solid var(--ink-dark);
+  background: var(--ink-light); display: flex; align-items: center;
+  justify-content: space-between; font-size: 12px; font-weight: 900; text-transform: uppercase;
+}
+.modal-body { padding: 10px; overflow: hidden; flex: 1; display: flex; flex-direction: column; gap: 8px; font-size: 11px; }
+.modal-footer {
+  padding: 6px 10px; border-top: 2px solid var(--ink-dark);
+  display: flex; justify-content: flex-end; gap: 8px; background: var(--ink-white);
+}
+.privacy-shield {
+  position: absolute; inset: 0; background: var(--ink-white);
+  border: 2.5px solid var(--ink-dark); z-index: 55; display: none;
+  flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; text-align: center; padding: 16px;
+}
+.privacy-shield.active { display: flex; }
+.setup-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 10px; flex: 1; }
+.setup-col { border: 1.5px solid var(--ink-dark); border-radius: 4px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.opt-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.opt-label { font-size: 10px; font-weight: 900; text-transform: uppercase; width: 100%; margin-top: 2px; }
+.pill-btn {
+  padding: 5px 8px; border: 1.5px solid var(--ink-dark); border-radius: 3px;
+  background: var(--ink-white); font-size: 10px; font-weight: 800; cursor: pointer;
+}
+.pill-btn.selected { background: var(--ink-dark); color: var(--ink-white); }
+.name-input {
+  border: 1.5px solid var(--ink-dark); border-radius: 3px; padding: 4px 6px;
+  font-size: 11px; font-weight: 800; width: 130px; text-transform: uppercase;
+}
+.log-list {
+  flex: 1; border: 1.5px solid var(--ink-dark); padding: 6px;
+  font-family: var(--font-mono); font-size: 10px; overflow-y: auto;
+  background: var(--ink-white); display: flex; flex-direction: column; gap: 3px;
+}
+.msg-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+/* Standard 52-card E-Ink styling: solid dark Clubs/Spades, outline Hearts/Diamonds */
+.std-card {
+  width: 54px; height: 78px; border: 2px solid var(--ink-dark); border-radius: 4px;
+  background: var(--ink-white); display: flex; flex-direction: column;
+  justify-content: space-between; padding: 3px 4px; cursor: pointer; position: relative;
+}
+.std-card.selected { transform: translateY(-6px); box-shadow: 0 4px 0 var(--ink-dark); background: var(--ink-light); }
+.std-card.back {
+  background: repeating-linear-gradient(45deg, #FFFFFF, #FFFFFF 4px, #CCCCCC 4px, #CCCCCC 8px);
+  align-items: center; justify-content: center;
+}
+.std-card.back::after {
+  content: ""; width: 34px; height: 54px; border: 2px solid var(--ink-dark);
+  background: var(--ink-white); border-radius: 2px;
+}
+
+
+        .compass-table { flex:1; border:2px solid var(--ink-dark); border-radius:6px; padding:6px; display:grid; grid-template-rows:34px 1fr 116px; gap:4px; }
+        .north-bar { display:flex; justify-content:space-between; align-items:center; border:1.5px solid var(--ink-dark); padding:2px 8px; border-radius:4px; font-size:10px; font-weight:900; }
+        .mid-compass { display:grid; grid-template-columns:110px 1fr 110px; gap:6px; align-items:center; }
+        .side-seat { border:1.5px solid var(--ink-dark); border-radius:4px; padding:6px; font-size:9.5px; font-weight:900; text-align:center; display:flex; flex-direction:column; gap:4px; }
+        .trick-well { height:100%; border:2px solid var(--ink-dark); border-radius:6px; display:grid; grid-template-columns:1fr 64px 1fr; grid-template-rows:1fr 1fr; align-items:center; justify-items:center; padding:4px; background:var(--ink-white); position:relative; }
+        .trick-slot { width:48px; height:66px; border:1px dashed var(--ink-mid); border-radius:3px; display:flex; align-items:center; justify-content:center; font-size:9px; font-weight:900; }
+        .south-tray { border:2px solid var(--ink-dark); border-radius:5px; padding:4px 6px; display:flex; flex-direction:column; justify-content:space-between; }
+        .fan-row { display:flex; gap:3px; align-items:center; overflow:hidden; }
+        </style>
+</head>
+<body>
+<div id="amuslate-viewport">
+
+        <script>document.write(topChromeHTML('SPADES', 'WINDOWS SPADES COMPASS · 2V2'));</script>
+        <div class="main-body">
+          <div class="left-rail">
+            <div class="rail-group">
+              <button class="rail-btn" onclick="openModal('modal-setup')">NEW / SETUP</button>
+              <button class="rail-btn" onclick="openModal('modal-rules')">RULES</button>
+              <button class="rail-btn" onclick="openLogModal()">TRICK LOG</button>
+              <button class="rail-btn shaded" onclick="togglePeek()">HIDE / PEEK</button>
+            </div>
+            <button class="rail-btn dark" onclick="openModal('modal-quit')">QUIT GAME</button>
+          </div>
+          <div class="workspace">
+            <div class="compass-table">
+              <div class="north-bar">
+                <span id="north-info">NORTH (AI) · 13 CARDS</span>
+                <span class="status-badge" id="score-strip">SCORE: S 0 · W 0 · N 0 · E 0</span>
+              </div>
+              <div class="mid-compass">
+                <div class="side-seat" id="west-seat">WEST (AI)<br>13 CARDS</div>
+                <div class="trick-well">
+                  <div class="trick-slot" id="slot-W">W</div>
+                  <div style="display:flex;flex-direction:column;gap:4px;">
+                    <div class="trick-slot" id="slot-N">N</div>
+                    <div class="trick-slot" id="slot-S">S</div>
+                  </div>
+                  <div class="trick-slot" id="slot-E">E</div>
+                </div>
+                <div class="side-seat" id="east-seat">EAST (AI)<br>13 CARDS</div>
+              </div>
+              <div class="south-tray">
+                <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:900;">
+                  <span id="south-prompt">SOUTH (YOU) — TAP A LEGAL CARD TO PLAY</span>
+                  <span id="trump-status">TRUMP: ♠ SPADES</span>
+                </div>
+                <div class="fan-row" id="south-hand"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-backdrop active" id="modal-setup">
+          <div class="modal-card">
+            <div class="modal-header"><span>AMUSLATE SPADES — COMPASS TABLE SETUP</span></div>
+            <div class="modal-body">
+              <div class="setup-grid">
+                <div class="setup-col">
+                  <div class="opt-label">AI DIFFICULTY</div>
+                  <div class="opt-row">
+                    <button class="pill-btn" onclick="selectOpt(this,'ai','BEGINNER')">BEGINNER</button>
+                    <button class="pill-btn selected" onclick="selectOpt(this,'ai','INTERMEDIATE')">INTERMEDIATE</button>
+                    <button class="pill-btn" onclick="selectOpt(this,'ai','PRO')">PRO</button>
+                  </div>
+                  
+      <div class="opt-label">TARGET SCORE & NIL RULES</div>
+      <div class="opt-row">
+        <button class="pill-btn selected" onclick="selectOpt(this,'target',250)">250 PTS</button>
+        <button class="pill-btn" onclick="selectOpt(this,'target',500)">500 PTS</button>
+        <button class="pill-btn selected" id="nil-opt" onclick="this.classList.toggle('selected')">NIL ±100</button>
+      </div>
+    
+                  <div class="opt-label">YOUR DISPLAY NAME</div>
+                  <input class="name-input" id="p1-name-input" value="SOUTH">
+                </div>
+                <div class="setup-col">
+                  <div class="opt-label">COMPASS LAYOUT & E-INK SUITS</div>
+                  <p>Classic North / West / East / South trick well. Solid dark <b>Spades (♠) & Clubs (♣)</b> vs. crisp outline <b>Hearts (♥) & Diamonds (♦)</b>.</p>
+                </div>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button class="btn" onclick="closeModal('modal-setup')">CANCEL</button>
+              <button class="btn primary" onclick="closeModal('modal-setup');startMatch()">START MATCH</button>
+            </div>
+          </div>
+        </div>
+        <script>document.write(commonModalsHTML('<p>Partnerships (South & North vs West & East) bid total tricks. Spades are always trump. 10 overtrick bags incur a -100 pt sandbagging penalty.</p>'));</script>
+        
+</div>
+<script>
+let hapticsEnabled = true;
+let logEntries = [];
+let chatMessages = ["SYSTEM: Match ready."];
+
+function fitViewport() {
+  const vp = document.getElementById('amuslate-viewport');
+  if (!vp) return;
+  const sx = window.innerWidth / 800;
+  const sy = window.innerHeight / 480;
+  const scale = Math.min(sx, sy, 1.35);
+  vp.style.transform = `scale(${scale})`;
+}
+window.addEventListener('resize', fitViewport);
+window.addEventListener('DOMContentLoaded', fitViewport);
+
+function triggerHaptic(effectId) {
+  // Semantic DRV2605L effect hook: 1=Tap, 14=Confirm, 47=Invalid, 10=Turn, 52=GameOver
+  if (!hapticsEnabled) return;
+  window.__lastHapticEffect = effectId;
+}
+
+function toggleHaptics() {
+  hapticsEnabled = !hapticsEnabled;
+  const btn = document.getElementById('haptics-btn');
+  if (btn) {
+    btn.textContent = `HAPTICS: ${hapticsEnabled ? 'ON' : 'OFF'}`;
+    btn.classList.toggle('active', hapticsEnabled);
+  }
+  if (hapticsEnabled) triggerHaptic(1);
+}
+
+function triggerRefresh() {
+  const vp = document.getElementById('amuslate-viewport');
+  vp.classList.remove('eink-flash');
+  void vp.offsetWidth;
+  vp.classList.add('eink-flash');
+  triggerHaptic(1);
+}
+
+function addLog(text) {
+  const ts = new Date().toTimeString().slice(0,5);
+  logEntries.unshift(`[${ts}] ${text}`);
+  if (logEntries.length > 60) logEntries.pop();
+}
+
+function openModal(id) {
+  triggerHaptic(1);
+  document.getElementById(id).classList.add('active');
+}
+function closeModal(id) {
+  triggerHaptic(1);
+  document.getElementById(id).classList.remove('active');
+}
+function openLogModal() {
+  document.getElementById('log-container').innerHTML = logEntries.map(e => `<div>${e}</div>`).join('') || '<div>No moves recorded yet.</div>';
+  openModal('modal-log');
+}
+function openMessagesModal() {
+  renderChat();
+  openModal('modal-msg');
+}
+function sendQuickMsg(txt) {
+  const p1 = (document.getElementById('p1-name-input')?.value || 'PLAYER 1').toUpperCase();
+  chatMessages.unshift(`${p1}: ${txt}`);
+  renderChat();
+  triggerHaptic(14);
+}
+function sendCustomMsg() {
+  const inp = document.getElementById('custom-msg-input');
+  if (!inp || !inp.value.trim()) return;
+  sendQuickMsg(inp.value.trim());
+  inp.value = '';
+}
+function renderChat() {
+  const box = document.getElementById('chat-history');
+  if (box) box.innerHTML = chatMessages.map(m => `<div>${m}</div>`).join('');
+}
+
+function renderSuitSVG(suit, size=14) {
+  // Clubs & Spades solid dark (#111111); Hearts & Diamonds crisp #111111 shape outlines
+  if (suit === 'S') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><path fill="#111111" d="M12 2C9 7 4 10 4 14.5C4 17 6 19 8.5 19C9.8 19 11 18.4 11.5 17.5L10 22H14L12.5 17.5C13 18.4 14.2 19 15.5 19C18 19 20 17 20 14.5C20 10 15 7 12 2Z"/></svg>`;
+  }
+  if (suit === 'C') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><path fill="#111111" d="M12 3C9.5 3 7.5 5 7.5 7.5C7.5 8.6 7.9 9.6 8.6 10.4C6.5 10.8 5 12.6 5 14.8C5 17.3 7 19.3 9.5 19.3C10.5 19.3 11.4 19 12 18.4L10.5 22H13.5L12 18.4C12.6 19 13.5 19.3 14.5 19.3C17 19.3 19 17.3 19 14.8C19 12.6 17.5 10.8 15.4 10.4C16.1 9.6 16.5 8.6 16.5 7.5C16.5 5 14.5 3 12 3Z"/></svg>`;
+  }
+  if (suit === 'H') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><path fill="#FFFFFF" stroke="#111111" stroke-width="2.4" d="M12 20.5C12 20.5 4 14.8 4 8.8C4 6.1 6.1 4 8.7 4C10.3 4 11.6 4.8 12 6C12.4 4.8 13.7 4 15.3 4C17.9 4 20 6.1 20 8.8C20 14.8 12 20.5 12 20.5Z"/></svg>`;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><polygon fill="#FFFFFF" stroke="#111111" stroke-width="2.4" points="12,3 20,12 12,21 4,12"/></svg>`;
+}
+
+function topChromeHTML(title, badgeText) {
+  return `
+  <div class="top-bar">
+    <div class="top-left">
+      <span class="game-title">AMUSLATE · ${title}</span>
+      <span class="status-badge" id="mode-badge">${badgeText}</span>
+    </div>
+    <div class="top-right">
+      <button class="top-btn" onclick="openMessagesModal()">MSG</button>
+      <button class="top-btn active" id="haptics-btn" onclick="toggleHaptics()">HAPTICS: ON</button>
+      <button class="top-btn" onclick="triggerRefresh()">REFRESH</button>
+      <div class="battery-box" aria-label="Battery 94%">
+        <svg width="22" height="12" viewBox="0 0 22 12"><rect x="1" y="1" width="18" height="10" rx="1.5" fill="#FFFFFF" stroke="#111111" stroke-width="1.5"/><rect x="3" y="3" width="13" height="6" fill="#111111"/><rect x="19" y="4" width="2" height="4" fill="#111111"/></svg>
+        <span>94%</span>
+      </div>
+    </div>
+  </div>`;
+}
+
+function commonModalsHTML(rulesHTML) {
+  return `
+  <div class="modal-backdrop" id="modal-rules">
+    <div class="modal-card">
+      <div class="modal-header"><span>HOW TO PLAY & RULES</span><button class="top-btn" onclick="closeModal('modal-rules')">CLOSE</button></div>
+      <div class="modal-body">${rulesHTML}</div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="modal-log">
+    <div class="modal-card">
+      <div class="modal-header"><span>ACTION / MOVE LOG</span><button class="top-btn" onclick="closeModal('modal-log')">CLOSE</button></div>
+      <div class="modal-body"><div class="log-list" id="log-container"></div></div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="modal-msg">
+    <div class="modal-card">
+      <div class="modal-header"><span>IN-GAME MESSAGES</span><button class="top-btn" onclick="closeModal('modal-msg')">CLOSE</button></div>
+      <div class="modal-body">
+        <div class="msg-presets">
+          <button class="btn" onclick="sendQuickMsg('Good move!')">Good move!</button>
+          <button class="btn" onclick="sendQuickMsg('Congrats!')">Congrats!</button>
+          <button class="btn" onclick="sendQuickMsg('Thoughts?')">Thoughts?</button>
+          <button class="btn" onclick="sendQuickMsg('Nice play!')">Nice play!</button>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <input id="custom-msg-input" class="name-input" style="flex:1;text-transform:none;" placeholder="Short match note...">
+          <button class="btn primary" onclick="sendCustomMsg()">SEND</button>
+        </div>
+        <div class="log-list" id="chat-history"></div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="modal-quit">
+    <div class="modal-card" style="max-width:420px;">
+      <div class="modal-header"><span>QUIT MATCH?</span></div>
+      <div class="modal-body"><p>Return to Amuslate OS Launcher or start a fresh setup? Active match state will close.</p></div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-quit')">KEEP PLAYING</button>
+        <button class="btn primary" onclick="closeModal('modal-quit');openModal('modal-setup')">NEW SETUP</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="modal-gameover">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-header"><span id="gameover-title">MATCH COMPLETE</span></div>
+      <div class="modal-body"><p id="gameover-summary" style="font-size:12px;font-weight:800;"></p></div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-gameover');openModal('modal-setup')">MAIN MENU</button>
+        <button class="btn primary" onclick="closeModal('modal-gameover');startMatch()">NEW GAME</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+
+        const IS_HEARTS = false;
+        const SUITS=['S','H','C','D'], RANKS=['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+        let cfg={ai:'INTERMEDIATE',target:IS_HEARTS?50:250}, hands=[[],[],[],[]], trick={}, scores=[0,0,0,0], tricksWon=[0,0,0,0], leadSuit=null, broken=false, peekHide=false, pName='SOUTH';
+
+        function selectOpt(btn,k,v){ btn.parentElement.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('selected')); btn.classList.add('selected'); cfg[k]=v; }
+        function startMatch(){
+          pName=(document.getElementById('p1-name-input').value||'SOUTH').toUpperCase();
+          scores=[0,0,0,0]; dealHand();
+        }
+        function dealHand(){
+          const deck=[];
+          SUITS.forEach(s=>RANKS.forEach((r,i)=>deck.push({s,r,v:i+2})));
+          deck.sort(()=>Math.random()-0.5);
+          hands=[[],[],[],[]];
+          for(let i=0;i<52;i++) hands[i%4].push(deck[i]);
+          hands.forEach(h=>h.sort((a,b)=>a.s.localeCompare(b.s)||a.v-b.v));
+          trick={}; leadSuit=null; broken=false; tricksWon=[0,0,0,0];
+          addLog(`New ${IS_HEARTS?'Hearts':'Spades'} hand dealt.`);
+          render();
+        }
+        function miniCard(c, idx=-1){
+          return `<div class="std-card" style="width:46px;height:66px;padding:2px;" ${idx>=0?`onclick="playSouth(${idx})"`:''}>
+            <div style="font-size:9.5px;font-weight:900;">${c.r}</div>
+            <div style="align-self:center;">${renderSuitSVG(c.s,14)}</div>
+            <div style="font-size:9.5px;font-weight:900;text-align:right;">${c.r}</div>
+          </div>`;
+        }
+        function togglePeek(){ peekHide=!peekHide; render(); }
+        function render(){
+          document.getElementById('north-info').textContent=`NORTH (AI) · ${hands[2].length} CARDS`;
+          document.getElementById('west-seat').innerHTML=`WEST (AI)<br>${hands[1].length} CARDS`;
+          document.getElementById('east-seat').innerHTML=`EAST (AI)<br>${hands[3].length} CARDS`;
+          document.getElementById('score-strip').textContent = IS_HEARTS
+            ? `PTS: ${pName} ${scores[0]} · W ${scores[1]} · N ${scores[2]} · E ${scores[3]}`
+            : `TEAM S&N: ${scores[0]} · TEAM W&E: ${scores[1]}`;
+          ['S','W','N','E'].forEach(dir=>{
+            document.getElementById('slot-'+dir).innerHTML = trick[dir] ? miniCard(trick[dir]) : dir;
+          });
+          document.getElementById('south-hand').innerHTML = peekHide
+            ? '<div>HAND HIDDEN</div>'
+            : hands[0].map((c,i)=>miniCard(c,i)).join('');
+        }
+        function playSouth(idx){
+          if(trick.S) return;
+          const card = hands[0][idx];
+          if(leadSuit && hands[0].some(c=>c.s===leadSuit) && card.s!==leadSuit){ triggerHaptic(47); return; }
+          if(!leadSuit && IS_HEARTS && card.s==='H' && !broken && hands[0].some(c=>c.s!=='H')){ triggerHaptic(47); return; }
+          hands[0].splice(idx,1);
+          if(!leadSuit) leadSuit=card.s;
+          if(card.s==='H') broken=true;
+          trick.S = card; triggerHaptic(14);
+          ['W','N','E'].forEach((dir,offset)=>{
+            const seat = offset+1;
+            const legal = hands[seat].filter(c=>c.s===leadSuit);
+            const pick = legal.length ? legal[0] : hands[seat][0];
+            hands[seat].splice(hands[seat].indexOf(pick),1);
+            if(pick.s==='H') broken=true;
+            trick[dir]=pick;
+          });
+          render();
+          setTimeout(resolveTrick, 650);
+        }
+        function resolveTrick(){
+          const order=['S','W','N','E'];
+          let winIdx=0, bestVal=-1, pts=0;
+          order.forEach((d,i)=>{
+            const c=trick[d];
+            if(IS_HEARTS){ if(c.s==='H') pts+=1; if(c.s==='S'&&c.r==='Q') pts+=13; }
+            const effective = (!IS_HEARTS && c.s==='S') ? c.v+20 : (c.s===leadSuit ? c.v : -1);
+            if(effective>bestVal){ bestVal=effective; winIdx=i; }
+          });
+          tricksWon[winIdx]++;
+          if(IS_HEARTS) scores[winIdx]+=pts;
+          addLog(`Trick won by ${order[winIdx]} (${IS_HEARTS?'+'+pts+' pts':'Trick #'+tricksWon[winIdx]}).`);
+          trick={}; leadSuit=null;
+          if(hands[0].length===0){
+            if(!IS_HEARTS){
+              scores[0] += (tricksWon[0]+tricksWon[2])*10;
+              scores[1] += (tricksWon[1]+tricksWon[3])*10;
+            }
+            if(Math.max(...scores)>=cfg.target){
+              triggerHaptic(52);
+              document.getElementById('gameover-summary').textContent = IS_HEARTS
+                ? `Target ${cfg.target} reached! Lowest score wins.`
+                : `Match complete! S&N: ${scores[0]} vs W&E: ${scores[1]}`;
+              openModal('modal-gameover'); return;
+            }
+            dealHand(); return;
+          }
+          render();
+        }
+        startMatch();
+        </script>
+</body>
+</html>
