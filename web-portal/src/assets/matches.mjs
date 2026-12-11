@@ -108,6 +108,10 @@ async function list() {
 
 async function reconnect(id) {
   clearMatch();
+  byId('send-message').hidden = true;
+  byId('turn-info').textContent = 'Waiting for the latest board.';
+  byId('retry').onclick = () => task(() => reconnect(id));
+  byId('arena').hidden = false;
   const receipt = await client.retry(id);
   if (['refresh-match','rejected'].includes(receipt.status)) {
     // The server definitively rejected this exact command. Read current state before another move.
@@ -158,7 +162,6 @@ async function reconnect(id) {
     });
     byId('online-board').append(button);
   }
-  byId('arena').hidden = false;
   status.textContent = 'Match updated.';
 }
 
@@ -329,7 +332,6 @@ byId('logout').onclick = () => task(async () => {
 });
 byId('refresh-devices').onclick = () => task(loadOwnerControls);
 byId('refresh').onclick = () => task(list);
-byId('retry').onclick = () => task(() => reconnect(match.match_id));
 
 try {
   config = await (await fetch('assets/preview-services.json', { cache: 'no-store' })).json();

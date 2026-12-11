@@ -56,9 +56,11 @@ def main():
         page = browser.new_page(viewport={"width": 390, "height": 844})
         errors = []
         commands = []
+        drop_snapshot = False
         page.on("pageerror", lambda error: errors.append(str(error)))
 
         def service(route):
+            nonlocal drop_snapshot
             req = route.request
             path = req.url.removeprefix("https://fixture.invalid")
             if path.startswith("/auth/v1/"):
@@ -69,6 +71,10 @@ def main():
             assert path.startswith("/rest/v1/rpc/")
             bearer = req.headers["authorization"].removeprefix("Bearer ")
             code, body = request(path.removeprefix("/rest/v1"), req.post_data_json, bearer)
+            if drop_snapshot and path.endswith("/get_authoritative_match") and code == 200:
+                drop_snapshot = False
+                route.abort("failed")
+                return
             if code >= 400:
                 print("Browser RPC", path, code, body.get("code"), flush=True)
             if path.endswith("/apply_authoritative_command"):
@@ -192,6 +198,14 @@ def main():
             page.reload()
             login()
             page.get_by_role("button", name="Connect Four · active", exact=False).click()
+            expect(page.get_by_role("button", name="Column 4, dark, light")).to_be_enabled()
+            drop_snapshot = True
+            retry = page.get_by_role("button", name="Reconnect to match")
+            retry.click()
+            expect(page.get_by_role("status")).to_contain_text("Could not confirm")
+            expect(page.get_by_label("Message", exact=True)).to_be_hidden()
+            assert page.locator("#online-board button").count() == 0
+            retry.click()
             expect(page.get_by_role("button", name="Column 4, dark, light")).to_be_enabled()
             assert len(commands) == 2 and commands[0] == commands[1]
             assert rpc("get_authoritative_match", args, console)["public_state"]["history"] == [3, 3]
