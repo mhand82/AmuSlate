@@ -334,3 +334,8 @@ body:has(.portal-intro) .footer { border-top: 1px solid var(--line); }
   .portal-grid { grid-template-columns: 1fr; }
   .door { min-height: 5.75rem; }
 }
+
+#library details { margin: 1rem 0; padding: 1rem; }
+#library summary { cursor: pointer; padding: .5rem; }
+.game-shelf { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); list-style: none; padding: 0; gap: .5rem; }
+.game-shelf a { display: flex; align-items: center; min-height: 44px; padding: .5rem .75rem; border: 1px solid var(--line); }
