@@ -87,3 +87,6 @@ jobs:
       - name: Verify forced checkers jumps, promotion and undo
         if: success() || failure()
         run: python web-portal/test/integration/checkers_browser.py
+      - name: Verify Go captures, ko, suicide and pass ownership
+        if: success() || failure()
+        run: python web-portal/test/integration/go_browser.py

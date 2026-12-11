@@ -107,7 +107,13 @@ html, body {
 .go-stone.w { background: var(--ink-white); }
 .go-pt.tut::after { content: ""; width: 65%; height: 65%; border: 3px dashed var(--ink-dark); border-radius: 50%; }
 
+.go-pt { border: 0; padding: 0; background: transparent; }
+.go-pt:focus-visible { outline: 2px dashed var(--ink-dark); z-index: 1; }
+@media (max-width: 700px) {
+  #goWrap { width: min(396px, 100%) !important; height: auto !important; aspect-ratio: 1; }
+}
   </style>
+  <link rel="stylesheet" href="../phone.css">
 </head>
 <body>
   <div id="viewport-wrap">
@@ -129,18 +135,18 @@ html, body {
     <div class="main-area">
       <aside class="left-rail">
         <button class="btn" onclick="AmuslateShell.openModal('setupModal')">NEW / SETUP</button>
-        <button class="btn" onclick="passGo()">PASS TURN</button>
+        <button class="btn" id="pass-turn" onclick="passGo()">PASS TURN</button>
         <button class="btn" onclick="renderGoLog();AmuslateShell.openModal('logModal')">MOVE LOG</button>
         <button class="btn" onclick="AmuslateShell.openModal('quitModal')">QUIT GAME</button>
       </aside>
       <main class="board-zone">
         <div id="goWrap" class="go-board" style="width:396px;height:396px;">
-          <svg id="goLines" class="go-grid-svg"></svg>
+          <svg viewBox="0 0 396 396" id="goLines" class="go-grid-svg"></svg>
           <div id="goPts" class="go-pts"></div>
         </div>
       </main>
       <aside class="right-hud">
-        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="goTurn">BLACK TO MOVE</div></div>
+        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="goTurn" role="status">BLACK TO MOVE</div></div>
         <div class="hud-card"><div class="hud-title">CAPTURES</div><div id="goCap">B: 0 | W: 0</div></div>
         <div class="hud-card" id="goCoachCard"><div class="hud-title">COACH / INFO</div><div id="goCoach">Tap any intersection to place a stone.</div></div>
       </aside>
@@ -174,7 +180,7 @@ html, body {
     </div>
     <div class="modal-backdrop" id="logModal"><div class="modal-box"><div class="modal-hdr"><span>GO MOVE LOG</span><button class="btn" onclick="AmuslateShell.closeModal('logModal')">CLOSE</button></div><div class="log-list" id="gLog"></div></div></div>
     <div class="modal-backdrop" id="quitModal"><div class="modal-box"><div class="modal-hdr"><span>QUIT GO?</span></div><p>Exit to Go setup?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('quitModal')">KEEP PLAYING</button><button class="btn lg active" onclick="AmuslateShell.closeModal('quitModal');AmuslateShell.openModal('setupModal')">QUIT</button></div></div></div>
-    <div class="modal-backdrop" id="endModal"><div class="modal-box"><div class="modal-hdr"><span id="gEndTitle">GAME SCORED</span></div><p id="gEndDesc"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('endModal');AmuslateShell.openModal('setupModal')">NEW GAME</button><button class="btn lg active" onclick="AmuslateShell.closeModal('endModal')">MAIN MENU</button></div></div></div>
+    <div class="modal-backdrop" id="endModal"><div class="modal-box"><div class="modal-hdr"><span id="gEndTitle">GAME SCORED</span></div><p id="gEndDesc"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('endModal');AmuslateShell.openModal('setupModal')">NEW GAME</button><button class="btn lg active" onclick="AmuslateShell.closeModal('endModal')">VIEW BOARD</button></div></div></div>
 
   </div>
   <script>
@@ -235,19 +241,23 @@ html, body {
 
 AmuslateShell.init('Go');
 let gSize=9, gMode='ai', gb=[], gTurn='b', gCap={b:0,w:0}, gPasses=0, gLog=[], tutStep=0;
+let setupSize=gSize, setupMode=gMode, aiTimer, previousBoard=null, finished=false;
 const TUT_TARGETS=[[3,3],[4,3],[3,5],[5,2]];
 const TUT_TEXT=[
   'Step 1 (Intersections): Place your first Black stone on the ringed star point D6.',
   'Step 2 (Liberties): Connect at D5 to share breathing spaces (liberties).',
-  'Step 3 (Capturing): White has 1 liberty left! Tap F5 to capture the White stone.',
+  'Step 3 (Capturing): White has 1 liberty left! Tap F6 to capture the White stone.',
   'Step 4 (Territory): Secure corner point C4, then finish the guided 9×9 practice match!'
 ];
 function setGMode(m){
-  gMode=m; ['ai','tut','2p'].forEach(x=>document.getElementById('gm-'+x).classList.toggle('active',x===m));
+  setupMode=m; ['ai','tut','2p'].forEach(x=>document.getElementById('gm-'+x).classList.toggle('active',x===m));
+  for(const size of [13,19]) document.getElementById('gs'+size).disabled=m==='tut';
   if(m==='tut') setGSize(9);
 }
-function setGSize(s){ gSize=s; [9,13,19].forEach(x=>document.getElementById('gs'+x).classList.toggle('active',x===s)); }
+function setGSize(s){ setupSize=s; [9,13,19].forEach(x=>document.getElementById('gs'+x).classList.toggle('active',x===s)); }
 function startGo(){
+  clearTimeout(aiTimer);
+  gSize=setupSize; gMode=setupMode; finished=false; previousBoard=null;
   gb=Array.from({length:gSize},()=>Array(gSize).fill(''));
   gTurn='b'; gCap={b:0,w:0}; gPasses=0; gLog=[]; tutStep=0;
   if(gMode==='tut'){
@@ -284,7 +294,7 @@ function groupAndLibs(b,r,c){
   return {group, libs:libs.size};
 }
 function playGo(r,c){
-  if(gMode==='ai'&&gTurn==='w') return;
+  if(finished || (gMode!=='2p' && gTurn==='w')) return;
   if(gMode==='tut'&&tutStep<TUT_TARGETS.length){
     const [tr,tc]=TUT_TARGETS[tutStep];
     if(r!==tr||c!==tc){ AmuslateShell.pulse(47); return; }
@@ -294,6 +304,7 @@ function playGo(r,c){
 function execGo(r,c){
   if(gb[r][c]){ AmuslateShell.pulse(47); return; }
   const opp=gTurn==='b'?'w':'b';
+  const before=gb.map(row=>row.slice());
   gb[r][c]=gTurn;
   let captured=0;
   [[-1,0],[1,0],[0,-1],[0,1]].forEach(([dr,dc])=>{
@@ -303,7 +314,10 @@ function execGo(r,c){
       if(gl.libs===0){ gl.group.forEach(([gr,gc])=>{gb[gr][gc]='';captured++;}); }
     }
   });
-  if(groupAndLibs(gb,r,c).libs===0){ gb[r][c]=''; AmuslateShell.pulse(47); return; }
+  if(groupAndLibs(gb,r,c).libs===0 || (captured && JSON.stringify(gb)===previousBoard)){
+    gb=before; AmuslateShell.pulse(47); return false;
+  }
+  previousBoard=JSON.stringify(before);
   gCap[gTurn]+=captured; gPasses=0;
   gLog.push(`${gTurn.toUpperCase()}: (${r+1},${c+1})${captured?' cap '+captured:''}`);
   AmuslateShell.pulse(14);
@@ -313,24 +327,31 @@ function execGo(r,c){
     if(tutStep<TUT_TARGETS.length){ renderGo(); return; }
   }
   gTurn=opp; renderGo();
-  if((gMode==='ai'||gMode==='tut')&&gTurn==='w') setTimeout(aiGo,220);
+  if((gMode==='ai'||gMode==='tut')&&gTurn==='w') aiTimer=setTimeout(aiGo,220);
 }
 function aiGo(){
+  if(finished || gMode==='2p' || gTurn!=='w') return;
   const empties=[];
   for(let r=0;r<gSize;r++) for(let c=0;c<gSize;c++) if(!gb[r][c]) empties.push([r,c]);
-  if(!empties.length){ passGo(); return; }
+  if(!empties.length){ recordPass(); return; }
   empties.sort((a,b)=>Math.hypot(a[0]-gSize/2,a[1]-gSize/2)-Math.hypot(b[0]-gSize/2,b[1]-gSize/2));
   for(const [r,c] of empties){
     gb[r][c]='w';
     const ok=groupAndLibs(gb,r,c).libs>1;
     gb[r][c]='';
-    if(ok){ execGo(r,c); return; }
+    if(ok && execGo(r,c)!==false) return;
   }
-  passGo();
+  recordPass();
 }
 function passGo(){
+  if(finished || (gMode!=='2p' && gTurn==='w') || (gMode==='tut' && tutStep<TUT_TARGETS.length)) return;
+  recordPass();
+}
+function recordPass(){
+  previousBoard=null;
   gPasses++; gLog.push(`${gTurn.toUpperCase()}: PASS`);
   if(gPasses>=2){
+    finished=true; renderGo();
     let bs=gCap.b, ws=gCap.w+6.5;
     for(let r=0;r<gSize;r++) for(let c=0;c<gSize;c++){ if(gb[r][c]==='b')bs++; if(gb[r][c]==='w')ws++; }
     document.getElementById('gEndTitle').textContent=(bs>ws?'BLACK':'WHITE')+' WINS!';
@@ -338,7 +359,7 @@ function passGo(){
     AmuslateShell.pulse(52); AmuslateShell.openModal('endModal'); return;
   }
   gTurn=gTurn==='b'?'w':'b'; renderGo();
-  if((gMode==='ai'||gMode==='tut')&&gTurn==='w') setTimeout(aiGo,220);
+  if((gMode==='ai'||gMode==='tut')&&gTurn==='w') aiTimer=setTimeout(aiGo,220);
 }
 function renderGoLog(){ document.getElementById('gLog').innerHTML=gLog.length?gLog.map((x,i)=>`<div>${i+1}. ${x}</div>`).join(''):'No moves yet.'; }
 function renderGo(){
@@ -346,14 +367,18 @@ function renderGo(){
   pts.style.gridTemplateColumns=`repeat(${gSize}, 1fr)`;
   pts.style.gridTemplateRows=`repeat(${gSize}, 1fr)`;
   for(let r=0;r<gSize;r++) for(let c=0;c<gSize;c++){
-    const pt=document.createElement('div');
+    const pt=document.createElement('button');
+    const stone=gb[r][c];
+    pt.setAttribute('aria-label', `Row ${r+1}, column ${c+1}, ${stone==='b'?'black':stone==='w'?'white':'empty'}`);
+    pt.disabled=Boolean(stone || finished || (gMode!=='2p' && gTurn==='w'));
     pt.className='go-pt';
     if(gMode==='tut'&&tutStep<TUT_TARGETS.length&&TUT_TARGETS[tutStep][0]===r&&TUT_TARGETS[tutStep][1]===c) pt.classList.add('tut');
     if(gb[r][c]){ const s=document.createElement('div'); s.className='go-stone '+gb[r][c]; pt.appendChild(s); }
     pt.onclick=()=>playGo(r,c);
     pts.appendChild(pt);
   }
-  document.getElementById('goTurn').textContent=(gTurn==='b'?'BLACK':'WHITE')+' TO MOVE';
+  document.getElementById('pass-turn').disabled=finished || (gMode!=='2p' && gTurn==='w') || (gMode==='tut' && tutStep<TUT_TARGETS.length);
+  document.getElementById('goTurn').textContent=finished?'GAME OVER':(gTurn==='b'?'BLACK':'WHITE')+' TO MOVE';
   document.getElementById('goCap').textContent=`B: ${gCap.b} | W: ${gCap.w}`;
 }
 startGo();
