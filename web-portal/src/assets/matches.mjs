@@ -31,6 +31,7 @@ function signOut() {
   session = null;
   credentials.reset();
   profile.reset();
+  byId('unavailable-profile').hidden = true;
   byId('alert-options').replaceChildren();
   byId('retry-alerts').hidden = true;
   byId('device-controls').replaceChildren();
@@ -378,7 +379,13 @@ async function loadAlertPreferences() {
 }
 
 async function loadProfile() {
-  const data = accepted(await client.account());
+  const result = await client.account();
+  byId('unavailable-profile').hidden = result.status !== 'retry';
+  if (result.status === 'retry') {
+    profile.hidden = true;
+    return false;
+  }
+  const data = accepted(result);
   registered = Boolean(data);
   for (const [name, key] of [['first','first_name'],['last','last_name'],['username','username']]) {
     profile.elements[name].value = data?.[key] ?? '';
@@ -386,6 +393,7 @@ async function loadProfile() {
   }
   profile.elements.preference.value = data?.display_preference ?? 'username';
   profile.hidden = false;
+  return true;
 }
 
 credentials.onsubmit = event => {
@@ -456,10 +464,12 @@ profile.onsubmit = event => {
   event.preventDefault();
   task(async () => {
     const values = Object.fromEntries(new FormData(profile));
-    accepted(registered ? await client.setDisplayPreference(values.preference) :
-      await client.register({ firstName: values.first, lastName: values.last, username: values.username, preference: values.preference }));
-    await loadProfile();
-    status.textContent = 'Profile saved.';
+    const result = registered ? await client.setDisplayPreference(values.preference) :
+      await client.register({ firstName: values.first, lastName: values.last, username: values.username, preference: values.preference });
+    if (result.status !== 'retry') accepted(result);
+    const loaded = await loadProfile();
+    status.textContent = !loaded ? 'Refresh your player profile to check the saved settings.' :
+      result.status === 'retry' ? 'Player profile reloaded. Review your saved settings.' : 'Profile saved.';
   });
 };
 byId('logout').onclick = () => task(async () => {
@@ -497,6 +507,9 @@ byId('pair-form').onsubmit = event => {
     status.textContent = 'Console paired.';
   });
 };
+byId('retry-profile').onclick = () => task(async () => {
+  status.textContent = await loadProfile() ? 'Player profile reloaded.' : 'Profile settings are still unavailable.';
+});
 byId('retry-alerts').onclick = () => task(async () => {
   status.textContent = await loadAlertPreferences() ? 'Notification preferences reloaded from your account.' :
     'Notification preferences are still unavailable.';

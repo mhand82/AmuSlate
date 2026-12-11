@@ -70,6 +70,8 @@ def main():
         message_sends = []
         drop_alert_write = False
         drop_alert_read = False
+        drop_profile_read = True
+        drop_profile_write = False
         drop_move = False
         drop_snapshot = False
         drop_messages = False
@@ -77,6 +79,7 @@ def main():
 
         def service(route):
             nonlocal drop_snapshot, drop_messages, drop_move, drop_alert_write, drop_alert_read
+            nonlocal drop_profile_read, drop_profile_write
             req = route.request
             path = req.url.removeprefix("https://fixture.invalid")
             if path.startswith("/auth/v1/"):
@@ -96,6 +99,14 @@ def main():
                 route.abort("failed")
                 return
             code, body = request(path.removeprefix("/rest/v1"), req.post_data_json, bearer)
+            if drop_profile_read and path.endswith("/get_my_account") and code == 200:
+                drop_profile_read = False
+                route.abort("failed")
+                return
+            if drop_profile_write and path.endswith("/set_my_display_preference") and code == 200:
+                drop_profile_write = False
+                route.abort("failed")
+                return
             if drop_alert_write and path.endswith("/set_my_human_game_alert") and code == 200:
                 drop_alert_write = False
                 route.abort("failed")
@@ -137,6 +148,9 @@ def main():
         page.get_by_label("Password").fill("fixture-password")
         page.get_by_role("button", name="Create account").click()
         expect(page.get_by_role("status")).to_contain_text("No Connect Four matches")
+        expect(page.get_by_role("button", name="Save profile")).to_be_hidden()
+        page.get_by_role("button", name="Refresh player profile").click()
+        expect(page.get_by_role("status")).to_have_text("Player profile reloaded.")
         page.get_by_label("First name", exact=True).fill("Robin")
         page.get_by_label("Last name").fill("Vale")
         page.get_by_label("Username", exact=True).fill("online_robin")
@@ -327,9 +341,13 @@ def main():
             # Change each player's own preference and read the labels through both clients.
             rpc("set_my_display_preference", {"p_display_preference":"first_name"}, console)
             preference = page.get_by_label("Show at the table")
+            drop_profile_write = drop_profile_read = True
             preference.select_option("first_name")
             page.get_by_role("button", name="Save profile").click()
-            expect(page.get_by_role("status")).to_have_text("Profile saved.")
+            expect(page.get_by_role("button", name="Save profile")).to_be_hidden()
+            page.get_by_role("button", name="Refresh player profile").click()
+            expect(preference).to_have_value("first_name")
+
             page.get_by_role("button", name="Reconnect to match").click()
             expect(page.locator("#turn-info")).to_have_text("Robin Vale to play.")
             expect(page.get_by_label("Match messages")).to_contain_text("Robin Moss · Your move!")
