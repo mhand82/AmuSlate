@@ -95,6 +95,7 @@ def assert_console_fit(page, link):
     # inner screen. Resize without reloading to exercise the original fit hooks.
     for width, height in ((320, 568), (390, 844), (568, 320), (844, 390), (800, 480), (1280, 800)):
         page.set_viewport_size({"width": width, "height": height})
+        assert page.locator('link[href$="/phone.css"],link[href="dice-phone.css"]').count() == 0, link
         page.wait_for_function("""() => {
             const outer = document.querySelector('#amuslate-viewport,#viewport-wrap');
             const screen = document.querySelector('#screen') || outer;
@@ -109,6 +110,13 @@ def assert_console_fit(page, link):
                 && Math.abs(rect.left + rect.right - innerWidth) < 2
                 && Math.abs(rect.top + rect.bottom - innerHeight) < 2;
         }""", timeout=3000)
+        # A visible canvas must have the same scale in both axes.
+        geometry = page.evaluate("""() => {
+            const outer = document.querySelector('#amuslate-viewport,#viewport-wrap');
+            const rect = outer.getBoundingClientRect();
+            return [rect.width / 800, rect.height / 480];
+        }""")
+        assert abs(geometry[0] - geometry[1]) < .002, (link, width, height, geometry)
         if link.endswith("/dots_and_boxes_v1.html"):
             # The inner grid must stay at native logical dimensions even after
             # a move triggers a redraw at a different physical viewport size.

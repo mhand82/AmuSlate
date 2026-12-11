@@ -75,8 +75,14 @@ def main():
                             (i//9 == row or i%9 == col or (i//27,i%9//3) == (row//3,col//3)))
                 page.set_viewport_size({"width":320, "height":568})
                 board_size = page.locator("#sudoku-board").bounding_box()
-                assert 300 <= board_size["width"] <= 320
-                assert page.locator(".num-btn").first.bounding_box()["height"] >= 44
+                # Match the original 396px square at the uniform 320/800 scale.
+                assert abs(board_size["width"] - 396 * .4) < 1, board_size
+                assert abs(board_size["width"] - board_size["height"]) < 1, board_size
+                assert page.locator(".num-btn").first.evaluate("""b => {
+                    const r = b.getBoundingClientRect();
+                    return b.offsetHeight >= 54 && Math.abs(r.height - b.offsetHeight * .4) < 1
+                        && b.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2));
+                }""")
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 digit = solutions[0][first]
                 cells.nth(peer).click()

@@ -26,7 +26,13 @@ def main():
         for width in (320,390):
             page.set_viewport_size({"width":width,"height":700})
             rect = roll.bounding_box()
-            assert rect["width"] >= 44 and rect["height"] >= 44
+            # Gameplay uses uniformly scaled native controls, not reflow.
+            assert roll.evaluate("""b => {
+                const r = b.getBoundingClientRect();
+                const scale = document.getElementById('amuslate-viewport').getBoundingClientRect().width / 800;
+                return b.offsetHeight >= 36 && Math.abs(r.height - b.offsetHeight * scale) < 1
+                    && b.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2));
+            }""")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         die(3)
         expect(roll).to_be_disabled(timeout=1000)
@@ -62,7 +68,7 @@ def main():
                 die(1)
                 die(2)
             expect(page.locator("#gameover-summary")).to_have_text("A <B> C reached square 100 first and won!")
-            expect(roll).to_be_disabled()
+            expect(page.locator("#roll-snl")).to_be_disabled()
         button("button", name="MAIN MENU").click()
         button("button", name="1P VS AI").click()
         start.click()
@@ -71,7 +77,7 @@ def main():
             page.evaluate("value => Math.random = () => (value - 0.5) / 6", value)
             page.clock.run_for(500)
         expect(page.locator("#gameover-summary")).to_have_text("AI · NORTH reached square 100 first and won!")
-        expect(roll).to_be_disabled()
+        expect(page.locator("#roll-snl")).to_be_disabled()
         browser.close()
 
 

@@ -17,7 +17,16 @@ def main():
         page.locator("#p1-name-input").fill("Table <B>")
         button("START MATCH").click()
         assert page.evaluate("innerWidth") == 390
-        assert button("CALL $10").bounding_box()["height"] >= 44
+        # In console-fit gameplay the native control scales with the entire
+        # canvas; setup dialogs keep the separate 44px physical target checks.
+        call = button("CALL $10")
+        assert call.evaluate("""b => {
+            const canvas = document.getElementById('amuslate-viewport');
+            const rect = b.getBoundingClientRect();
+            const scale = canvas.getBoundingClientRect().width / 800;
+            return b.offsetHeight >= 36 && Math.abs(rect.height - b.offsetHeight * scale) < 1
+                && b.contains(document.elementFromPoint(rect.x + rect.width/2, rect.y + rect.height/2));
+        }""")
         button("CALL $10").click()
         expect(button("TAP TO REVEAL HAND")).to_be_focused()
         expect(page.locator("#hole-cards-row .back")).to_have_count(2)

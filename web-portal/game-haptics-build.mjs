@@ -49,6 +49,11 @@ export function adaptGameLayout(html, path) {
   }
   html = html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, style =>
     style.replace(/@media\s*\(\s*max-width\s*:\s*(?:640|700)px\s*\)/gi, '@media not all'));
+  // The standalone exports also load external phone reflow stylesheets.
+  // Do not load these in generated console-fit pages: their !important
+  // transforms and block layouts otherwise override the native canvas.
+  // Keep the separate phone-dialogs and puzzle-phone stylesheets intact.
+  html = html.replace(/<link\b[^>]*\bhref=["'](?:\.\.\/)?(?:phone|dice-phone)\.css["'][^>]*>/gi, '');
   // Dots and Boxes used the physical viewport to size its inner grid as well
   // as scaling the whole console. Keep the native 340px board budget instead.
   if (path === 'assets/games/group-1/games/dots_and_boxes_v1.html') {
