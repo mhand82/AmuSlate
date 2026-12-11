@@ -278,6 +278,12 @@ def main():
             assert observed["accepted"]
             snapshot = observed["data"]
             assert snapshot["version"] == 4 and snapshot["public_state"]["board"][3] == 1
+            stale = firmware("move", version=3, column=1)
+            assert stale["refresh"] and not stale["cleared"]
+            assert firmware("snapshot")["data"] == snapshot
+            assert not firmware("discard", action=str(uuid4()))["cleared"]
+            assert firmware("retry")["action"] == stale["action"]
+            assert firmware("discard", action=stale["action"])["cleared"]
             interrupted = firmware("move", version=4, column=3, loseResponse=True)
             assert interrupted["retry"] and not interrupted["cleared"]
             # A new firmware process remounts its outbox and reuses exactly the staged action.
@@ -332,8 +338,10 @@ def main():
             assert terminal["public_state"]["winner_seat"] == 0
             assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}' "
                        f"and account_id='{first}' and event_type='game_over' and channel='sms'") == "1"
-            # Replay complete second-seat win and draw histories through both real clients.
+            # Use opposite diagonals, a second-seat win and a draw to check both clients.
             fixtures = [
+                ([0,1,1,2,4,2,2,3,4,3,5,3,3], "online_robin wins.", 0),
+                ([6,5,5,4,2,4,4,3,2,3,1,3,3], "online_robin wins.", 0),
                 ([6,0,6,1,5,2,5,3], "console_river wins.", 1),
                 ([2,2,2,6,5,1,3,6,2,6,0,1,5,0,3,4,2,2,5,4,3,1,1,4,4,0,6,3,1,3,0,3,1,0,6,5,4,0,4,6,5,5],
                  "Draw.", None),
@@ -347,16 +355,34 @@ def main():
                 page.get_by_role("button", name="Refresh matches").click()
                 page.get_by_role("button", name="Connect Four · active", exact=False).click()
                 expect(composer).to_have_value("")
+                board = [0] * 42
+                tested_full = False
                 for index, column in enumerate(history):
                     if index % 2 == 0:
                         page.locator("#online-board button").nth(column).click()
-                        expect(page.locator("#turn-info")).to_have_text("console_river to play.")
                     else:
+                        if winner is None and not tested_full:
+                            full = next((c for c in range(7) if board[35+c]), None)
+                            if full is not None:
+                                denied = firmware("move", version=index+3, column=full)
+                                assert denied["rejected"] and not denied["cleared"]
+                                assert firmware("discard", action=denied["action"])["cleared"]
+                                tested_full = True
                         result = firmware("move", version=index+3, column=column)
                         assert result["accepted"] and result["cleared"]
                         page.get_by_role("button", name="Reconnect to match").click()
-                        expected = label if index == len(history)-1 else "online_robin to play."
-                        expect(page.locator("#turn-info")).to_have_text(expected)
+                    turn_name = "console_river" if index % 2 == 0 else "online_robin"
+                    expected = label if index == len(history)-1 else turn_name + " to play."
+                    expect(page.locator("#turn-info")).to_have_text(expected)
+                    slot = next(i for i in range(column,42,7) if board[i] == 0)
+                    board[slot] = 1 + index % 2
+                    assert firmware("snapshot")["data"]["public_state"]["board"] == board
+                    visible = page.locator("#online-board button").evaluate_all("""cols => cols.map(
+                        col => Array.from(col.children, cell => cell.classList.contains('dark-disc') ? 1 :
+                            cell.classList.contains('light-disc') ? 2 : 0).reverse())""")
+                    assert visible == [board[c::7] for c in range(7)]
+                if winner is None:
+                    assert tested_full
                 final = firmware("snapshot")["data"]
                 assert final["status"] == "completed" and final["version"] == len(history)+3
                 assert final["public_state"]["history"] == history and final["public_state"]["winner_seat"] == winner

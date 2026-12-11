@@ -55,6 +55,12 @@ int main() {
     if (!client.beginOutbox()) return 2;
     MatchRequestResult result;
     if (operation == "snapshot") client.snapshot(session, match, result);
+    else if (operation == "discard") {
+        JsonDocument output;
+        output["cleared"] = client.discardPending(session, match, input["action"].as<const char*>());
+        serializeJson(output, std::cout);
+        return 0;
+    }
     else if (operation == "list") {
         client.list(session, input["beforeCreatedAt"].as<const char*>(),
                     input["beforeMatchId"].as<const char*>(), result);
@@ -69,6 +75,8 @@ int main() {
     JsonDocument output;
     output["accepted"] = result.status == MatchRequestStatus::Accepted;
     output["accessDenied"] = result.status == MatchRequestStatus::AccessDenied;
+    output["refresh"] = result.status == MatchRequestStatus::RefreshMatch;
+    output["rejected"] = result.status == MatchRequestStatus::Rejected;
     output["retry"] = result.status == MatchRequestStatus::RetrySameAction;
     output["cleared"] = result.outboxCleared;
     output["action"] = result.actionId;
