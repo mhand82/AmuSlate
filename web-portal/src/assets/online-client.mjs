@@ -255,6 +255,10 @@ export class AmuslateOnlineClient {
     return this.#rpc("read_my_match_messages", { p_match_id: matchId });
   }
 
+  hasMyMessage(matchId, id) {
+    return this.#rpc("has_my_match_message", { p_match_id: matchId, p_message_id: id });
+  }
+
   sendMessage(matchId, id, body) {
     return this.#rpc("send_human_match_message", { p_match_id: matchId, p_message_id: id, p_body: body });
   }

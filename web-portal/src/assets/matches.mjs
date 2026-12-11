@@ -185,10 +185,15 @@ async function reconnect(id) {
     throw new Error('This match format is unavailable.');
   }
   const messageResult = await client.messages(id);
-  const chatUnavailable = messageResult.status === 'retry';
+  let chatUnavailable = messageResult.status === 'retry';
   const messages = chatUnavailable ? [] : accepted(messageResult);
   const awaiting = messageReceipt(id);
-  const delivered = awaiting && messages.some(message => message.mine && message.id === awaiting);
+  let delivered = awaiting && messages.some(message => message.mine && message.id === awaiting);
+  if (awaiting && !delivered && messages.length >= 50) {
+    const lookup = await client.hasMyMessage(id, awaiting);
+    if (lookup.status === 'retry') chatUnavailable = true;
+    else delivered = accepted(lookup) === true;
+  }
   if (delivered) messageReceipt(id, null);
   const composer = byId('send-message').elements.body;
   if (delivered && pendingMessage?.matchId === id && composer.value.trim() === pendingMessage.body) {

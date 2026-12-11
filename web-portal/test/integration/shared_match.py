@@ -85,7 +85,7 @@ def main():
                 route.abort("failed")
                 return
             code, body = request(path.removeprefix("/rest/v1"), req.post_data_json, bearer)
-            if path.endswith("/send_human_match_message") and len(message_sends) == 2 and code == 200:
+            if path.endswith("/send_human_match_message") and len(message_sends) in (2, 3) and code == 200:
                 route.abort("failed")
                 return
             if drop_messages and path.endswith("/read_my_match_messages") and code == 200:
@@ -402,12 +402,27 @@ def main():
             # A second signed-in client leaves while this browser has an unconfirmed move.
             match = expected[0]["match_id"]
             entries.first.click()
+            composer.fill("A message before the busy conversation")
+            page.get_by_role("button", name="Send", exact=True).click()
+            expect(page.get_by_role("status")).to_contain_text("Could not confirm")
+            lookup = {"p_match_id": match, "p_message_id": message_sends[-1]["p_message_id"]}
+            assert rpc("has_my_match_message", lookup, player) is True
+            for bearer in (console, other):
+                assert rpc("has_my_match_message", lookup, bearer) is False
+            for index in range(50):
+                rpc("send_human_match_message", {"p_match_id": match, "p_message_id": str(uuid4()),
+                    "p_body": f"Later reply {index}"}, console)
+            page.get_by_role("button", name="Reconnect to match").click()
+            expect(page.get_by_role("status")).to_have_text("Your last message was delivered.")
+            expect(page.locator("#messages li")).to_have_count(50)
+            expect(composer).to_have_value("")
             drop_move = True
             page.get_by_role("button", name="Column 1, empty").click()
             expect(page.get_by_role("status")).to_contain_text("Could not confirm")
             departed = rpc("quit_authoritative_match", {"p_match_id": match,
                            "p_action_id": str(uuid4()), "p_expected_version": 3}, player)
             assert departed["action"] == "replaced_with_intermediate_ai"
+            assert rpc("has_my_match_message", lookup, player) is False
             page.get_by_role("button", name="Reconnect to match").click()
             expect(page.get_by_role("status")).to_contain_text("Access to this action was denied")
             expect(page.locator("#arena")).to_be_hidden()

@@ -25,6 +25,18 @@ begin
   return result;
 end $$;
 
+-- A lost acknowledgement can outlive the fifty-message history window.
+create function public.has_my_match_message(p_match_id uuid,p_message_id uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+  select exists (
+    select 1 from public.match_messages msg
+    join public.matches m on m.id=msg.match_id
+    join public.match_players p on p.match_id=m.id and p.user_id=msg.sender_id
+    where msg.id=p_message_id and msg.match_id=p_match_id and msg.sender_id=auth.uid()
+      and m.engine_id='connect_four' and m.game_mode='online' and p.status='active' and not p.is_ai
+  );
+$$;
+
 create function public.send_human_match_message(p_match_id uuid,p_message_id uuid,p_body text)
 returns uuid language plpgsql security definer set search_path='' as $$
 declare actor uuid:=auth.uid(); message text:=btrim(p_body);
@@ -47,8 +59,8 @@ begin
       and sender_id=actor and body=message) then raise exception 'message_conflict' using errcode='22023'; end if;
   return p_message_id;
 end $$;
-revoke all on function public.read_my_match_messages(uuid),public.send_human_match_message(uuid,uuid,text)
+revoke all on function public.read_my_match_messages(uuid),public.has_my_match_message(uuid,uuid),public.send_human_match_message(uuid,uuid,text)
   from public,anon,service_role;
-grant execute on function public.read_my_match_messages(uuid),public.send_human_match_message(uuid,uuid,text)
+grant execute on function public.read_my_match_messages(uuid),public.has_my_match_message(uuid,uuid),public.send_human_match_message(uuid,uuid,text)
   to authenticated;
 commit;
