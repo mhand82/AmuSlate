@@ -160,6 +160,24 @@ html, body {
     .uno-card.back span { background:#FFFFFF; color:#111111; padding:2px 5px; border:1.5px solid #111111; font-size:10px; border-radius:3px; }
     .hand-tray { height:128px; border:2px solid var(--ink-dark); border-radius:5px; padding:6px; display:flex; flex-direction:column; justify-content:space-between; }
     .hand-cards { display:flex; gap:5px; overflow:hidden; align-items:center; flex:1; }
+    .hand-cards { overflow-x: auto; }
+    .hand-cards .uno-card { flex-shrink: 0; }
+    @media (max-width: 700px) {
+      html, body { display: block; overflow: auto; background: white; }
+      #amuslate-viewport { width: 100%; height: auto; min-height: 100%; transform: none !important; }
+      .top-bar, .top-left, .top-right, .opp-row { height: auto; flex-wrap: wrap; }
+      .top-bar { padding-block: 6px; }
+      .main-body { display: block; }
+      .left-rail, .rail-group { width: auto; flex-direction: row; flex-wrap: wrap; }
+      .workspace { min-height: 300px; }
+      .table-zone, .hand-tray { height: auto; min-height: 130px; }
+      .hand-cards { flex-wrap: wrap; }
+      .modal-backdrop { position: fixed; }
+      .modal-card { max-height: 95vh; }
+      .modal-body { overflow-y: auto; }
+      .setup-grid { grid-template-columns: 1fr; }
+      .pill-btn, .btn { min-height: 44px; }
+    }
     </style>
 </head>
 <body>
@@ -273,7 +291,7 @@ html, body {
     <div class="modal-backdrop" id="modal-rules">
     <div class="modal-card">
       <div class="modal-header"><span>HOW TO PLAY & RULES</span><button class="top-btn" onclick="closeModal('modal-rules')">CLOSE</button></div>
-      <div class="modal-body"><p>Match the top discard by color emblem (▲ Red, ● Blue, ◆ Green, ★ Yellow) or symbol/number. Action cards: Skip, Reverse, Draw +2, Wild, Wild +4. First player to empty their hand wins.</p></div>
+      <div class="modal-body"><p>Match the top discard by color emblem (▲ Red, ● Blue, ◆ Green, ★ Yellow) or symbol/number. Action cards: Skip, Reverse, Draw +2, Wild, Wild +4. First player to empty their hand wins. With stacking on, answer a draw penalty with +2 or +4, or draw the total and pass. Draw Until Playable keeps drawing until a legal card appears or the deck runs out.</p></div>
     </div>
   </div>
   <div class="modal-backdrop" id="modal-log">
@@ -430,6 +448,8 @@ function renderSuitSVG(suit, size=14) {
     let cfg = {mode:'ai', ai:'INTERMEDIATE'};
     let deck=[], discard=[], players=[], turn=0, dir=1, activeColor='red', drewThisTurn=false, unoCalled=false, handHidden=false, pendingWildCard=null;
 
+    let activeMode, stacking, drawUntilPlayable, pendingDraw, drawnCard, aiTimer, finished;
+
     function selectOpt(btn, key, val) {
       btn.parentElement.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('selected'));
       btn.classList.add('selected');
@@ -447,10 +467,17 @@ function renderSuitSVG(suit, size=14) {
     }
 
     function startMatch() {
+      clearTimeout(aiTimer);
+      activeMode = cfg.mode;
+      stacking = document.getElementById('opt-stack').classList.contains('selected');
+      drawUntilPlayable = document.getElementById('opt-drawuntil').classList.contains('selected');
+      pendingDraw = 0; drawnCard = null; pendingWildCard = null; finished = false;
+      logEntries = []; chatMessages = ['SYSTEM: Match ready.'];
+      document.getElementById('privacy-shield').classList.remove('active');
       const p1 = (document.getElementById('p1-name-input').value || 'PLAYER 1').toUpperCase();
       const p2 = (document.getElementById('p2-name-input').value || 'PLAYER 2').toUpperCase();
       deck = buildDeck();
-      players = cfg.mode === 'ai'
+      players = activeMode === 'ai'
         ? [{name:p1, isAi:false, hand:[]}, {name:'AI · WEST', isAi:true, hand:[]}, {name:'AI · NORTH', isAi:true, hand:[]}, {name:'AI · EAST', isAi:true, hand:[]}]
         : [{name:p1, isAi:false, hand:[]}, {name:p2, isAi:false, hand:[]}];
       players.forEach(p => { for(let i=0;i<7;i++) p.hand.push(deck.pop()); });
@@ -459,12 +486,14 @@ function renderSuitSVG(suit, size=14) {
       discard = [first];
       activeColor = first.color;
       turn = 0; dir = 1; drewThisTurn = false; unoCalled = false; handHidden = false;
-      document.getElementById('mode-badge').textContent = cfg.mode === 'ai' ? `1P VS AI · ${cfg.ai}` : 'PASS & PLAY · 2P';
+      document.getElementById('mode-badge').textContent = activeMode === 'ai' ? `1P VS AI · ${cfg.ai}` : 'PASS & PLAY · 2P';
       addLog(`Started UNO match (${players.length} seats). Top card: ${activeColor.toUpperCase()} ${first.val}`);
       renderAll();
     }
 
     function canPlay(card) {
+      if (!card) return false;
+      if (pendingDraw) return card.val === '+2' || card.val === '+4';
       const top = discard[discard.length-1];
       return card.color === 'wild' || card.color === activeColor || card.val === top.val;
     }
@@ -472,26 +501,36 @@ function renderSuitSVG(suit, size=14) {
     function renderCardHTML(card, idx=-1) {
       const sym = card.color === 'wild' ? '✦' : SYMBOLS[card.color];
       const click = idx >= 0 ? `onclick="playCard(${idx})"` : '';
-      return `<div class="uno-card ${card.color}" ${click}>
+      const tag = idx >= 0 ? 'button' : 'div';
+      const label = idx >= 0 ? `type="button" aria-label="${card.color} ${card.val}"` : '';
+      return `<${tag} class="uno-card ${card.color}" ${label} ${click}>
         <div style="font-size:10px;">${sym} ${card.val}</div>
         <div style="font-size:16px;text-align:center;">${card.val}</div>
         <div style="font-size:9px;text-align:right;">${card.color.toUpperCase()}</div>
-      </div>`;
+      </${tag}>`;
     }
 
     function renderAll() {
       const oppRow = document.getElementById('opp-row');
-      oppRow.innerHTML = players.map((p,i) => `<div class="seat-box ${i===turn?'active':''}">${p.name}: ${p.hand.length} CARDS</div>`).join('');
+      oppRow.replaceChildren(...players.map((player, index) => {
+        const seat = document.createElement('div');
+        seat.className = 'seat-box' + (index === turn ? ' active' : '');
+        seat.textContent = player.name + ': ' + player.hand.length + ' CARDS';
+        return seat;
+      }));
       const top = discard[discard.length-1];
       document.getElementById('discard-slot').innerHTML = renderCardHTML(top);
       document.getElementById('active-color-badge').textContent = `COLOR: ${SYMBOLS[activeColor]} ${activeColor.toUpperCase()}`;
       document.getElementById('dir-badge').textContent = `DIR: ${dir===1?'CLOCKWISE ↻':'COUNTER ↺'}`;
       const cur = players[turn];
-      document.getElementById('turn-banner').textContent = `${cur.name}'S TURN`;
+      document.getElementById('turn-banner').textContent = pendingDraw
+        ? `${cur.name}: STACK OR DRAW ${pendingDraw}` : `${cur.name}'S TURN`;
       document.getElementById('pass-btn').disabled = !drewThisTurn || cur.isAi;
       const handBox = document.getElementById('hand-cards');
-      if (cur.isAi) {
-        handBox.innerHTML = `<div style="font-size:11px;font-weight:800;">${cur.name} IS THINKING...</div>`;
+      if (finished || document.getElementById('privacy-shield').classList.contains('active')) {
+        handBox.replaceChildren();
+      } else if (cur.isAi) {
+        handBox.textContent = cur.name + ' IS THINKING…';
       } else if (handHidden) {
         handBox.innerHTML = `<div style="font-size:11px;font-weight:800;">HAND HIDDEN — TAP HIDE / PEEK TO VIEW</div>`;
       } else {
@@ -501,19 +540,21 @@ function renderSuitSVG(suit, size=14) {
 
     function playCard(idx) {
       const cur = players[turn];
-      if (cur.isAi) return;
+      if (!canAct()) return;
       const card = cur.hand[idx];
+      if (drewThisTurn && card !== drawnCard) return;
       if (!canPlay(card)) { triggerHaptic(47); return; }
       cur.hand.splice(idx, 1);
       discard.push(card);
       triggerHaptic(14);
       addLog(`${cur.name} played ${card.color.toUpperCase()} ${card.val}`);
       if (cur.hand.length === 1 && !unoCalled) {
-        cur.hand.push(drawFromDeck(), drawFromDeck());
-        addLog(`${cur.name} forgot to call UNO! +2 penalty cards.`);
+        const penalty = dealCards(cur, 2);
+        addLog(`${cur.name} missed UNO and drew ${penalty} penalty cards.`);
       }
       unoCalled = false;
       if (cur.hand.length === 0) {
+        finished = true; renderAll();
         triggerHaptic(52);
         document.getElementById('gameover-summary').textContent = `${cur.name} emptied their hand and won the UNO match!`;
         openModal('modal-gameover');
@@ -529,12 +570,16 @@ function renderSuitSVG(suit, size=14) {
     }
 
     function chooseWildColor(col) {
+      if (!pendingWildCard || !COLORS.includes(col)) return;
+      const played = pendingWildCard;
+      pendingWildCard = null;
       activeColor = col;
       closeModal('modal-wild');
-      applyCardEffect(pendingWildCard);
+      applyCardEffect(played);
     }
 
     function drawFromDeck() {
+      if (!deck.length && discard.length <= 1) return null;
       if (deck.length === 0) {
         const top = discard.pop();
         deck = discard.sort(()=>Math.random()-0.5);
@@ -543,6 +588,35 @@ function renderSuitSVG(suit, size=14) {
       return deck.pop();
     }
 
+    function dealCards(player, count) {
+      let dealt = 0;
+      while (dealt < count) {
+        const card = drawFromDeck();
+        if (!card) break;
+        player.hand.push(card);
+        dealt++;
+      }
+      return dealt;
+    }
+    function drawForTurn(player) {
+      let card;
+      do {
+        card = drawFromDeck();
+        if (card) player.hand.push(card);
+      } while (card && drawUntilPlayable && !canPlay(card));
+      return card;
+    }
+    function takePenalty() {
+      const player = players[turn];
+      const dealt = dealCards(player, pendingDraw);
+      addLog(`${player.name} drew ${dealt} penalty cards.`);
+      pendingDraw = 0;
+      advanceTurn();
+    }
+    function canAct() {
+      return !finished && !players[turn].isAi && !pendingWildCard &&
+        !document.getElementById('privacy-shield').classList.contains('active');
+    }
     function applyCardEffect(card) {
       let step = dir;
       if (card.val === 'REV') {
@@ -550,33 +624,34 @@ function renderSuitSVG(suit, size=14) {
         else { dir *= -1; step = dir; }
       } else if (card.val === 'SKIP') {
         step = dir * 2;
-      } else if (card.val === '+2') {
-        const nxt = (turn + dir + players.length) % players.length;
-        players[nxt].hand.push(drawFromDeck(), drawFromDeck());
-        step = dir * 2;
-      } else if (card.val === '+4') {
-        const nxt = (turn + dir + players.length) % players.length;
-        for(let i=0;i<4;i++) players[nxt].hand.push(drawFromDeck());
-        step = dir * 2;
+      } else if (card.val === '+2' || card.val === '+4') {
+        const amount = card.val === '+2' ? 2 : 4;
+        if (stacking) pendingDraw += amount;
+        else {
+          const target = players[(turn + dir + players.length) % players.length];
+          dealCards(target, amount);
+          step = dir * 2;
+        }
       }
       advanceTurn(step);
     }
 
     function advanceTurn(step=dir) {
-      drewThisTurn = false;
+      drewThisTurn = false; drawnCard = null; unoCalled = false;
       turn = (turn + step + players.length * 4) % players.length;
       const cur = players[turn];
-      if (!cur.isAi && cfg.mode === 'pnp') {
+      if (!cur.isAi && activeMode === 'pnp') {
         document.getElementById('shield-msg').textContent = `PASS TO ${cur.name}`;
         document.getElementById('privacy-shield').classList.add('active');
       }
       renderAll();
-      if (cur.isAi) setTimeout(runAiTurn, 550);
+      if (cur.isAi) aiTimer=setTimeout(runAiTurn, 550);
     }
 
     function revealShield() {
       triggerHaptic(1);
       document.getElementById('privacy-shield').classList.remove('active');
+      renderAll();
     }
     function toggleHideHand() {
       handHidden = !handHidden;
@@ -584,27 +659,34 @@ function renderSuitSVG(suit, size=14) {
       renderAll();
     }
     function callUno() {
+      if (!canAct() || players[turn].hand.length !== 2) return;
       unoCalled = true;
       triggerHaptic(14);
       addLog(`${players[turn].name} called UNO!`);
     }
     function drawCardAction() {
       const cur = players[turn];
-      if (cur.isAi || drewThisTurn) return;
-      const c = drawFromDeck();
-      cur.hand.push(c);
+      if (!canAct() || drewThisTurn) return;
+      if (pendingDraw) { takePenalty(); return; }
+      drawnCard = drawForTurn(cur);
       drewThisTurn = true;
       triggerHaptic(1);
       addLog(`${cur.name} drew a card.`);
       renderAll();
     }
     function endTurnPass() {
-      if (!drewThisTurn) return;
+      if (!canAct() || !drewThisTurn) return;
       advanceTurn(dir);
     }
     function runAiTurn() {
       const cur = players[turn];
-      const idx = cur.hand.findIndex(c => canPlay(c));
+      if (finished || !cur.isAi) return;
+      let idx = cur.hand.findIndex(c => canPlay(c));
+      if (idx < 0 && pendingDraw) { takePenalty(); return; }
+      if (idx < 0) {
+        const card = drawForTurn(cur);
+        if (canPlay(card)) idx = cur.hand.length - 1;
+      }
       if (idx >= 0) {
         const card = cur.hand.splice(idx,1)[0];
         discard.push(card);
@@ -612,6 +694,7 @@ function renderSuitSVG(suit, size=14) {
         else activeColor = card.color;
         addLog(`${cur.name} played ${activeColor.toUpperCase()} ${card.val}`);
         if (cur.hand.length === 0) {
+          finished = true; renderAll();
           triggerHaptic(52);
           document.getElementById('gameover-summary').textContent = `${cur.name} won the UNO match!`;
           openModal('modal-gameover');
@@ -619,7 +702,6 @@ function renderSuitSVG(suit, size=14) {
         }
         applyCardEffect(card);
       } else {
-        cur.hand.push(drawFromDeck());
         addLog(`${cur.name} drew a card and passed.`);
         advanceTurn(dir);
       }

@@ -64,6 +64,49 @@ def play_chess(page, url):
     expect(page.locator("#endDesc")).to_have_text("Black wins the match.")
 
 
+def play_uno(page, url):
+    page.goto(url)
+    page.get_by_role("button", name="PASS & PLAY").click()
+    page.locator("#p1-name-input").fill("A <B> C")
+    page.locator("#opt-drawuntil").click()
+    page.get_by_role("button", name="START MATCH").click()
+    expect(page.locator("#opp-row")).to_contain_text("A <B> C")
+    # Deal a repeatable hand, then exercise the normal player controls.
+    page.evaluate("""() => {
+      const card=(color,val)=>({color,val});
+      players[0].hand=[card('red','+2'),card('green','3'),card('blue','4'),card('yellow','5')];
+      players[1].hand=[card('wild','+4'),card('red','1'),card('red','2'),card('red','3')];
+      discard=[card('red','9')]; activeColor='red';
+      deck=Array.from({length:8},()=>card('yellow','0')); renderAll();
+    }""")
+    page.get_by_role("button", name="red +2", exact=True).press("Enter")
+    expect(page.locator("#hand-cards button")).to_have_count(0)
+    page.get_by_role("button", name="TAP TO REVEAL HAND").click()
+    expect(page.locator("#turn-banner")).to_contain_text("STACK OR DRAW 2")
+    page.get_by_role("button", name="wild +4", exact=True).click()
+    page.locator("#modal-wild").get_by_role("button", name="GREEN", exact=False).click()
+    page.get_by_role("button", name="TAP TO REVEAL HAND").click()
+    expect(page.locator("#turn-banner")).to_contain_text("STACK OR DRAW 6")
+    page.get_by_role("button", name="DRAW CARD", exact=True).click()
+    expect(page.locator("#opp-row")).to_contain_text("A <B> C: 9 CARDS")
+    page.get_by_role("button", name="TAP TO REVEAL HAND").click()
+    page.evaluate("""() => {
+      deck=[{color:'green',val:'7'},{color:'blue',val:'3'}];
+      discard=[{color:'green',val:'1'}]; activeColor='green'; renderAll();
+    }""")
+    page.get_by_role("button", name="DRAW CARD", exact=True).click()
+    expect(page.get_by_role("button", name="green 7", exact=True)).to_be_visible()
+    assert page.evaluate("deck.length") == 0
+    page.get_by_role("button", name="green 7", exact=True).click()
+    page.get_by_role("button", name="TAP TO REVEAL HAND").click()
+    page.evaluate("""() => {
+      players[turn].hand=[{color:'green',val:'8'}]; renderAll();
+    }""")
+    page.get_by_role("button", name="green 8", exact=True).click()
+    expect(page.locator("#gameover-summary")).to_contain_text("won the UNO match")
+    expect(page.locator("#hand-cards button")).to_have_count(0)
+
+
 def main():
     handler = partial(SimpleHTTPRequestHandler, directory="web-portal/dist")
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
@@ -114,6 +157,7 @@ def main():
             page.get_by_role("button", name=square + ", empty", exact=True).click()
         expect(page.locator("#tttEndTitle")).to_have_text("O WINS THE ROUND!")
         expect(page.locator("#tttSeries")).to_contain_text("O: 1")
+        play_uno(page, next(link for link in links if link.endswith("/uno_v1.html")))
         play_chess(page, next(link for link in links if link.endswith("/chess_game.html")))
         play_othello(page, next(link for link in links if link.endswith("/othello_v1.html")))
         assert not errors, errors
