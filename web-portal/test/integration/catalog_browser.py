@@ -135,6 +135,10 @@ def main():
         for link in links:
             assert page.goto(link).status == 200
             assert page.title().strip()
+            if "/group-1/games/" in link:
+                sizes = page.locator("#setupModal button:visible").evaluate_all(
+                    "buttons => buttons.map(b => [b.getBoundingClientRect().width, b.getBoundingClientRect().height])")
+                assert sizes and all(min(size) >= 44 for size in sizes), (link, sizes)
             page.wait_for_timeout(100)
         assert not errors, errors
         page.goto(next(link for link in links if link.endswith("/tictactoe_v1.html")))

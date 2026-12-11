@@ -8,6 +8,7 @@
   .right-hud { border: 0; }
   .modal-backdrop { position: fixed; inset: 0; overflow-y: auto; }
   .modal-box { margin: auto; }
-  .setup-grid { grid-template-columns: 1fr; }
+  .modal-backdrop .btn { min-height: 44px; min-width: 44px; }
+  .modal-backdrop .setup-grid { grid-template-columns: 1fr; }
 }
 
