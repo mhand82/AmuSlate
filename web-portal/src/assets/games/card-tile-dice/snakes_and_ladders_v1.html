@@ -189,7 +189,7 @@ html, body {
             <div style="text-align:center;border:1.5px solid var(--ink-dark);padding:8px;border-radius:4px;">
               <div style="font-size:10px;font-weight:900;" id="snl-turn">PLAYER 1 TURN</div>
               <div style="font-size:28px;font-weight:900;margin:4px 0;" id="snl-die">🎲 -</div>
-              <button class="btn primary" style="width:100%;" onclick="rollSnl()">ROLL DIE</button>
+              <button class="btn primary" style="width:100%;" id="roll-snl" onclick="rollSnl(false)">ROLL DIE</button>
             </div>
           </div>
         </div>
@@ -203,12 +203,12 @@ html, body {
             <div class="setup-col">
               <div class="opt-label">MODE & FINISH RULE</div>
               <div class="opt-row">
-                <button class="pill-btn selected" onclick="selectOpt(this,'mode','ai')">1P VS AI</button>
-                <button class="pill-btn" onclick="selectOpt(this,'mode','pnp')">2P PASS & PLAY</button>
+                <button class="pill-btn selected" data-option="mode" value="ai" onclick="selectOpt(this)">1P VS AI</button>
+                <button class="pill-btn" data-option="mode" value="pnp" onclick="selectOpt(this)">2P PASS & PLAY</button>
               </div>
               <div class="opt-row">
-                <button class="pill-btn selected" onclick="selectOpt(this,'exact',true)">EXACT 100 BOUNCE</button>
-                <button class="pill-btn" onclick="selectOpt(this,'exact',false)">OVERSHOOT WINS</button>
+                <button class="pill-btn selected" data-option="exact" value="true" onclick="selectOpt(this)">EXACT 100 BOUNCE</button>
+                <button class="pill-btn" data-option="exact" value="false" onclick="selectOpt(this)">OVERSHOOT WINS</button>
               </div>
               <input class="name-input" id="p1-name-input" value="PLAYER 1">
             </div>
@@ -220,7 +220,7 @@ html, body {
         </div>
         <div class="modal-footer">
           <button class="btn" onclick="closeModal('modal-setup')">CANCEL</button>
-          <button class="btn primary" onclick="closeModal('modal-setup');startMatch()">START MATCH</button>
+          <button class="btn primary" onclick="closeModal('modal-setup');startMatch(true)">START MATCH</button>
         </div>
       </div>
     </div>
@@ -323,6 +323,12 @@ function addLog(text) {
 }
 
 function openModal(id) {
+  if (id === 'modal-setup') {
+    for (const button of document.querySelectorAll('[data-option]')) {
+      button.classList.toggle('selected', button.value === String(cfg[button.dataset.option]));
+    }
+    document.getElementById('p1-name-input').value = cfg.name;
+  }
   triggerHaptic(1);
   document.getElementById(id).classList.add('active');
 }
@@ -339,7 +345,7 @@ function openMessagesModal() {
   openModal('modal-msg');
 }
 function sendQuickMsg(txt) {
-  const p1 = (document.getElementById('p1-name-input')?.value || 'PLAYER 1').toUpperCase();
+  const p1 = players[0].name;
   chatMessages.unshift(`${p1}: ${txt}`);
   renderChat();
   triggerHaptic(14);
@@ -381,11 +387,26 @@ function renderSuitSVG(suit, size=14) {
 
     const LADDERS = {4:14, 9:31, 20:38, 28:84, 40:59, 51:67, 63:81, 71:91};
     const SNAKES = {17:7, 54:34, 62:19, 64:60, 87:24, 93:73, 95:75, 99:78};
-    let players=[], turn=0, cfg={mode:'ai',exact:true};
+    let players=[], turn=0, aiTimer, finished=false;
+    const cfg={mode:'ai',exact:true,name:'PLAYER 1'};
 
-    function selectOpt(btn,k,v){ btn.parentElement.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('selected')); btn.classList.add('selected'); cfg[k]=v; }
-    function startMatch(){
-      const p1=(document.getElementById('p1-name-input').value||'PLAYER 1').toUpperCase();
+    function selectOpt(btn) {
+      for (const option of btn.parentElement.querySelectorAll('.pill-btn')) {
+        option.classList.toggle('selected', option === btn);
+      }
+    }
+    function startMatch(applySetup = false){
+      clearTimeout(aiTimer);
+      if (applySetup) {
+        cfg.mode = document.querySelector('[data-option="mode"].selected').value;
+        cfg.exact = document.querySelector('[data-option="exact"].selected').value === 'true';
+        cfg.name = document.getElementById('p1-name-input').value.trim() || 'PLAYER 1';
+      }
+      finished = false;
+      logEntries = [];
+      chatMessages = ["SYSTEM: Match ready."];
+      document.getElementById('snl-die').textContent = '🎲 -';
+      const p1 = cfg.name.toUpperCase();
       players=[{name:p1,isAi:false,pos:1,tag:'P1'},{name:cfg.mode==='ai'?'AI · NORTH':'PLAYER 2',isAi:cfg.mode==='ai',pos:1,tag:'P2'}];
       turn=0; render();
     }
@@ -404,11 +425,19 @@ function renderSuitSVG(suit, size=14) {
         }
       }
       b.innerHTML=html;
-      document.getElementById('snl-standings').innerHTML=players.map((p,i)=>`<div class="status-badge" style="${i===turn?'background:#111111;color:#FFFFFF;':''}">${p.name}: SQ ${p.pos}</div>`).join('');
-      document.getElementById('snl-turn').textContent=`${players[turn].name} TURN`;
+      document.getElementById('snl-standings').replaceChildren(...players.map((player,index) => {
+        const item = document.createElement('div');
+        item.className = 'status-badge';
+        if (index === turn) item.style.cssText = 'background:#111111;color:#FFFFFF;';
+        item.textContent = `${player.name}: SQ ${player.pos}`;
+        return item;
+      }));
+      document.getElementById('snl-turn').textContent = players[turn].name + (finished ? ' WINS' : ' TURN');
+      document.getElementById('roll-snl').disabled = finished || players[turn].isAi;
     }
-    function rollSnl(){
+    function rollSnl(aiTurn){
       const cur=players[turn];
+      if (finished || cur.isAi !== aiTurn) return;
       const roll=1+Math.floor(Math.random()*6);
       document.getElementById('snl-die').textContent=`🎲 ${roll}`;
       let nxt = cur.pos + roll;
@@ -418,13 +447,14 @@ function renderSuitSVG(suit, size=14) {
       else addLog(`${cur.name} rolled ${roll} to square ${nxt}.`);
       cur.pos=nxt; triggerHaptic(14);
       if(cur.pos===100){
+        finished = true;
         triggerHaptic(52);
         document.getElementById('gameover-summary').textContent=`${cur.name} reached square 100 first and won!`;
         openModal('modal-gameover'); render(); return;
       }
       turn=(turn+1)%players.length;
       render();
-      if(players[turn].isAi) setTimeout(rollSnl, 480);
+      if(players[turn].isAi) aiTimer = setTimeout(() => rollSnl(true), 480);
     }
     startMatch();
     </script>
