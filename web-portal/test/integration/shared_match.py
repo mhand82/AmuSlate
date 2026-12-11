@@ -814,6 +814,29 @@ def main():
                 expect(page.locator("#messages li").last).to_have_text("You · " + phrase)
                 sent = rpc("read_my_match_messages", {"p_match_id":match}, console)[-1]
                 assert sent["body"] == phrase and sent["quick_reply_code"] == code and not sent["mine"]
+            # Exchange full-size messages through the compiled console HTTPS transport.
+            # The browser still uses its usual 50-row page; the console requests four.
+            prior = firmware("messages")
+            assert prior["accepted"] and [row["body"] for row in prior["data"]] == ["Thoughts?", "Good move!", "Nice play!"]
+            assert [row["mine"] for row in prior["data"]] == [True,False,False]
+            texts = []
+            for index in range(5):
+                body = str(index) + "🎲" * 239
+                ident = str(uuid4())
+                texts.append(body)
+                if index == 0:
+                    assert firmware("sendMessage", id=ident, body=body, loseResponse=True)["retry"]
+                sent = firmware("sendMessage", id=ident, body=body)
+                assert sent["accepted"] and sent["data"] == ident
+            latest = firmware("messages")
+            assert latest["accepted"] and [row["body"] for row in latest["data"]] == texts[1:]
+            cursor = latest["data"][0]
+            prior = firmware("messages", beforeCreatedAt=cursor["created_at"], beforeId=cursor["id"])
+            assert prior["accepted"] and [row["body"] for row in prior["data"]] == ["Thoughts?", "Good move!", "Nice play!", texts[0]]
+            rpc("read_my_match_messages", {"p_match_id":match,"p_limit":51}, console, status=400, code="22023")
+            page.get_by_role("button", name="Reconnect to match").click()
+            expect(page.locator("#messages li")).to_have_count(8)
+            assert page.locator("#messages li").all_text_contents()[-5:] == ["console_river · " + body for body in texts]
             staged = firmware("cancel", version=5, loseResponse=True)
             assert staged["retry"]
             ended = firmware("retry")
