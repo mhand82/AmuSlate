@@ -81,7 +81,7 @@ jobs:
           export SUPABASE_URL=http://127.0.0.1:3107
           export SUPABASE_SERVICE_ROLE_KEY
           SUPABASE_SERVICE_ROLE_KEY=$(PYTHONPATH=reference/supabase/tests python -c 'from authoritative_api_http import token, uuid4; print(token(uuid4(), "service_role"))')
-          deno run --allow-env --allow-net=127.0.0.1:3106,127.0.0.1:3107 web-portal/test/integration/device_gateway.ts &
+          deno run --allow-env --allow-read=reference/supabase/functions --allow-net=127.0.0.1:3106,127.0.0.1:3107 web-portal/test/integration/device_gateway.ts &
           edge_pid=$!
           trap 'kill "$edge_pid" 2>/dev/null || true; docker stop preview-api preview-auth >/dev/null' EXIT
           curl --retry 30 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:3107/health
