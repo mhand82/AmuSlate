@@ -62,13 +62,25 @@ def main():
                 row, col = divmod(first, 9)
                 peer = next(i for i in range(81) if i != first and not clues[i] and
                             (i//9 == row or i%9 == col or (i//27,i%9//3) == (row//3,col//3)))
+                page.set_viewport_size({"width":320, "height":568})
+                board_size = page.locator("#sudoku-board").bounding_box()
+                assert 300 <= board_size["width"] <= 320
+                assert page.locator(".num-btn").first.bounding_box()["height"] >= 44
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 digit = solutions[0][first]
                 cells.nth(peer).click()
                 page.locator("#btn-notes").click()
                 page.locator(".num-btn").nth(digit-1).click()
                 page.locator("#btn-notes").click()
                 cells.nth(first).click()
-                page.locator(".num-btn").nth(digit-1).click()
+                cells.nth(first).press(str(digit))
+                expect(cells.nth(first)).to_be_focused()
+                cells.nth(first).press("ArrowDown" if row < 8 else "ArrowUp")
+                destination = first + (9 if row < 8 else -9)
+                expect(cells.nth(destination)).to_be_focused()
+                expect(cells.nth(destination)).to_have_accessible_name(
+                    f"Row {destination//9+1}, column {destination%9+1}, " +
+                    (f"given {clues[destination]}" if clues[destination] else "empty"))
                 expect(cells.nth(peer)).to_be_empty()
                 undo = page.get_by_role("button", name="Undo", exact=False)
                 undo.click()
