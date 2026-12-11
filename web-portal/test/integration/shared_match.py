@@ -59,12 +59,13 @@ def main():
         errors = []
         commands = []
         message_sends = []
+        drop_move = False
         drop_snapshot = False
         drop_messages = False
         page.on("pageerror", lambda error: errors.append(str(error)))
 
         def service(route):
-            nonlocal drop_snapshot, drop_messages
+            nonlocal drop_snapshot, drop_messages, drop_move
             req = route.request
             path = req.url.removeprefix("https://fixture.invalid")
             if path.startswith("/auth/v1/"):
@@ -79,6 +80,10 @@ def main():
                 if len(message_sends) == 1:
                     route.abort("failed")
                     return
+            if drop_move and path.endswith("/apply_authoritative_command"):
+                drop_move = False
+                route.abort("failed")
+                return
             code, body = request(path.removeprefix("/rest/v1"), req.post_data_json, bearer)
             if path.endswith("/send_human_match_message") and len(message_sends) == 2 and code == 200:
                 route.abort("failed")
@@ -394,6 +399,20 @@ def main():
             expect(older).to_be_hidden()
             entries.last.click()
             expect(page.locator("#turn-info")).to_have_text("online_robin wins.")
+            # A second signed-in client leaves while this browser has an unconfirmed move.
+            match = expected[0]["match_id"]
+            entries.first.click()
+            drop_move = True
+            page.get_by_role("button", name="Column 1, empty").click()
+            expect(page.get_by_role("status")).to_contain_text("Could not confirm")
+            departed = rpc("quit_authoritative_match", {"p_match_id": match,
+                           "p_action_id": str(uuid4()), "p_expected_version": 3}, player)
+            assert departed["action"] == "replaced_with_intermediate_ai"
+            page.get_by_role("button", name="Reconnect to match").click()
+            expect(page.get_by_role("status")).to_contain_text("Access to this action was denied")
+            expect(page.locator("#arena")).to_be_hidden()
+            expect(page.get_by_role("button", name="Reconnect previous match")).to_be_hidden()
+            assert firmware("snapshot")["data"]["public_state"]["history"] == []
         rpc("revoke_device_pairing", {"p_device_id": device}, console, status=403, code="42501")
         page.once("dialog", lambda dialog: dialog.dismiss())
         kitchen.get_by_role("button", name="Unpair console").click()

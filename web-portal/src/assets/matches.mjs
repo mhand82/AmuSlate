@@ -167,7 +167,7 @@ async function reconnect(id) {
     status.textContent = 'You left the match.';
     return;
   }
-  if (['refresh-match','rejected'].includes(receipt.status)) {
+  if (['refresh-match','rejected','access-denied'].includes(receipt.status)) {
     // The server definitively rejected this exact command. Read current state before another move.
     if (!await client.discardPending(id, receipt.actionId)) throw new Error('Could not clear the declined move.');
   } else if (!['accepted','no-pending-action'].includes(receipt.status)) {
