@@ -64,7 +64,8 @@ def main():
 
         Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(executable_path=shutil.which("google-chrome"))
-        page = browser.new_page(viewport={"width": 390, "height": 844})
+        context = browser.new_context(viewport={"width": 390, "height": 844})
+        page = context.new_page()
         errors = []
         commands = []
         withheld_moves = []
@@ -541,7 +542,7 @@ def main():
             # the first tab's interrupted move, but cannot substitute a different column.
             match = expected[1]["match_id"]
             page.locator("#match-" + match).click()
-            peer = page.context.new_page()
+            peer = context.new_page()
             peer.route("https://fixture.invalid/**", service)
             peer.goto(page.url)
             login(peer)
