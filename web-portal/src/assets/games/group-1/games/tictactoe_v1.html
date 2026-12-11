@@ -103,7 +103,11 @@ html, body {
 .ttt-cell.win { background: var(--ink-dark); color: var(--ink-white); }
 .ttt-coord { position: absolute; top: 3px; left: 5px; font-size: 10px; font-weight: 700; opacity: 0.7; }
 
-  </style>
+  #tttBoard { width: min(100%, 368px); aspect-ratio: 1; }
+.ttt-cell { color: inherit; border: none; min-width: 0; }
+.ttt-cell:focus-visible { outline: 3px dashed currentColor; outline-offset: -5px; }
+</style>
+  <link rel="stylesheet" href="../phone.css">
 </head>
 <body>
   <div id="viewport-wrap">
@@ -131,7 +135,7 @@ html, body {
       </aside>
       <main class="board-zone"><div id="tttBoard" class="ttt-grid"></div></main>
       <aside class="right-hud">
-        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="tttTurn">X TO MOVE</div></div>
+        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="tttTurn" role="status">X TO MOVE</div></div>
         <div class="hud-card"><div class="hud-title">VARIANT</div><div id="tttVar">Classic 3×3</div></div>
         <div class="hud-card"><div class="hud-title">SERIES SCORE</div><div id="tttSeries">X: 0 | O: 0 | D: 0</div></div>
       </aside>
@@ -226,14 +230,18 @@ html, body {
 
 AmuslateShell.init('Tic-Tac-Toe');
 let tMode='ai', tVar='Classic 3×3', tSz=3, tb=[], tTurn='X', tHist=[], tWin=[], series={X:0,O:0,D:0};
-function setTMode(m){ tMode=m; document.getElementById('tm-ai').classList.toggle('active',m==='ai'); document.getElementById('tm-2p').classList.toggle('active',m==='2p'); }
+let setupMode=tMode, setupVariant=tVar, aiTimer, result=null;
+function setTMode(m){ setupMode=m; document.getElementById('tm-ai').classList.toggle('active',m==='ai'); document.getElementById('tm-2p').classList.toggle('active',m==='2p'); }
 function setTVar(v){
-  tVar=v;
+  setupVariant=v;
   document.getElementById('tv-3').classList.toggle('active',v==='Classic 3×3');
   document.getElementById('tv-4').classList.toggle('active',v==='4×4 Grid');
   document.getElementById('tv-m').classList.toggle('active',v==='Misère 3×3');
 }
 function startTtt(){
+  clearTimeout(aiTimer);
+  result=null;
+  tMode=setupMode; tVar=setupVariant;
   tSz = tVar==='4×4 Grid' ? 4 : 3;
   tb = Array.from({length:tSz},()=>Array(tSz).fill(''));
   tTurn='X'; tHist=[]; tWin=[];
@@ -252,7 +260,7 @@ function checkTttLine(b, mark){
   return null;
 }
 function playTtt(r,c){
-  if(tWin.length || (tMode==='ai'&&tTurn==='O')) return;
+  if(result || (tMode==='ai'&&tTurn==='O')) return;
   execTtt(r,c);
 }
 function execTtt(r,c){
@@ -263,21 +271,22 @@ function execTtt(r,c){
   if(ln){
     tWin=ln;
     const winner = tVar==='Misère 3×3' ? (tTurn==='X'?'O':'X') : tTurn;
-    series[winner]++; renderTtt();
+    result=winner; series[winner]++; renderTtt();
     document.getElementById('tttEndTitle').textContent=winner+' WINS THE ROUND!';
     document.getElementById('tttEndDesc').textContent=tVar==='Misère 3×3'?`${tTurn} completed 3-in-a-row in Misère mode!`:`${winner} connected ${tSz} in a row.`;
     AmuslateShell.pulse(52); AmuslateShell.openModal('endModal'); return;
   }
   if(tHist.length===tSz*tSz){
-    series.D++; renderTtt();
+    result="D"; series.D++; renderTtt();
     document.getElementById('tttEndTitle').textContent='DRAW ROUND!';
     document.getElementById('tttEndDesc').textContent='All cells filled with no winning line.';
     AmuslateShell.openModal('endModal'); return;
   }
   tTurn = tTurn==='X'?'O':'X'; renderTtt();
-  if(tMode==='ai'&&tTurn==='O') setTimeout(aiTtt,200);
+  if(tMode==='ai'&&tTurn==='O') aiTimer=setTimeout(aiTtt,200);
 }
 function aiTtt(){
+  if(result || tMode!=='ai' || tTurn!=='O') return;
   const open=[];
   for(let r=0;r<tSz;r++) for(let c=0;c<tSz;c++) if(!tb[r][c]) open.push([r,c]);
   if(!open.length) return;
@@ -291,22 +300,41 @@ function aiTtt(){
   const pick=open[Math.floor(Math.random()*open.length)];
   execTtt(pick[0],pick[1]);
 }
-function undoTtt(){ AmuslateShell.closeModal('undoModal'); if(!tHist.length)return; const l=tHist.pop(); tb[l.r][l.c]=''; tTurn=l.m; tWin=[]; renderTtt(); }
+function undoTtt(){
+  AmuslateShell.closeModal('undoModal');
+  if(!tHist.length) return;
+  clearTimeout(aiTimer);
+  if(result) series[result]--;
+  result=null; tWin=[];
+  let last;
+  do {
+    last=tHist.pop();
+    tb[last.r][last.c]='';
+  } while(tMode==='ai' && last.m==='O' && tHist.length);
+  tTurn=last.m;
+  renderTtt();
+}
 function renderTttLog(){ document.getElementById('tttLog').innerHTML=tHist.length?tHist.map((x,i)=>`<div>${i+1}. ${x.m} -> ${'ABCD'[x.c]}${x.r+1}</div>`).join(''):'No moves yet.'; }
 function renderTtt(){
-  const b=document.getElementById('tttBoard'); b.innerHTML='';
-  const sz = tSz===3 ? 116 : 86;
-  b.style.gridTemplateColumns=`repeat(${tSz}, ${sz}px)`;
-  b.style.gridTemplateRows=`repeat(${tSz}, ${sz}px)`;
+  const b=document.getElementById('tttBoard');
+  const focused = document.activeElement.dataset.position;
+  b.replaceChildren();
+  b.style.gridTemplateColumns=`repeat(${tSz}, minmax(0,1fr))`;
+  b.style.gridTemplateRows=`repeat(${tSz}, minmax(0,1fr))`;
   for(let r=0;r<tSz;r++) for(let c=0;c<tSz;c++){
-    const cell=document.createElement('div');
+    const cell=document.createElement('button');
+    cell.type='button';
+    cell.dataset.position='ABCD'[c]+(r+1);
+    cell.setAttribute('aria-label', cell.dataset.position+', '+(tb[r][c] || 'empty'));
+    cell.setAttribute('aria-disabled', String(Boolean(result || tb[r][c] || (tMode==='ai' && tTurn==='O'))));
     cell.className='ttt-cell'+(tWin.some(([wr,wc])=>wr===r&&wc===c)?' win':'');
     cell.style.fontSize=(tSz===3?56:40)+'px';
     cell.innerHTML=`<span class="ttt-coord">${'ABCD'[c]}${r+1}</span>${tb[r][c]}`;
     cell.onclick=()=>playTtt(r,c);
     b.appendChild(cell);
+    if(focused===cell.dataset.position) cell.focus();
   }
-  document.getElementById('tttTurn').textContent=tTurn+' TO MOVE';
+  document.getElementById('tttTurn').textContent=result ? (result==='D' ? 'DRAW' : result+' WINS') : tTurn+' TO MOVE';
   document.getElementById('tttSeries').textContent=`X: ${series.X} | O: ${series.O} | D: ${series.D}`;
 }
 startTtt();

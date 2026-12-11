@@ -107,19 +107,8 @@ html, body {
 .c4-column { display: grid; grid-template-rows: repeat(var(--rows), 1fr); gap: 4px; background: none; border: 0; cursor: pointer; }
 .c4-column:focus-visible { outline: 3px dashed var(--ink-dark); }
 .c4-board { grid-template-columns: repeat(var(--cols), minmax(0,1fr)); width: min(100%, 450px); aspect-ratio: var(--cols) / var(--rows); }
-@media (max-width: 700px) {
-  html, body { display: block; overflow: auto; }
-  #viewport-wrap { width: 100%; height: auto; min-height: 100%; transform: none !important; display: block; }
-  .topbar, .tb-group { flex-wrap: wrap; gap: 4px; }
-  .main-area { display: flex; flex-direction: column; height: auto; }
-  .left-rail { display: grid; grid-template-columns: 1fr 1fr; }
-  .board-zone { padding: 4px; }
-  .right-hud { border: 0; }
-  .modal-backdrop { position: fixed; inset: 0; overflow-y: auto; }
-  .modal-box { margin: auto; }
-  .setup-grid { grid-template-columns: 1fr; }
-}
   </style>
+  <link rel="stylesheet" href="../phone.css">
 </head>
 <body>
   <div id="viewport-wrap">

@@ -61,3 +61,6 @@ jobs:
             postgrest/postgrest:v13.0.7@sha256:0a46780309a604cdc8b56c776c6e5e15788ce58174d709e40459ab5a2d44d228
           trap 'docker stop preview-api preview-auth >/dev/null' EXIT
           python web-portal/test/integration/shared_match.py
+      - name: Open all 29 games and exercise offline controls on a phone viewport
+        if: success() || failure()
+        run: python web-portal/test/integration/catalog_browser.py

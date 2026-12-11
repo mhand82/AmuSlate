@@ -58,10 +58,16 @@ test('Connect Four in Chromium at phone width', { timeout: 30000 }, async t => {
   if (!chrome && !process.env.CI) return t.skip('Install Chromium or Google Chrome to run the browser suite');
   assert.ok(chrome, 'A working Chromium browser is required in CI');
   const game = await readFile(new URL('../src/assets/games/group-1/games/connect_four_v1.html', import.meta.url));
+  const phone = await readFile(new URL('../src/assets/games/group-1/phone.css', import.meta.url));
   const harness = `<output>pending</output><iframe width="390" height="844" src="/game"></iframe>
     <script>window.onload = async () => {try {await (${play.toString()})(); document.querySelector('output').textContent='passed'}
     catch (error) {document.querySelector('output').textContent=String(error)}};</script>`;
   const server = createServer((req, res) => {
+    if (req.url === '/phone.css') {
+      res.writeHead(200, { 'Content-Type': 'text/css' });
+      res.end(phone);
+      return;
+    }
     res.writeHead(200, { 'Content-Type': 'text/html;charset=utf-8' });
     res.end(req.url === '/game' ? game : harness);
   });
