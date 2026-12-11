@@ -474,8 +474,8 @@
           <button class="rail-btn" type="button" onclick="openModal('quit-modal')">Quit Game<span class="rail-sub">End Round</span></button>
         </div>
         <div class="live-summary-card">
-          <div>STREAK: <span id="stat-streak">4</span></div>
-          <div>PLAYED: <span id="stat-played">12</span></div>
+          <div>STREAK: <span id="stat-streak">0</span></div>
+          <div>PLAYED: <span id="stat-played">0</span></div>
         </div>
       </nav>
       <section class="play-area">
@@ -487,7 +487,7 @@
             <div class="legend-item"><span class="legend-swatch present">B</span> Wrong Spot (Dashed)</div>
             <div class="legend-item"><span class="legend-swatch absent">C</span> Not In Word (#CCCCCC)</div>
             <div id="hard-mode-note" style="font-size:9.5px; color:var(--c2); font-weight:800;">Mode: Standard Rules</div>
-            <div id="status-banner">Guess the 5-letter word in 6 tries.</div>
+            <div id="status-banner" role="status">Guess the 5-letter word in 6 tries.</div>
           </div>
         </div>
         <div id="keyboard"></div>
@@ -648,8 +648,9 @@
   let current = "";
   let gameOver = false;
   let hintsLeft = 2;
+  const hintedPositions = new Set();
   let keyStates = {};
-  let streak = 4, played = 12;
+  let streak = 0, played = 0;
 
   function setOpt(grp, val) {
     haptic(12);
@@ -677,6 +678,7 @@
     current = "";
     gameOver = false;
     hintsLeft = 2;
+    hintedPositions.clear();
     keyStates = {};
     document.getElementById('hint-sub').textContent = "2 Left";
     document.getElementById('top-mode-badge').textContent =
@@ -710,16 +712,24 @@
   }
 
   function checkHardMode(guess) {
-    if (!cfg.hard || guesses.length === 0) return null;
-    const prev = guesses[guesses.length - 1];
-    for (let i = 0; i < 5; i++) {
-      if (prev.states[i] === 'correct' && guess[i] !== prev.word[i]) {
-        return `Hard Mode: Position ${i + 1} must be ${prev.word[i]}.`;
-      }
+    if (!cfg.hard) return null;
+    for (const i of hintedPositions) {
+      if (guess[i] !== target[i]) return `Hard Mode: Position ${i + 1} must be ${target[i]}.`;
     }
-    for (let i = 0; i < 5; i++) {
-      if (prev.states[i] === 'present' && !guess.includes(prev.word[i])) {
-        return `Hard Mode: Guess must contain ${prev.word[i]}.`;
+    for (const previous of guesses) {
+      const needed = {};
+      for (let i = 0; i < previous.word.length; i++) {
+        const ch = previous.word[i];
+        if (previous.states[i] === 'correct' && guess[i] !== ch) {
+          return `Hard Mode: Position ${i + 1} must be ${ch}.`;
+        }
+        if (previous.states[i] !== 'absent') needed[ch] = (needed[ch] || 0) + 1;
+      }
+      for (const [ch,count] of Object.entries(needed)) {
+        if ([...guess].filter(letter => letter === ch).length < count) {
+          return count === 1 ? `Hard Mode: Guess must contain ${ch}.` :
+            `Hard Mode: Guess must contain at least ${count} copies of ${ch}.`;
+        }
       }
     }
     return null;
@@ -785,7 +795,8 @@
     haptic(18);
     for (let i = 0; i < 5; i++) {
       const ch = target[i];
-      if (keyStates[ch] !== 'correct') {
+      if (!hintedPositions.has(i) && !guesses.some(guess => guess.states[i] === 'correct')) {
+        hintedPositions.add(i);
         hintsLeft--;
         document.getElementById('hint-sub').textContent = `${hintsLeft} Left`;
         setStatus(`Hint: Letter #${i + 1} is "${ch}".`);

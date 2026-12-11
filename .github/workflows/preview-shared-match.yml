@@ -99,3 +99,6 @@ jobs:
       - name: Verify Texas Hold'em showdowns and split pots
         if: success() || failure()
         run: python web-portal/test/integration/holdem_browser.py
+      - name: Verify offline word puzzle hints, hard-mode clues and settlement
+        if: success() || failure()
+        run: python web-portal/test/integration/wordle_browser.py
