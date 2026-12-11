@@ -109,6 +109,20 @@ def assert_console_fit(page, link):
                 && Math.abs(rect.left + rect.right - innerWidth) < 2
                 && Math.abs(rect.top + rect.bottom - innerHeight) < 2;
         }""", timeout=3000)
+        if link.endswith("/dots_and_boxes_v1.html"):
+            # The inner grid must stay at native logical dimensions even after
+            # a move triggers a redraw at a different physical viewport size.
+            tracks = page.evaluate("""() => {
+                renderDab();
+                const expected = Math.floor((340 - (dabN + 1) * 10) / dabN);
+                return {
+                    expected: Array.from({length: 2*dabN+1}, (_, i) =>
+                        i % 2 ? expected + 'px' : '10px').join(' '),
+                    columns: document.getElementById('dabBoard').style.gridTemplateColumns,
+                    rows: document.getElementById('dabBoard').style.gridTemplateRows
+                };
+            }""")
+            assert tracks["columns"] == tracks["rows"] == tracks["expected"], (link, width, height, tracks)
     page.set_viewport_size({"width": 320, "height": 568})
 
 
