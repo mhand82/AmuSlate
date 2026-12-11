@@ -227,6 +227,21 @@ export class AmuslateOnlineClient {
     return result.status === "accepted" && !Array.isArray(result.data) ? { status: "retry" } : result;
   }
 
+  lobbies() {
+    return this.#rpc("list_my_connect_four_lobbies", {});
+  }
+
+  invite(inviteeId, actionId) {
+    if (!UUID.test(inviteeId) || !UUID.test(actionId)) return Promise.resolve({ status: "invalid-request" });
+    return this.#rpc("create_match", { p_action_id: actionId, p_game_id: "connect_four",
+      p_game_mode: "online", p_invited_users: [inviteeId] });
+  }
+
+  acceptInvitation(matchId) {
+    if (!UUID.test(matchId)) return Promise.resolve({ status: "invalid-request" });
+    return this.#rpc("accept_match_invitation", { p_match_id: matchId });
+  }
+
   register({ firstName, lastName, username, preference = "username" }) {
     return this.#rpc("register_player_account", {
       p_first_name: firstName, p_last_name: lastName, p_username: username, p_display_preference: preference,

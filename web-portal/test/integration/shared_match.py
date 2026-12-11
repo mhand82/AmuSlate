@@ -95,11 +95,20 @@ def main():
         code, raw = auth_request("token?grant_type=password", {"email": "one@example.test", "password": "fixture-password"})
         assert code == 200
         player = json.loads(raw)["access_token"]
-        match = rpc("create_match", {"p_action_id": str(uuid4()), "p_game_id": "connect_four",
-                    "p_game_mode": "online", "p_invited_users": [second]}, player)["match_id"]
+        rpc("register_player_account", {"p_first_name": "River", "p_last_name": "Moss",
+            "p_username": "console_river"}, console)
+        page.get_by_label("Opponent’s username").fill("console_river")
+        page.get_by_role("button", name="Invite to Connect Four").click()
+        expect(page.get_by_label("Pending matches")).to_contain_text("Waiting for the other player")
+        invited = rpc("list_my_connect_four_lobbies", {}, console)
+        assert len(invited) == 1 and invited[0]["seat_status"] == "invited"
+        assert rpc("list_my_connect_four_lobbies", {}, other) == []
+        match = invited[0]["match_id"]
         args = {"p_match_id": match}
         rpc("accept_match_invitation", args, console)
-        rpc("start_authoritative_match", {**args, "p_action_id": str(uuid4()), "p_expected_version": 2}, player)
+        page.get_by_role("button", name="Refresh matches").click()
+        page.get_by_role("button", name="Start match").click()
+        expect(page.get_by_role("button", name="Connect Four · active", exact=False)).to_be_visible()
         rpc("get_authoritative_match", args, other, status=403, code="42501")
         rpc("get_authoritative_match", args, status=401, code="42501")
         page.get_by_role("button", name="Refresh matches").click()

@@ -2,7 +2,7 @@ name: Browser and console match contract
 on:
   push:
     branches: [preview/amuslate-website]
-    paths: ['web-portal/**', '.github/workflows/preview-shared-match.yml']
+    paths: ['supabase/review-drafts/preview_*.sql', 'web-portal/**', '.github/workflows/preview-shared-match.yml']
 permissions:
   contents: read
 jobs:

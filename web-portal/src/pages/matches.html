@@ -13,6 +13,11 @@
     <section class="sheet">
       <h2>My matches</h2>
       <button id="refresh" class="button secondary-button">Refresh matches</button>
+      <form id="invite-form">
+        <label>Opponent’s username <input name="opponent" autocomplete="off" required></label>
+        <button class="button">Invite to Connect Four</button>
+      </form>
+      <ul id="lobbies" aria-label="Pending matches"></ul>
       <ul id="match-list"></ul>
       <article id="arena" hidden>
         <h3>Connect Four</h3>

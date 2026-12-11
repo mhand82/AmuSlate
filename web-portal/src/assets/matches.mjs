@@ -17,6 +17,8 @@ function signOut() {
   session = null;
   credentials.reset();
   profile.reset();
+  byId('invite-form').reset();
+  byId('lobbies').replaceChildren();
   registered = false;
   clearMatch();
   byId('match-list').replaceChildren();
@@ -58,6 +60,26 @@ async function list() {
   clearMatch();
   const list = byId('match-list');
   list.replaceChildren();
+  const pending = byId('lobbies');
+  pending.replaceChildren();
+  for (const lobby of accepted(await client.lobbies())) {
+    const item = document.createElement('li');
+    item.textContent = 'Connect Four · ' + lobby.match_id.slice(0,8) + ' ';
+    if (lobby.seat_status === 'invited' || lobby.can_start) {
+      const button = document.createElement('button');
+      const start = lobby.can_start;
+      button.textContent = start ? 'Start match' : 'Accept invitation';
+      button.onclick = () => task(async () => {
+        if (start) accepted(await client.submit({ matchId: lobby.match_id, kind: 'start', expectedVersion: lobby.version }));
+        else accepted(await client.acceptInvitation(lobby.match_id));
+        await list();
+      });
+      item.append(button);
+    } else {
+      item.append('Waiting for the other player.');
+    }
+    pending.append(item);
+  }
   const rows = accepted(await client.list({ limit: 50 }));
   for (const row of rows.filter(row => row.game_id === 'connect_four')) {
     const item = document.createElement('li');
@@ -67,7 +89,7 @@ async function list() {
     item.append(button);
     list.append(item);
   }
-  status.textContent = list.children.length ? 'Choose a match.' : 'No Connect Four matches in your latest matches.';
+  status.textContent = list.children.length || pending.children.length ? 'Your matches are up to date.' : 'No Connect Four matches in your latest matches.';
 }
 
 async function reconnect(id) {
@@ -143,6 +165,25 @@ credentials.onsubmit = event => {
     byId('member').hidden = false;
     profile.hidden = true;
     await loadProfile();
+    await list();
+  });
+};
+byId('invite-form').onsubmit = event => {
+  event.preventDefault();
+  const input = event.currentTarget.elements.opponent;
+  task(async () => {
+    const opponent = accepted(await client.findUsername(input.value.trim()));
+    if (!opponent) throw new Error('No player found with that username.');
+    // Keep an ambiguous invitation bound to the same recipient and action across reloads.
+    const key = 'amuslate-invite/' + session.accountId + '/' + opponent.account_id;
+    const actionId = sessionStorage.getItem(key) ?? crypto.randomUUID();
+    sessionStorage.setItem(key, actionId);
+    const result = await client.invite(opponent.account_id, actionId);
+    if (['rejected','access-denied'].includes(result.status)) sessionStorage.removeItem(key);
+    const receipt = accepted(result);
+    if (receipt.action_id !== actionId || !receipt.match_id) throw new Error('Invite acknowledgement missing. Retry the same opponent.');
+    sessionStorage.removeItem(key);
+    input.value = '';
     await list();
   });
 };
