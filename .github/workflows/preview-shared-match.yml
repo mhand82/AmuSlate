@@ -139,3 +139,6 @@ jobs:
       - name: Verify Klondike stock recycling, tableau runs, foundation win and undo
         if: success() || failure()
         run: python web-portal/test/integration/solitaire_browser.py
+      - name: Verify Othello flips, forced passes, win, draw and Master endgames
+        if: success() || failure()
+        run: python web-portal/test/integration/othello_browser.py

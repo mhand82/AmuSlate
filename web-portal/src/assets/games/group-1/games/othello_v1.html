@@ -310,12 +310,28 @@ function whiteScore(board){
   const mobility=validOth(board,'w').length-validOth(board,'b').length;
   return corners*30+mobility*4+discs;
 }
+function finalMargin(board,side){
+  const opponent=side==='w'?'b':'w';
+  const moves=validOth(board,side);
+  if(moves.length){
+    return Math.max(...moves.map(move=>-finalMargin(afterMove(board,move,side),opponent)));
+  }
+  if(validOth(board,opponent).length) return -finalMargin(board,opponent);
+  return board.flat().reduce((sum,disc)=>sum + Number(disc===side) - Number(disc===opponent),0);
+}
 function playWhite(){
   if(omode!=='ai' || oturn!=='w') return;
   const moves=validOth(ob,'w');
   if(!moves.length) return;
   let best=moves[0];
-  if(osub==='Beginner') best=moves[Math.floor(Math.random()*moves.length)];
+  if(osub==='Master' && ob.flat().filter(cell=>!cell).length<=6){
+    let high=-Infinity;
+    for(const move of moves){
+      const score=-finalMargin(afterMove(ob,move,'w'),'b');
+      if(score>high){ high=score; best=move; }
+    }
+  }
+  else if(osub==='Beginner') best=moves[Math.floor(Math.random()*moves.length)];
   else {
     let high=-Infinity;
     for(const move of moves){
