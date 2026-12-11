@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=800, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Amuslate Sudoku v1</title>
 <style>
   :root {
@@ -456,6 +456,7 @@
   }
   .erase-btn:active { background: var(--c3); color: var(--c0); }
 </style>
+<link rel="stylesheet" href="puzzle-phone.css">
 </head>
 <body>
 <div id="viewport-wrap">
@@ -511,7 +512,7 @@
       <div class="modal-card">
         <div class="modal-header">
           <span>Amuslate Sudoku • Puzzle Setup</span>
-          <button class="modal-close-x" type="button" onclick="closeModal('setup-modal')">X</button>
+          <button class="modal-close-x" aria-label="Close" type="button" onclick="closeModal('setup-modal')">X</button>
         </div>
         <div class="setup-body">
           <div class="setup-left">
@@ -563,7 +564,7 @@
       <div class="modal-card dialog-card">
         <div class="modal-header">
           <span>Quit Sudoku Puzzle?</span>
-          <button class="modal-close-x" type="button" onclick="closeModal('quit-modal')">X</button>
+          <button class="modal-close-x" aria-label="Close" type="button" onclick="closeModal('quit-modal')">X</button>
         </div>
         <div class="dialog-body">
           <div>End this Sudoku board and return to Setup?</div>
@@ -580,7 +581,7 @@
       <div class="modal-card dialog-card">
         <div class="modal-header">
           <span id="go-header">Puzzle Finished</span>
-          <button class="modal-close-x" type="button" onclick="closeModal('gameover-modal')">X</button>
+          <button class="modal-close-x" aria-label="Close" type="button" onclick="closeModal('gameover-modal')">X</button>
         </div>
         <div class="dialog-body">
           <div class="dialog-headline" id="go-title">Sudoku Solved!</div>

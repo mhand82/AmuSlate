@@ -167,14 +167,20 @@ def main():
         phone = browser.new_page(viewport={"width":320, "height":568}, is_mobile=True, has_touch=True)
         phone.on("pageerror", lambda error: errors.append((phone.url, str(error))))
         for link in links:
-            if "/card-tile-dice/" not in link:
-                continue
             phone.goto(link)
-            setup = phone.locator("#modal-setup")
+            if "/card-tile-dice/" in link:
+                setup = phone.locator("#modal-setup")
+                start = setup.locator(".modal-footer button").last
+            elif "/group-1/games/" in link:
+                setup = phone.locator("#setupModal")
+                start = setup.get_by_role("button", name="START MATCH")
+            else:
+                setup = phone.locator("#setup-modal")
+                start = setup.locator(".setup-actions .dark")
             sizes = setup.locator("button:visible").evaluate_all(
                 "buttons => buttons.map(b => [b.getBoundingClientRect().width, b.getBoundingClientRect().height])")
             assert sizes and all(min(size) >= 44 for size in sizes), (link, sizes)
-            setup.locator(".modal-footer button").last.click()
+            start.click()
             expect(setup).to_be_hidden()
             assert phone.evaluate("document.documentElement.scrollWidth <= innerWidth"), link
         assert not errors, errors

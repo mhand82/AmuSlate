@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=800, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Amuslate Wordle v1</title>
 <style>
   :root {
@@ -439,6 +439,7 @@
   .kb-key.absent { background: var(--c1); color: var(--c2); border-color: var(--c2); box-shadow: none; }
   .kb-key:active { transform: translate(1px, 1px); }
 </style>
+<link rel="stylesheet" href="../puzzle-phone.css">
 </head>
 <body>
 <div id="viewport-wrap">
@@ -498,7 +499,7 @@
       <div class="modal-card">
         <div class="modal-header">
           <span>Amuslate Wordle • Match Setup</span>
-          <button class="modal-close-x" type="button" onclick="closeModal('setup-modal')">X</button>
+          <button class="modal-close-x" aria-label="Close" type="button" onclick="closeModal('setup-modal')">X</button>
         </div>
         <div class="setup-body">
           <div class="setup-left">
@@ -541,7 +542,7 @@
       <div class="modal-card dialog-card">
         <div class="modal-header">
           <span>Guess Log</span>
-          <button class="modal-close-x" type="button" onclick="closeModal('log-modal')">X</button>
+          <button class="modal-close-x" aria-label="Close" type="button" onclick="closeModal('log-modal')">X</button>
         </div>
         <div class="dialog-body">
           <div id="log-content" style="min-height:110px; line-height:1.5;">No guesses submitted yet.</div>
@@ -557,7 +558,7 @@
       <div class="modal-card dialog-card">
         <div class="modal-header">
           <span>Quit Wordle Round?</span>
-          <button class="modal-close-x" type="button" onclick="closeModal('quit-modal')">X</button>
+          <button class="modal-close-x" aria-label="Close" type="button" onclick="closeModal('quit-modal')">X</button>
         </div>
         <div class="dialog-body">
           <div>Abandon the current word and return to setup?</div>
@@ -574,7 +575,7 @@
       <div class="modal-card dialog-card">
         <div class="modal-header">
           <span id="go-header">Round Complete</span>
-          <button class="modal-close-x" type="button" onclick="closeModal('gameover-modal')">X</button>
+          <button class="modal-close-x" aria-label="Close" type="button" onclick="closeModal('gameover-modal')">X</button>
         </div>
         <div class="dialog-body">
           <div class="dialog-headline" id="go-title">Solved!</div>

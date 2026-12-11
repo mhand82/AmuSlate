@@ -1,0 +1,15 @@
+@media (max-width: 700px) {
+  #viewport-wrap { flex: none; }
+  #viewport-wrap:has(.modal-backdrop.active),
+  #screen:has(.modal-backdrop.active) {
+    width: 100%;
+    height: 100dvh;
+    transform: none !important;
+  }
+  .modal-backdrop { position: fixed; padding: 6px; }
+  .modal-card { max-height: calc(100dvh - 12px); }
+  .modal-header { min-height: 48px; height: auto; }
+  .setup-body { grid-template-columns: minmax(0, 1fr); min-height: 0; overflow-y: auto; }
+  .seg-row, .setup-actions { flex-wrap: wrap; }
+  .modal-backdrop button { min-width: 44px; min-height: 44px; }
+}

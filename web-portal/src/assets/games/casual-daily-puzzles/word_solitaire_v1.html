@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=800, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Amuslate Word Solitaire v1</title>
 <style>
   :root {
@@ -483,6 +483,7 @@
     text-align: center;
   }
 </style>
+<link rel="stylesheet" href="../puzzle-phone.css">
 </head>
 <body>
 <div id="viewport-wrap">
@@ -541,7 +542,7 @@
       <div class="modal-card">
         <div class="modal-header">
           <span>Amuslate Word Solitaire • Setup</span>
-          <button class="modal-close-x" type="button" onclick="closeModal('setup-modal')">X</button>
+          <button class="modal-close-x" aria-label="Close" type="button" onclick="closeModal('setup-modal')">X</button>
         </div>
         <div class="setup-body">
           <div class="setup-left">
@@ -577,7 +578,7 @@
       <div class="modal-card dialog-card">
         <div class="modal-header">
           <span>Move Log</span>
-          <button class="modal-close-x" type="button" onclick="closeModal('log-modal')">X</button>
+          <button class="modal-close-x" aria-label="Close" type="button" onclick="closeModal('log-modal')">X</button>
         </div>
         <div class="dialog-body">
           <div id="log-content" style="max-height:160px; overflow-y:auto; font-size:10.5px;">No moves yet.</div>
@@ -593,7 +594,7 @@
       <div class="modal-card dialog-card">
         <div class="modal-header">
           <span>Quit Word Solitaire?</span>
-          <button class="modal-close-x" type="button" onclick="closeModal('quit-modal')">X</button>
+          <button class="modal-close-x" aria-label="Close" type="button" onclick="closeModal('quit-modal')">X</button>
         </div>
         <div class="dialog-body">
           <div>End this puzzle and return to Setup?</div>
@@ -610,7 +611,7 @@
       <div class="modal-card dialog-card">
         <div class="modal-header">
           <span id="go-header">Round Complete</span>
-          <button class="modal-close-x" type="button" onclick="closeModal('gameover-modal')">X</button>
+          <button class="modal-close-x" aria-label="Close" type="button" onclick="closeModal('gameover-modal')">X</button>
         </div>
         <div class="dialog-body">
           <div class="dialog-headline" id="go-title">All Words Sorted!</div>
