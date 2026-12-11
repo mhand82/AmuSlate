@@ -189,6 +189,7 @@ async function appendLobbyPage() {
     const item = document.createElement('li');
     item.textContent = 'Connect Four · ' + lobby.match_id.slice(0,8) + ' ';
     if (lobby.invited_by) item.append('Invitation from ' + lobby.invited_by + ' ');
+    if (lobby.invited_username) item.append('Invitation to ' + lobby.invited_username + ' ');
     if (lobby.seat_status === 'invited' || lobby.can_start) {
       const button = document.createElement('button');
       const start = lobby.can_start;
@@ -233,7 +234,8 @@ async function appendLobbyPage() {
 }
 
 function matchLabel(row) {
-  const label = 'Connect Four · ' + row.status + ' · ' + row.match_id.slice(0,8);
+  const opponent = row.opponent_display_name ?? row.seats?.find(seat => seat.seat_index !== row.your_seat)?.display_name;
+  const label = 'Connect Four · ' + row.status + ' · ' + row.match_id.slice(0,8) + (opponent ? ' · ' + opponent : '');
   if (row.status !== 'active' || ![0,1].includes(row.active_seat) || ![0,1].includes(row.your_seat)) return label;
   return label + (row.active_seat === row.your_seat ? ' · Your turn' : ' · Waiting for opponent');
 }

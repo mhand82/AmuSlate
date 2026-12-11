@@ -300,6 +300,7 @@ def main():
         page.get_by_label("Opponent’s username").fill("console_river")
         page.get_by_role("button", name="Invite to Connect Four").click()
         expect(page.get_by_label("Pending matches")).to_contain_text("Waiting for the other player")
+        expect(page.get_by_label("Pending matches")).to_contain_text("Invitation to console_river")
         invited = rpc("list_my_connect_four_lobbies", {}, console)
         assert len(invited) == 1 and invited[0]["seat_status"] == "invited"
         assert rpc("list_my_connect_four_lobbies", {}, other) == []
@@ -428,6 +429,12 @@ def main():
             expect(page.locator("#turn-info")).to_have_text("Robin Vale to play.")
             expect(page.get_by_label("Match messages")).to_contain_text("Robin Moss · Your move!")
             named = firmware("snapshot")["data"]
+            expect(page.locator("#match-" + match)).to_contain_text("Robin Moss")
+            assert firmware("list")["data"][0]["opponent_display_name"] == "Robin Vale"
+            personal_list = rpc("list_authoritative_matches", {}, player)
+            assert personal_list[0]["opponent_display_name"] == "Robin Moss"
+            assert "first_name" not in personal_list[0] and "last_name" not in personal_list[0]
+            assert rpc("list_authoritative_matches", {}, other) == []
             expect(page.get_by_label("Drop a disc")).to_have_accessible_description("Dark · Robin Vale (you) / Light · Robin Moss")
             assert [seat["display_name"] for seat in named["seats"]] == ["Robin Vale","Robin Moss"]
             assert rpc("find_player_by_username", {"p_username":"online_robin"}, console) == {
@@ -636,7 +643,7 @@ def main():
             older.click()
             expect(entries).to_have_count(len(expected))
             assert entries.all_text_contents() == [
-                f"Connect Four · {row['status']} · {row['match_id'][:8]}" +
+                f"Connect Four · {row['status']} · {row['match_id'][:8]} · {row['opponent_display_name']}" +
                 ((" · Your turn" if row["active_seat"] == row["your_seat"] else " · Waiting for opponent")
                  if row["status"] == "active" else "") for row in expected]
             expect(older).to_be_hidden()

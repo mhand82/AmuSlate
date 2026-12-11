@@ -14,6 +14,9 @@ begin
     select m.id as match_id, m.created_at, m.version, own.status as seat_status,
       case when own.status='invited' then
         private.get_authoritative_match_seats(m.id)->0->>'display_name' end as invited_by,
+      case when m.creator_id=auth.uid() and own.seat_index=0 then
+        (select a.username from private.account_details a where a.account_id=opponent.user_id)
+      end as invited_username,
       m.creator_id=auth.uid() and own.seat_index=0 and opponent.status='invited' as can_withdraw,
       m.creator_id=auth.uid() and own.seat_index=0 and opponent.status='active' as can_start
     from public.matches m
