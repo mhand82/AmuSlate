@@ -84,6 +84,35 @@ def main():
             pot = 340; resolveShowdown(); return players.map(p => p.stack);
         }""")
         assert stacks == [1120, 900, 1080, 900], stacks
+        # Run the scheduled AI turn with a made royal flush and with a weak river hand.
+        for hand, public, wager, action in [
+            ("AS KS", "QS JS 10S 2H 3C", 0, "raise"),
+            ("2H 3C", "7S 9D JH QC AD", 400, "fold"),
+        ]:
+            page.goto(game.resolve().as_uri())
+            button("PRO").click()
+            button("START MATCH").click()
+            page.evaluate("""([hand, board, wager]) => {
+                clearTimeout(aiTimer);
+                let seed = 7351;
+                Math.random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+                const cards = text => text.split(' ').map(code => {
+                    const r = code.slice(0,-1);
+                    return {r, s:code.slice(-1), v:RANKS.indexOf(r)+2};
+                });
+                players.length = 2;
+                players[1].hand = cards(hand);
+                comm = cards(board); street = 3; currentBet = wager; pot = 40 + wager;
+                players.forEach((p,i) => {
+                    p.bet = i ? 0 : wager; p.stack = 980 - p.bet; p.actedAt = i ? null : wager;
+                });
+                chooseTurn(0,false);
+            }""", [hand, public, wager])
+            if action == "fold":
+                expect(page.locator("#gameover-summary")).to_contain_text("uncontested")
+            else:
+                expect(button("CALL $20")).to_be_visible()
+                assert page.evaluate("players[1].bet") == 20
         browser.close()
 
 

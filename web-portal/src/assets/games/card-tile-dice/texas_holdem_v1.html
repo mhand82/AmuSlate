@@ -450,9 +450,11 @@ function renderSuitSVG(suit, size=14) {
       btn.parentElement.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('selected'));
       btn.classList.add('selected'); cfg[k]=v;
     }
+    function standardDeck() {
+      return SUITS.flatMap(s => RANKS.map((r,i) => ({s,r,v:i+2})));
+    }
     function makeDeck() {
-      const d=[];
-      SUITS.forEach(s=>RANKS.forEach((r,i)=>d.push({s,r,v:i+2})));
+      const d = standardDeck();
       for (let i = d.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i+1));
         [d[i], d[j]] = [d[j], d[i]];
@@ -627,6 +629,45 @@ function renderSuitSVG(suit, size=14) {
       chooseTurn(turn, true);
     }
 
+    function estimatedShare(hand, opponents, trials) {
+      const known = new Set([...hand, ...comm].map(card => card.r + card.s));
+      const unseen = standardDeck().filter(card => !known.has(card.r + card.s));
+      let total = 0;
+      for (let trial = 0; trial < trials; trial++) {
+        const pool = unseen.slice();
+        function draw() {
+          const i = Math.floor(Math.random() * pool.length);
+          const card = pool[i];
+          pool[i] = pool[pool.length - 1];
+          pool.pop();
+          return card;
+        }
+        const board = comm.slice();
+        while (board.length < 5) board.push(draw());
+        const own = rankHand([...board, ...hand]);
+        let ties = 1;
+        for (let i = 0; i < opponents; i++) {
+          const result = compareHands(own, rankHand([...board, draw(), draw()]));
+          if (result < 0) { ties = 0; break; }
+          if (result === 0) ties++;
+        }
+        if (ties) total += 1 / ties;
+      }
+      return total / trials;
+    }
+
+    function chooseAiAction() {
+      const cur = players[turn];
+      const opponents = players.filter(p => p !== cur && !p.folded);
+      const odds = estimatedShare(cur.hand, opponents.length, {BEGINNER:8, INTERMEDIATE:32, PRO:96}[cfg.ai]);
+      const call = Math.min(cur.stack, Math.max(0, currentBet - cur.bet));
+      const margin = {BEGINNER:0.15, INTERMEDIATE:0.05, PRO:0}[cfg.ai];
+      if (call && odds + margin < call / (pot + call)) return 'fold';
+      const canRaise = opponents.some(p => p.stack > 0) && cur.stack > call &&
+        (cur.actedAt === null || currentBet - cur.actedAt >= minRaise);
+      return canRaise && odds > (cfg.ai === 'BEGINNER' ? 0.9 : 0.7) ? 'raise' : 'call';
+    }
+
     function chooseTurn(after, pass) {
       const live = players.filter(p => !p.folded);
       if (live.length === 1) {
@@ -663,7 +704,7 @@ function renderSuitSVG(suit, size=14) {
         document.querySelector('#privacy-shield button').focus();
       }
       render();
-      if (players[seat].isAi) aiTimer = setTimeout(() => takeAction('call'), 420);
+      if (players[seat].isAi) aiTimer = setTimeout(() => takeAction(chooseAiAction()), 420);
     }
 
     function finishHand(summary) {
