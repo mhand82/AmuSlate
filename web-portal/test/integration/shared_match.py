@@ -227,7 +227,15 @@ def main():
         entry = page.get_by_role("button", name="Connect Four · active", exact=False)
         entry.focus()
         entry.press("Enter")
-        expect(page.get_by_role("button", name="Column 1, empty")).to_be_focused()
+        first_column = page.get_by_role("button", name="Column 1, empty")
+        expect(first_column).to_be_focused()
+        for width in (320, 360, 390):
+            page.set_viewport_size({"width":width, "height":844})
+            assert first_column.bounding_box()["width"] >= 44
+            assert page.get_by_role("button", name="Leave match").bounding_box()["height"] >= 44
+            assert page.locator("#online-board").evaluate(
+                "board => board.getBoundingClientRect().left >= 0 && board.getBoundingClientRect().right <= innerWidth")
+
         page.get_by_label("Message", exact=True).fill("Ready to play?")
         page.get_by_role("button", name="Send", exact=True).click()
         expect(page.get_by_role("status")).to_contain_text("Could not confirm")
