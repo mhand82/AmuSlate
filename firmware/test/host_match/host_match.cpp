@@ -1,4 +1,4 @@
-// Host integration boundary for the unmodified firmware client. Use loopback PostgREST only.
+// Host integration boundary for the unmodified firmware client. Use only the loopback test services.
 #include "authoritative_match_client.h"
 #include "supabase_https.h"
 #include <curl/curl.h>
@@ -18,17 +18,21 @@ size_t appendResponse(char* bytes, size_t size, size_t count, void* context) {
 
 AmuslateHttps::Outcome AmuslateHttps::postJson(const char*, const char* path, const char*,
         const char*, const char* bearer, const JsonDocument& body, int& status,
-        JsonDocument& payload, const char*) {
+        JsonDocument& payload, const char* deviceToken) {
     const std::string rpcPath(path);
-    if (rpcPath.rfind("/rest/v1/rpc/", 0) != 0) return Outcome::InvalidRequest;
-    const std::string url = "http://127.0.0.1:3106" + rpcPath.substr(8);
+    std::string url;
+    if (rpcPath.rfind("/rest/v1/rpc/", 0) == 0 && bearer)
+        url = "http://127.0.0.1:3106" + rpcPath.substr(8);
+    else if (rpcPath == "/functions/v1/device-pairing" || rpcPath == "/functions/v1/device-check-in")
+        url = "http://127.0.0.1:3107" + rpcPath;
+    else return Outcome::InvalidRequest;
     std::string request, response;
     serializeJson(body, request);
-    const std::string authorization = std::string("Authorization: Bearer ") + bearer;
     CURL* curl = curl_easy_init();
     if (!curl) return Outcome::Unavailable;
     curl_slist* headers = curl_slist_append(nullptr, "Content-Type: application/json");
-    headers = curl_slist_append(headers, authorization.c_str());
+    if (bearer) headers = curl_slist_append(headers, (std::string("Authorization: Bearer ") + bearer).c_str());
+    if (deviceToken) headers = curl_slist_append(headers, (std::string("x-device-token: ") + deviceToken).c_str());
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_NOPROXY, "*");
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
@@ -48,7 +52,10 @@ AmuslateHttps::Outcome AmuslateHttps::postJson(const char*, const char* path, co
     return Outcome::Response;
 }
 
-int main() {
+int runDeviceSession();
+
+int main(int argc, char** argv) {
+    if (argc == 2 && std::string(argv[1]) == "--device") return runDeviceSession();
     JsonDocument input;
     if (deserializeJson(input, std::cin)) return 1;
     MatchSession session{input["account"].as<const char*>(), input["bearer"].as<const char*>()};

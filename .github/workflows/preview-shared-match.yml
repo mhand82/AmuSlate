@@ -41,8 +41,12 @@ jobs:
           sudo apt-get install -y libmbedtls-dev libcurl4-openssl-dev
           network=reference/firmware/src/network
           g++ -std=c++17 -Wall -Wextra -Ifirmware/test/host_match/include -Iarduino-json/src -I"$network" \
-            firmware/test/host_match/host_match.cpp "$network/authoritative_match_client.cpp" "$network/online_identifiers.cpp" \
+            firmware/test/host_match/host_match.cpp firmware/test/host_match/device_session.cpp "$network/device_pairing_client.cpp" \
+            "$network/authoritative_match_client.cpp" "$network/online_identifiers.cpp" \
             -lmbedcrypto -lcurl -o "$RUNNER_TEMP/amuslate-host-match"
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -74,6 +78,13 @@ jobs:
             -e PGRST_JWT_SECRET="$AMUSLATE_TEST_POSTGREST_SECRET" \
             postgrest/postgrest:v13.0.7@sha256:0a46780309a604cdc8b56c776c6e5e15788ce58174d709e40459ab5a2d44d228
           trap 'docker stop preview-api preview-auth >/dev/null' EXIT
+          export SUPABASE_URL=http://127.0.0.1:3107
+          export SUPABASE_SERVICE_ROLE_KEY
+          SUPABASE_SERVICE_ROLE_KEY=$(PYTHONPATH=reference/supabase/tests python -c 'from authoritative_api_http import token, uuid4; print(token(uuid4(), "service_role"))')
+          deno run --allow-env --allow-net=127.0.0.1:3106,127.0.0.1:3107 web-portal/test/integration/device_gateway.ts &
+          edge_pid=$!
+          trap 'kill "$edge_pid" 2>/dev/null || true; docker stop preview-api preview-auth >/dev/null' EXIT
+          curl --retry 30 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:3107/health
           python web-portal/test/integration/shared_match.py
       - name: Open all 29 games and exercise offline controls on a phone viewport
         if: success() || failure()

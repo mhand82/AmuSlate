@@ -53,7 +53,15 @@ def main():
         f"grant execute on function {CLIENT_FUNCTIONS},{ACCOUNT_FUNCTIONS} to authenticated")
 
     handler = partial(SimpleHTTPRequestHandler, directory="web-portal/dist")
-    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
+    binary = Path(os.environ["RUNNER_TEMP"]) / "amuslate-host-match"
+    with (ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw,
+          subprocess.Popen([binary, "--device"], stdin=subprocess.PIPE,
+                           stdout=subprocess.PIPE, text=True) as device_process):
+        def device_command(operation, **fields):
+            device_process.stdin.write(json.dumps({"operation":operation, **fields}) + "\n")
+            device_process.stdin.flush()
+            return json.loads(device_process.stdout.readline())
+
         Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(executable_path=shutil.which("google-chrome"))
         page = browser.new_page(viewport={"width": 390, "height": 844})
@@ -138,25 +146,36 @@ def main():
         assert code == 200
         player = json.loads(raw)["access_token"]
         first = json.loads(raw)["user"]["id"]
-        # Start the existing device contract in the disposable database. Only the
-        # displayed code reaches the browser, through the normal confirmation form.
+        # Seed the provisioning key only. The compiled device generates its own pairing
+        # attempt and check-in credential and reaches the real handlers through loopback.
         device = sql("insert into public.devices(hardware_uid,friendly_name) "
                      "values('preview-device','Unpaired console') returning id")
         setup_key = secrets.token_hex(32)
-        display_code = secrets.token_hex(8)
         def digest(value):
             return hashlib.sha256(value.encode()).hexdigest()
         sql(f"insert into private.device_pairing_enrollments values ('{device}',"
             f"'{digest(setup_key)}',now()+interval '1 hour')")
-        sql(f"select public.begin_device_pairing('preview-device','{setup_key}','{uuid4()}',"
-            f"'{digest(display_code)}','{secrets.token_hex(32)}','{secrets.token_hex(32)}')")
+        opened = device_command("begin", uid="preview-device", setupKey=setup_key)
+        assert opened["pending"] and opened["device"] == device
+        assert device_command("poll")["pending"]
         page.get_by_text("Pair a console", exact=True).click()
         page.get_by_label("Console ID").fill("preview-device")
-        page.get_by_label("Pairing code").fill(display_code)
+        page.get_by_label("Pairing code").fill(opened["code"])
         page.get_by_label("Console name (optional)").fill("Kitchen console")
         page.get_by_role("button", name="Pair console", exact=True).click()
         expect(page.get_by_role("status")).to_have_text("Console paired.")
         expect(page.get_by_role("group", name="Kitchen console")).to_contain_text("Recovery location off.")
+        paired = device_command("poll")
+        assert paired["paired"] and paired["device"] == device and "code" not in paired
+
+        def heartbeat(authorized):
+            report = device_command("heartbeat")
+            assert report["accepted"] and report["scanAuthorized"] is authorized
+            controls = rpc("get_my_recovery_controls", {}, player)[0]
+            assert str(report["version"]) == controls["version"]
+            return report["version"]
+
+        heartbeat(False)
         assert rpc("get_my_catalog_controls", {}, player) is None
         edit_catalog = {"p_game_id": "connect_four", "p_active": False}
         rpc("set_catalog_game_active", edit_catalog, player, status=403, code="42501")
@@ -173,15 +192,19 @@ def main():
         page.get_by_role("button", name="Refresh consoles").click()
         kitchen = page.get_by_role("group", name="Kitchen console")
         kitchen.get_by_role("button", name="Allow recovery location").click()
+        expect(kitchen).to_contain_text("Recovery location enabled.")
+        consent_version = heartbeat(False)
         kitchen.get_by_role("button", name="Mark lost").click()
         expect(kitchen).to_contain_text("Location requested for the next wake.")
+        assert heartbeat(True) > consent_version
         kitchen.get_by_role("button", name="Mark found").click()
         expect(kitchen).not_to_contain_text("Location requested for the next wake.")
+        heartbeat(False)
         kitchen.get_by_role("button", name="Request location on next wake").click()
         cancel = kitchen.get_by_role("button", name="Cancel location request")
         expect(cancel).to_be_visible()
         # The same owner in another session marks this console lost before this tab cancels its one-shot.
-        once_version = recovery_version()
+        once_version = str(heartbeat(True))
         rpc("change_my_recovery_control", {**edit_device, "p_expected_version": once_version,
                                           "p_action":"lost"}, player)
         cancel.click()
@@ -192,6 +215,9 @@ def main():
                                           "p_expected_version": once_version}, player, status=409, code="PT409")
         kitchen.get_by_role("button", name="Turn off recovery location").click()
         expect(kitchen).to_contain_text("Recovery location off.")
+        heartbeat(False)
+        assert sql(f"select count(*) from public.device_checkins where device_id='{device}' and "
+                   "(wifi_aps <> '[]'::jsonb or nearby_units is not null or resolved_location is not null)") == "0"
         assert rpc("get_my_recovery_controls", {}, player) == [
             {"id": device, "name": "Kitchen console", "consent": False, "lost": False, "requested": False,
              "version": recovery_version()}]
@@ -551,6 +577,8 @@ def main():
         page.once("dialog", lambda dialog: dialog.accept())
         kitchen.get_by_role("button", name="Unpair console").click()
         expect(page.get_by_role("status")).to_have_text("Console unpaired.")
+        revoked = device_command("heartbeat")
+        assert revoked["denied"] and not revoked["scanAuthorized"]
         assert rpc("get_my_recovery_controls", {}, player) == []
         assert sql(f"select count(*) from public.devices where id='{device}' and "
                    "owner_id is null and credential_hash is null and not location_tracking_enabled") == "1"
