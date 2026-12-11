@@ -111,7 +111,7 @@ html, body {
   <div id="viewport-wrap">
     <header class="topbar">
       <div class="tb-group">
-        <span>AMUSLATE � CHESS</span>
+        <span>AMUSLATE · CHESS</span>
         <span class="badge" id="mode-badge">v.1</span>
       </div>
       <div class="tb-group">
@@ -144,7 +144,7 @@ html, body {
     </div>
     <div class="modal-backdrop open" id="setupModal">
       <div class="modal-box">
-        <div class="modal-hdr"><span>CHESS - PRE-GAME SETUP</span><span>800x480 E-INK</span></div>
+        <div class="modal-hdr"><span>CHESS — PRE-GAME SETUP</span><span>800×480 E-INK</span></div>
         <div class="setup-grid">
           <div class="hud-card"><div class="hud-title">PLAY MODE</div>
             <div class="opt-group">
@@ -232,7 +232,7 @@ html, body {
 
 
 AmuslateShell.init('Chess');
-const GLYPHS = {K:'?',Q:'?',R:'?',B:'?',N:'?',P:'?',k:'?',q:'?',r:'?',b:'?',n:'?',p:'?'};
+const GLYPHS = {K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 const VALS = {p:1,n:3,b:3,r:5,q:9,k:100};
 let board = [], turn = 'w', sel = null, legal = [], flipped = false, history = [], moves = [], mode = 'ai', sub = 'Intermediate';
 function setMode(m) {
