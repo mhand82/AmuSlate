@@ -19,6 +19,7 @@ function clearMatch(retainComposer = false) {
   byId('quit-match').hidden = true;
   byId('end-match').hidden = true;
   byId('messages').replaceChildren();
+  byId('older-messages').hidden = true;
   byId('arena').hidden = true;
   byId('online-board').replaceChildren();
   byId('turn-info').textContent = '';
@@ -248,11 +249,29 @@ async function reconnect(id) {
   if (delivered || pendingMessage?.matchId !== id) pendingMessage = null;
   const opponent = snapshot.seats.find(seat =>
     seat.seat_index !== snapshot.your_seat && seat.status === 'active' && !seat.is_ai);
-  for (const message of messages) {
-    const item = document.createElement('li');
-    item.textContent = (message.mine ? 'You' : (opponent?.display_name ?? 'Opponent')) + ' · ' + (message.body ?? message.quick_reply_code);
-    byId('messages').append(item);
+  const older = byId('older-messages');
+  function prependMessages(rows) {
+    const items = rows.map(message => {
+      const item = document.createElement('li');
+      item.textContent = (message.mine ? 'You' : (opponent?.display_name ?? 'Opponent')) + ' · ' + (message.body ?? message.quick_reply_code);
+      return item;
+    });
+    byId('messages').prepend(...items);
+    older.hidden = rows.length < 50;
   }
+  prependMessages(messages);
+  let earliest = messages[0];
+  older.onclick = () => task(async () => {
+    const result = await client.messages(id, earliest);
+    if (result.status === 'access-denied') {
+      previousMatch(null);
+      await list();
+    }
+    const rows = accepted(result);
+    prependMessages(rows);
+    earliest = rows[0];
+    status.textContent = rows.length ? 'Older messages loaded.' : 'You reached the first message.';
+  });
   if (snapshot.status !== 'active' || !opponent) composer.value = '';
   byId('send-message').hidden = chatUnavailable || snapshot.status !== 'active' || !opponent;
   match = snapshot;

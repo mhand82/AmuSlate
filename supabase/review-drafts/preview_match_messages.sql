@@ -7,7 +7,8 @@ create policy legacy_message_rows on public.match_messages as restrictive
     select 1 from public.matches m where m.id=match_id and m.engine_id is null
   ));
 
-create function public.read_my_match_messages(p_match_id uuid)
+create function public.read_my_match_messages(p_match_id uuid,
+  p_before_created_at timestamptz default null,p_before_id uuid default null)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare result jsonb;
 begin
@@ -16,10 +17,14 @@ begin
     where m.id=p_match_id and m.engine_id='connect_four' and m.game_mode='online'
       and p.user_id=auth.uid() and p.status='active' and not p.is_ai
   ) then raise exception 'match_access_denied' using errcode='42501'; end if;
+  if (p_before_created_at is null) <> (p_before_id is null) then
+    raise exception 'incomplete_message_cursor' using errcode='22023';
+  end if;
   select coalesce(jsonb_agg(page order by page.created_at,page.id),'[]'::jsonb) into result
   from (
     select id,body,quick_reply_code,created_at,sender_id=auth.uid() as mine
     from public.match_messages where match_id=p_match_id
+    and (p_before_id is null or (created_at,id)<(p_before_created_at,p_before_id))
     order by created_at desc,id desc limit 50
   ) page;
   return result;
@@ -59,8 +64,8 @@ begin
       and sender_id=actor and body=message) then raise exception 'message_conflict' using errcode='22023'; end if;
   return p_message_id;
 end $$;
-revoke all on function public.read_my_match_messages(uuid),public.has_my_match_message(uuid,uuid),public.send_human_match_message(uuid,uuid,text)
+revoke all on function public.read_my_match_messages(uuid,timestamptz,uuid),public.has_my_match_message(uuid,uuid),public.send_human_match_message(uuid,uuid,text)
   from public,anon,service_role;
-grant execute on function public.read_my_match_messages(uuid),public.has_my_match_message(uuid,uuid),public.send_human_match_message(uuid,uuid,text)
+grant execute on function public.read_my_match_messages(uuid,timestamptz,uuid),public.has_my_match_message(uuid,uuid),public.send_human_match_message(uuid,uuid,text)
   to authenticated;
 commit;

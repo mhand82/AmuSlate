@@ -623,12 +623,26 @@ def main():
             assert rpc("has_my_match_message", lookup, player) is True
             for bearer in (console, other):
                 assert rpc("has_my_match_message", lookup, bearer) is False
-            for index in range(50):
-                rpc("send_human_match_message", {"p_match_id": match, "p_message_id": str(uuid4()),
+            for index in range(54):
+                rpc("send_human_match_message", {"p_match_id": match, "p_message_id": f"fedcba98-0000-4000-8000-{index:012x}",
                     "p_body": f"Later reply {index}"}, console)
+            sql(f"update public.match_messages set created_at=now() where match_id='{match}' and sender_id='{second}'")
+            cursor_args = {"p_match_id":match, "p_before_id":lookup["p_message_id"]}
+            rpc("read_my_match_messages", cursor_args, player, status=400, code="22023")
+            rpc("read_my_match_messages", cursor_args, other, status=403, code="42501")
             page.get_by_role("button", name="Reconnect to match").click()
             expect(page.get_by_role("status")).to_have_text("Your last message was delivered.")
             expect(page.locator("#messages li")).to_have_count(50)
+            older_chat = page.get_by_role("button", name="Load older messages")
+            lose_response.add("read_my_match_messages")
+            older_chat.click()
+            expect(page.get_by_role("status")).to_contain_text("Could not confirm")
+            expect(page.locator("#messages li")).to_have_count(50)
+            older_chat.click()
+            expect(page.locator("#messages li")).to_have_count(55)
+            expect(older_chat).to_be_hidden()
+            assert page.locator("#messages li").all_text_contents() == ["You · A message before the busy conversation"] + [
+                f"console_river · Later reply {i}" for i in range(54)]
             expect(composer).to_have_value("")
             lose_request.add("apply_authoritative_command")
             page.get_by_role("button", name="Column 1, empty").click()

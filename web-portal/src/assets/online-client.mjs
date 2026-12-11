@@ -251,8 +251,13 @@ export class AmuslateOnlineClient {
     return this.#rpc("set_my_human_game_alert", { p_event: event, p_channel: channel, p_enabled: enabled });
   }
 
-  messages(matchId) {
-    return this.#rpc("read_my_match_messages", { p_match_id: matchId });
+  messages(matchId, before) {
+    const args = { p_match_id: matchId };
+    if (before) {
+      args.p_before_created_at = before.created_at;
+      args.p_before_id = before.id;
+    }
+    return this.#rpc("read_my_match_messages", args);
   }
 
   hasMyMessage(matchId, id) {
