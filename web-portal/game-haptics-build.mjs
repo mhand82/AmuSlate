@@ -49,6 +49,11 @@ export function adaptGameLayout(html, path) {
   }
   html = html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, style =>
     style.replace(/@media\s*\(\s*max-width\s*:\s*(?:640|700)px\s*\)/gi, '@media not all'));
+  // Dots and Boxes used the physical viewport to size its inner grid as well
+  // as scaling the whole console. Keep the native 340px board budget instead.
+  if (path === 'assets/games/group-1/games/dots_and_boxes_v1.html') {
+    html = once(html, /Math\.min\(340, window\.innerWidth - 24\)/g, '340', path);
+  }
   const active = '.modal-backdrop:is(.active,.open)';
   const modalRoot = outer + ':has(' + active + ')';
   const css = [
