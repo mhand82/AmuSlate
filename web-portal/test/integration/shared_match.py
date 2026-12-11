@@ -99,6 +99,12 @@ def main():
         player = json.loads(raw)["access_token"]
         rpc("register_player_account", {"p_first_name": "River", "p_last_name": "Moss",
             "p_username": "console_river"}, console)
+        assert rpc("get_my_human_game_alerts", {}, player) == []
+        turn_email = page.get_by_role("group", name="Your turn").get_by_label("Email")
+        turn_email.check()
+        expect(page.get_by_role("status")).to_have_text("Your turn preference saved.")
+        assert rpc("get_my_human_game_alerts", {}, player) == [{"event": "your_turn", "channel": "email"}]
+        assert rpc("get_my_human_game_alerts", {}, console) == []
         page.get_by_label("Opponent’s username").fill("console_river")
         page.get_by_role("button", name="Invite to Connect Four").click()
         expect(page.get_by_label("Pending matches")).to_contain_text("Waiting for the other player")
@@ -138,6 +144,10 @@ def main():
         expect(page.get_by_role("button", name="Column 4, dark, light")).to_be_enabled()
         assert len(commands) == 2 and commands[0] == commands[1]
         assert rpc("get_authoritative_match", args, console)["public_state"]["history"] == [3, 3]
+        assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}'") == "2"
+        page.get_by_role("group", name="Your turn").get_by_label("Email").uncheck()
+        expect(page.get_by_role("status")).to_have_text("Your turn preference saved.")
+        assert sql(f"select count(*) from private.human_game_alert_events where match_id='{match}'") == "0"
         page.get_by_role("button", name="Sign out").click()
         expect(page.get_by_label("Password")).to_be_visible()
         expect(page.get_by_label("Drop a disc")).to_be_hidden()

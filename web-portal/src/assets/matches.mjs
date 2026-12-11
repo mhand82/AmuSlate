@@ -21,6 +21,7 @@ function signOut() {
   session = null;
   credentials.reset();
   profile.reset();
+  byId('alert-options').replaceChildren();
   byId('invite-form').reset();
   byId('lobbies').replaceChildren();
   registered = false;
@@ -68,8 +69,8 @@ async function auth(path, body, token) {
 
 async function list() {
   clearMatch();
-  const list = byId('match-list');
-  list.replaceChildren();
+  const matchList = byId('match-list');
+  matchList.replaceChildren();
   const pending = byId('lobbies');
   pending.replaceChildren();
   for (const lobby of accepted(await client.lobbies())) {
@@ -97,9 +98,9 @@ async function list() {
     button.textContent = 'Connect Four · ' + row.status + ' · ' + row.match_id.slice(0,8);
     button.onclick = () => task(() => reconnect(row.match_id));
     item.append(button);
-    list.append(item);
+    matchList.append(item);
   }
-  status.textContent = list.children.length || pending.children.length ? 'Your matches are up to date.' : 'No Connect Four matches in your latest matches.';
+  status.textContent = matchList.children.length || pending.children.length ? 'Your matches are up to date.' : 'No Connect Four matches in your latest matches.';
 }
 
 async function reconnect(id) {
@@ -158,6 +159,41 @@ async function reconnect(id) {
   status.textContent = 'Match updated.';
 }
 
+async function loadAlertPreferences() {
+  const enabled = accepted(await client.alertPreferences());
+  const options = byId('alert-options');
+  options.replaceChildren();
+  for (const [event, label] of Object.entries({
+    invitation: 'Game invitation', your_turn: 'Your turn', message: 'Match message', game_over: 'Game over',
+  })) {
+    const group = document.createElement('fieldset');
+    const legend = document.createElement('legend');
+    legend.textContent = label;
+    group.append(legend);
+    for (const channel of ['email','sms']) {
+      const wrapper = document.createElement('label');
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = enabled.some(p => p.event === event && p.channel === channel);
+      box.onchange = () => task(async () => {
+        const desired = box.checked;
+        try {
+          if (accepted(await client.setAlertPreference(event, channel, desired)) !== desired) {
+            throw new Error('Could not confirm the preference.');
+          }
+          status.textContent = label + ' preference saved.';
+        } catch (error) {
+          box.checked = !desired;
+          throw error;
+        }
+      });
+      wrapper.append(box, channel === 'sms' ? ' SMS' : ' Email');
+      group.append(wrapper);
+    }
+    options.append(group);
+  }
+}
+
 async function loadProfile() {
   const data = accepted(await client.account());
   registered = Boolean(data);
@@ -185,6 +221,7 @@ credentials.onsubmit = event => {
     byId('member').hidden = false;
     profile.hidden = true;
     await loadProfile();
+    await loadAlertPreferences();
     await list();
   });
 };

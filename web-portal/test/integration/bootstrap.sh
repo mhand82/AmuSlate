@@ -24,3 +24,4 @@ for draft in multiplayer_release_candidate match_seat_invariants match_bootstrap
 done
 psql -Xq -v ON_ERROR_STOP=1 -f ../../supabase/review-drafts/preview_connect_four_lobbies.sql
 psql -Xq -v ON_ERROR_STOP=1 -f ../../supabase/review-drafts/preview_match_messages.sql
+psql -Xq -v ON_ERROR_STOP=1 -f ../../supabase/review-drafts/preview_human_game_alerts.sql

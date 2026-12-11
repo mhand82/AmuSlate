@@ -227,6 +227,14 @@ export class AmuslateOnlineClient {
     return result.status === "accepted" && !Array.isArray(result.data) ? { status: "retry" } : result;
   }
 
+  alertPreferences() {
+    return this.#rpc("get_my_human_game_alerts", {});
+  }
+
+  setAlertPreference(event, channel, enabled) {
+    return this.#rpc("set_my_human_game_alert", { p_event: event, p_channel: channel, p_enabled: enabled });
+  }
+
   messages(matchId) {
     return this.#rpc("read_my_match_messages", { p_match_id: matchId });
   }
