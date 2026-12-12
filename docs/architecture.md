@@ -55,6 +55,12 @@ Use the ESP32 dual-OTA-partition model with a known-good rollback target:
 
 Supabase provides cloud persistence and asynchronous multiplayer coordination. The ESP32 is an untrusted client: authorization belongs in PostgreSQL privileges and RLS policies. Public client keys may be used only with appropriately restrictive RLS. Service-role and secret keys must remain server-side. Match membership and administrator status must be derived from trusted database records, not client-supplied claims.
 
+## Integration references
+
+- [Provisional OS integration contract](os-integration-contract.md)
+- [Backend compatibility and deployment plan](backend-compatibility-plan.md)
+- [Backend deployment and RPC guide](backend-deployment.md)
+
 ## Related references
 
 - [Hardware specifications](hardware-specs.md)

@@ -47,4 +47,4 @@ See `docs/backend-deployment.md` for the second migration, device provisioning, 
 
 Apply the migrations in timestamp order. Do not apply the second migration or deploy the Edge Functions until you have reviewed the deployment guide and configured a development Supabase project. The initial and second migrations are committed to the repository; they have not been applied to a hosted project.
 
-See `docs/architecture.md`, `docs/hardware-specs.md`, `docs/ui-ux-guidelines.md`, and `docs/game-roadmap.md` for project constraints and plans.
+See `docs/architecture.md`, `docs/os-integration-contract.md`, and `docs/backend-compatibility-plan.md` for OS/backend integration boundaries and deployment readiness. See `docs/hardware-specs.md`, `docs/ui-ux-guidelines.md`, and `docs/game-roadmap.md` for project constraints and plans.
