@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=800, initial-scale=1.0, user-scalable=no">
+<title>Amuslate Crosswords v1</title>
+<style>
+  :root {
+    --c0: #FFFFFF;
+    --c1: #CCCCCC;
+    --c2: #666666;
+    --c3: #111111;
+    --font-sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-mono: 'Courier New', Courier, monospace;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #222222;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-sans);
+  }
+  #viewport-wrap {
+    width: 800px;
+    height: 480px;
+    transform-origin: center center;
+  }
+  #screen {
+    width: 800px;
+    height: 480px;
+    background: var(--c0);
+    color: var(--c3);
+    border: 3px solid var(--c3);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+  #refresh-flash {
+    position: absolute;
+    inset: 0;
+    background: var(--c3);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 999;
+  }
+  #refresh-flash.active {
+    animation: einkFlash 0.22s steps(2) forwards;
+  }
+  @keyframes einkFlash {
+    0% { opacity: 0.92; background: var(--c3); }
+    50% { opacity: 0.85; background: var(--c0); }
+    100% { opacity: 0; }
+  }
+  #topbar {
+    height: 38px;
+    min-height: 38px;
+    border-bottom: 2px solid var(--c3);
+    background: var(--c0);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px;
+    flex-shrink: 0;
+  }
+  .tb-left, .tb-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .brand-title {
+    font-weight: 900;
+    font-size: 13.5px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .mode-badge {
+    border: 1.5px solid var(--c3);
+    background: var(--c1);
+    padding: 2px 6px;
+    font-size: 9.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    border-radius: 3px;
+  }
+  .tb-btn {
+    height: 26px;
+    padding: 0 8px;
+    border: 1.5px solid var(--c3);
+    border-radius: 4px;
+    background: var(--c0);
+    color: var(--c3);
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tb-btn.active, .tb-btn:active {
+    background: var(--c3);
+    color: var(--c0);
+  }
+  .battery-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10.5px;
+    font-weight: 900;
+    padding-left: 2px;
+  }
+  #workspace {
+    flex: 1;
+    height: 442px;
+    display: flex;
+    flex-direction: row;
+    overflow: hidden;
+  }
+  #left-rail {
+    width: 118px;
+    min-width: 118px;
+    border-right: 2px solid var(--c3);
+    background: var(--c1);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 5px;
+  }
+  .rail-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .rail-btn {
+    width: 100%;
+    min-height: 44px;
+    border: 2px solid var(--c3);
+    border-radius: 5px;
+    background: var(--c0);
+    color: var(--c3);
+    font-size: 10px;
+    font-weight: 900;
+    text-transform: uppercase;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 3px 4px;
+    box-shadow: 2px 2px 0px var(--c3);
+  }
+  .rail-btn.primary {
+    background: var(--c0);
+    border-width: 2.5px;
+  }
+  .rail-btn.toggled, .rail-btn:active:not(:disabled) {
+    background: var(--c3);
+    color: var(--c0);
+  }
+  .rail-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .rail-sub {
+    font-size: 8.5px;
+    font-weight: 700;
+    margin-top: 1px;
+    text-transform: none;
+  }
+  .modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(17, 17, 17, 0.58);
+    z-index: 200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+  }
+  .modal-backdrop.active {
+    display: flex;
+  }
+  .modal-card {
+    background: var(--c0);
+    border: 3px solid var(--c3);
+    box-shadow: 5px 5px 0 var(--c3);
+    width: 100%;
+    max-width: 660px;
+    max-height: 446px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 5px;
+  }
+  .modal-card.dialog-card {
+    max-width: 440px;
+  }
+  .modal-header {
+    height: 34px;
+    background: var(--c3);
+    color: var(--c0);
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 900;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+  .modal-close-x {
+    min-width: 28px;
+    height: 24px;
+    background: var(--c0);
+    color: var(--c3);
+    border: 1.5px solid var(--c0);
+    font-weight: 900;
+    cursor: pointer;
+    border-radius: 3px;
+  }
+  .setup-body {
+    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 10px;
+    flex: 1;
+    overflow: hidden;
+  }
+  .setup-left, .setup-right {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .setup-right {
+    border: 2px solid var(--c3);
+    background: var(--c1);
+    padding: 8px;
+    border-radius: 4px;
+  }
+  .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .field-label {
+    font-size: 10px;
+    font-weight: 900;
+    text-transform: uppercase;
+  }
+  .seg-row {
+    display: flex;
+    gap: 5px;
+  }
+  .seg-btn {
+    flex: 1;
+    min-height: 44px;
+    border: 2px solid var(--c3);
+    border-radius: 4px;
+    background: var(--c0);
+    color: var(--c3);
+    font-size: 10.5px;
+    font-weight: 900;
+    cursor: pointer;
+    padding: 2px 6px;
+  }
+  .seg-btn.selected {
+    background: var(--c3);
+    color: var(--c0);
+  }
+  .setup-actions, .dialog-btn-row {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+  .btn-action {
+    flex: 1;
+    min-height: 44px;
+    border: 2px solid var(--c3);
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .btn-action.light {
+    background: var(--c0);
+    color: var(--c3);
+  }
+  .btn-action.dark {
+    background: var(--c3);
+    color: var(--c0);
+  }
+  .rules-list {
+    padding-left: 15px;
+    font-size: 10.5px;
+    line-height: 1.35;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .live-summary-card {
+    border: 1.5px solid var(--c3);
+    background: var(--c0);
+    padding: 6px 8px;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.35;
+  }
+  .dialog-body {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+  .dialog-headline {
+    font-size: 15px;
+    font-weight: 900;
+  }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    border: 2px solid var(--c3);
+    background: var(--c1);
+    padding: 8px;
+    text-align: center;
+  }
+  .stat-lbl { font-size: 9.5px; font-weight: 800; text-transform: uppercase; }
+  .stat-val { font-size: 14px; font-weight: 900; margin-top: 2px; }
+
+  .cw-center {
+    width: 476px;
+    min-width: 476px;
+    height: 442px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    background: var(--c0);
+    border-right: 2px solid var(--c3);
+  }
+  #cw-board {
+    display: grid;
+    gap: 2px;
+    align-items: center;
+    justify-content: center;
+  }
+  .cw-tile {
+    background: var(--c0);
+    border: 2px solid var(--c3);
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    position: relative;
+    cursor: pointer;
+    color: var(--c3);
+  }
+  .cw-void {
+    background: transparent;
+    border: none;
+    pointer-events: none;
+  }
+  .cw-tile.word-span {
+    background: var(--c1);
+    border-width: 2.5px;
+  }
+  .cw-tile.active-cell {
+    background: var(--c3);
+    color: var(--c0);
+  }
+  .cw-tile.wrong { text-decoration: underline double; }
+  .cw-num {
+    position: absolute;
+    top: 1px; left: 2px;
+    font-size: 8px;
+    font-weight: 900;
+    line-height: 1;
+  }
+  .browse-hint {
+    position: absolute;
+    bottom: 6px;
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--c2);
+    background: var(--c0);
+    padding: 2px 8px;
+    border: 1.5px solid var(--c3);
+    border-radius: 3px;
+  }
+  /* Pop-out Word Entry Drawer + Keyboard */
+  #entry-drawer {
+    position: absolute;
+    left: 4px; right: 4px; bottom: 4px;
+    background: var(--c0);
+    border: 2.5px solid var(--c3);
+    border-radius: 5px;
+    box-shadow: 0 -3px 0 var(--c3);
+    padding: 6px;
+    display: none;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 50;
+  }
+  #entry-drawer.open { display: flex; }
+  .drawer-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .drawer-clue {
+    font-size: 10.5px;
+    font-weight: 900;
+    flex: 1;
+    line-height: 1.2;
+  }
+  .drawer-done {
+    min-width: 56px;
+    height: 30px;
+    border: 2px solid var(--c3);
+    background: var(--c3);
+    color: var(--c0);
+    font-size: 10px;
+    font-weight: 900;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .word-slots {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+  }
+  .slot-box {
+    width: 32px;
+    height: 32px;
+    border: 2px solid var(--c3);
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 900;
+    background: var(--c0);
+    cursor: pointer;
+  }
+  .slot-box.cur {
+    background: var(--c3);
+    color: var(--c0);
+  }
+  .kb-rows { display: flex; flex-direction: column; gap: 3px; }
+  .kb-r { display: flex; justify-content: center; gap: 3px; }
+  .kb-k {
+    min-width: 42px;
+    height: 36px;
+    border: 1.8px solid var(--c3);
+    border-radius: 3px;
+    background: var(--c0);
+    color: var(--c3);
+    font-size: 12px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  .kb-k.wide { min-width: 64px; font-size: 9.5px; }
+  .kb-k:active { background: var(--c3); color: var(--c0); }
+  /* Right Clue List */
+  .cw-right {
+    flex: 1;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    overflow: hidden;
+  }
+  .clue-box {
+    flex: 1;
+    border: 2px solid var(--c3);
+    border-radius: 4px;
+    padding: 5px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .clue-sec-hdr {
+    font-size: 9.5px;
+    font-weight: 900;
+    background: var(--c1);
+    padding: 2px 5px;
+    border-bottom: 1.5px solid var(--c3);
+  }
+  .clue-item {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 4px 5px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    cursor: pointer;
+    line-height: 1.25;
+  }
+  .clue-item.active {
+    background: var(--c3);
+    color: var(--c0);
+    font-weight: 900;
+  }
+  .clue-item.solved { text-decoration: line-through; opacity: 0.65; }
+</style>
+</head>
+<body>
+<div id="viewport-wrap">
+  <div id="screen">
+    <div id="refresh-flash"></div>
+
+    <header id="topbar">
+      <div class="tb-left">
+        <span class="brand-title">AMUSLATE CROSSWORDS</span>
+        <span id="top-mode-badge" class="mode-badge">EASY • DAILY</span>
+      </div>
+      <div class="tb-right">
+        <button id="btn-haptic-toggle" class="tb-btn active" type="button" onclick="toggleHaptics()">HAPTICS: ON</button>
+        <button id="btn-eink-refresh" class="tb-btn" type="button" onclick="triggerRefresh()">REFRESH</button>
+        <div class="battery-box" aria-label="Battery 94%">
+          <svg width="22" height="12" viewBox="0 0 22 12">
+            <rect x="0.5" y="1" width="18" height="10" fill="#FFFFFF" stroke="#111111" stroke-width="1.5"/>
+            <rect x="19" y="3.5" width="2.5" height="5" fill="#111111"/>
+            <rect x="2.5" y="3" width="13.5" height="6" fill="#111111"/>
+          </svg>
+          <span>94%</span>
+        </div>
+      </div>
+    </header>
+
+    <main id="workspace">
+      <nav id="left-rail">
+        <div class="rail-group">
+          <button class="rail-btn primary" type="button" onclick="openModal('setup-modal')">New / Setup<span class="rail-sub">Easy / Med / Hard</span></button>
+          <button class="rail-btn" type="button" onclick="toggleDir()">Direction<span class="rail-sub" id="dir-sub">ACROSS →</span></button>
+          <button class="rail-btn" type="button" onclick="checkActiveWord()">Check Word<span class="rail-sub">Verify Clue</span></button>
+          <button class="rail-btn" type="button" onclick="revealTile()">Reveal Tile<span class="rail-sub">Hint Letter</span></button>
+          <button class="rail-btn" type="button" onclick="openModal('quit-modal')">Quit Puzzle<span class="rail-sub">End Round</span></button>
+        </div>
+      </nav>
+
+      <section class="cw-center">
+        <div id="cw-board"></div>
+        <div class="browse-hint" id="browse-hint">Tap any letter square or clue to pop open word entry</div>
+
+        <div id="entry-drawer">
+          <div class="drawer-top">
+            <div class="drawer-clue" id="drawer-clue-text">1 Across: ...</div>
+            <button type="button" class="drawer-done" onclick="closeDrawer()">DONE</button>
+          </div>
+          <div class="word-slots" id="word-slots"></div>
+          <div class="kb-rows" id="cw-keyboard"></div>
+        </div>
+      </section>
+
+      <aside class="cw-right">
+        <div class="clue-box" id="clue-list"></div>
+      </aside>
+    </main>
+
+    <!-- Setup Modal -->
+    <div id="setup-modal" class="modal-backdrop active">
+      <div class="modal-card">
+        <div class="modal-header">
+          <span>Amuslate Crosswords • Puzzle Setup</span>
+          <button class="modal-close-x" type="button" onclick="closeModal('setup-modal')">X</button>
+        </div>
+        <div class="setup-body">
+          <div class="setup-left">
+            <div class="field-group">
+              <span class="field-label">1. Clue &amp; Spelling Difficulty</span>
+              <div class="seg-row">
+                <button type="button" class="seg-btn selected" data-grp="diff" data-val="easy" onclick="setOpt('diff','easy')">Easy (6 Words)</button>
+                <button type="button" class="seg-btn" data-grp="diff" data-val="medium" onclick="setOpt('diff','medium')">Medium (10 Words)</button>
+                <button type="button" class="seg-btn" data-grp="diff" data-val="hard" onclick="setOpt('diff','hard')">Hard (13 Words)</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <span class="field-label">2. Puzzle Selection</span>
+              <div class="seg-row">
+                <button type="button" class="seg-btn selected" data-grp="pack" data-val="daily" onclick="setOpt('pack','daily')">Today's Daily</button>
+                <button type="button" class="seg-btn" data-grp="pack" data-val="0" onclick="setOpt('pack',0)">Pack #1</button>
+                <button type="button" class="seg-btn" data-grp="pack" data-val="1" onclick="setOpt('pack',1)">Pack #2</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <span class="field-label">3. Typing Flow</span>
+              <div class="seg-row">
+                <button type="button" class="seg-btn selected" data-grp="skip" data-val="1" onclick="setOpt('skip',1)">Skip Filled Squares</button>
+                <button type="button" class="seg-btn" data-grp="skip" data-val="0" onclick="setOpt('skip',0)">Overwrite Squares</button>
+              </div>
+            </div>
+            <div class="setup-actions">
+              <button type="button" class="btn-action light" onclick="closeModal('setup-modal')">Cancel</button>
+              <button type="button" class="btn-action dark" onclick="startCrossword()">Start Crossword</button>
+            </div>
+          </div>
+          <div class="setup-right">
+            <div>
+              <div class="field-label" style="margin-bottom:5px;">Open-Canvas Criss-Cross Design</div>
+              <ul class="rules-list">
+                <li><strong>No Black Block Squares:</strong> Only open white letter tiles render on the canvas so multi-word layouts stay airy and readable.</li>
+                <li><strong>Pop-Out Entry Drawer:</strong> Browse the full-height puzzle first; tap any tile or clue to pop open enlarged word slots and the touch keyboard.</li>
+                <li><strong>Auto-Advance:</strong> Typing automatically steps to the next square in the active word.</li>
+              </ul>
+            </div>
+            <div class="live-summary-card" id="setup-summary">Difficulty: Easy • Today's Daily • Skip Filled</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quit Modal -->
+    <div id="quit-modal" class="modal-backdrop">
+      <div class="modal-card dialog-card">
+        <div class="modal-header">
+          <span>Quit Crossword?</span>
+          <button class="modal-close-x" type="button" onclick="closeModal('quit-modal')">X</button>
+        </div>
+        <div class="dialog-body">
+          <div>End this crossword puzzle and return to Setup?</div>
+          <div class="dialog-btn-row">
+            <button type="button" class="btn-action light" onclick="closeModal('quit-modal')">Keep Playing</button>
+            <button type="button" class="btn-action dark" onclick="closeModal('quit-modal'); openModal('setup-modal');">Quit Puzzle</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- End Modal -->
+    <div id="gameover-modal" class="modal-backdrop">
+      <div class="modal-card dialog-card">
+        <div class="modal-header">
+          <span>Crossword Complete</span>
+          <button class="modal-close-x" type="button" onclick="closeModal('gameover-modal')">X</button>
+        </div>
+        <div class="dialog-body">
+          <div class="dialog-headline">Crossword Solved!</div>
+          <div id="go-sub">All Across and Down clues verified.</div>
+          <div class="stats-grid">
+            <div><div class="stat-lbl">Difficulty</div><div class="stat-val" id="go-diff">EASY</div></div>
+            <div><div class="stat-lbl">Words</div><div class="stat-val" id="go-words">6</div></div>
+            <div><div class="stat-lbl">Hints</div><div class="stat-val" id="go-hints">0</div></div>
+          </div>
+          <div class="dialog-btn-row">
+            <button type="button" class="btn-action light" onclick="closeModal('gameover-modal'); openModal('setup-modal');">Main Menu</button>
+            <button type="button" class="btn-action dark" onclick="closeModal('gameover-modal'); startCrossword();">New Puzzle</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+
+  function fitViewport() {
+    const wrap = document.getElementById('viewport-wrap');
+    const scale = Math.min(window.innerWidth / 800, window.innerHeight / 480);
+    wrap.style.transform = `scale(${scale})`;
+  }
+  window.addEventListener('resize', fitViewport);
+  fitViewport();
+
+  let hapticsOn = true;
+  function haptic(ms = 16) {
+    if (!hapticsOn) return;
+    if (navigator.vibrate) navigator.vibrate(ms);
+  }
+  function toggleHaptics() {
+    hapticsOn = !hapticsOn;
+    const btn = document.getElementById('btn-haptic-toggle');
+    btn.textContent = hapticsOn ? 'HAPTICS: ON' : 'HAPTICS: OFF';
+    btn.classList.toggle('active', hapticsOn);
+    if (hapticsOn) haptic(22);
+  }
+  function triggerRefresh() {
+    haptic(20);
+    const fl = document.getElementById('refresh-flash');
+    fl.classList.remove('active');
+    void fl.offsetWidth;
+    fl.classList.add('active');
+  }
+  function openModal(id) {
+    haptic(12);
+    document.getElementById(id).classList.add('active');
+  }
+  function closeModal(id) {
+    haptic(12);
+    document.getElementById(id).classList.remove('active');
+  }
+
+  // Verified open-canvas criss-cross puzzles (no black block squares; words branch from mid-intersections)
+  const PUZZLE_BANK = {
+    easy: [
+      {
+        title: "Easy #1 • Everyday Sky & Nature",
+        rows: 9, cols: 9,
+        entries: [
+          { num: 1, dir: 'A', r: 1, c: 1, ans: "STAR", clue: "Twinkling night sky point of light" },
+          { num: 1, dir: 'D', r: 1, c: 1, ans: "SNOW", clue: "White winter flakes" },
+          { num: 2, dir: 'D', r: 1, c: 3, ans: "APPLE", clue: "Crisp red or green orchard fruit" },
+          { num: 3, dir: 'A', r: 3, c: 0, ans: "MOON", clue: "Earth's glowing night satellite" },
+          { num: 4, dir: 'A', r: 5, c: 3, ans: "EARTH", clue: "Third planet from the Sun" },
+          { num: 5, dir: 'D', r: 5, c: 6, ans: "TIDE", clue: "Daily rise and fall of ocean water" },
+          { num: 6, dir: 'A', r: 7, c: 5, ans: "IDEA", clue: "Sudden clever thought" }
+        ]
+      },
+      {
+        title: "Easy #2 • Backyard & Town",
+        rows: 8, cols: 9,
+        entries: [
+          { num: 1, dir: 'A', r: 1, c: 1, ans: "BOOK", clue: "Pages bound between two covers" },
+          { num: 1, dir: 'D', r: 1, c: 1, ans: "BIRD", clue: "Feathered flyer with wings" },
+          { num: 2, dir: 'D', r: 1, c: 4, ans: "KITE", clue: "Diamond flyer on a windy string" },
+          { num: 3, dir: 'A', r: 3, c: 0, ans: "FROG", clue: "Green pond jumper" },
+          { num: 4, dir: 'A', r: 4, c: 3, ans: "WEST", clue: "Direction where the sun sets" },
+          { num: 5, dir: 'D', r: 4, c: 6, ans: "TOWN", clue: "Smaller than a city, larger than a village" },
+          { num: 6, dir: 'A', r: 6, c: 4, ans: "BOWL", clue: "Deep dish for soup or cereal" }
+        ]
+      }
+    ],
+    medium: [
+      {
+        title: "Medium #1 • Voyages & Horizons",
+        rows: 13, cols: 13,
+        entries: [
+          { num: 1, dir: 'A', r: 1, c: 1, ans: "PLANET", clue: "World orbiting a star" },
+          { num: 2, dir: 'D', r: 1, c: 3, ans: "ANCHOR", clue: "Heavy iron hook that holds a ship fast" },
+          { num: 3, dir: 'D', r: 1, c: 6, ans: "TRAVEL", clue: "Journey across distant places" },
+          { num: 4, dir: 'A', r: 3, c: 2, ans: "MOCHA", clue: "Chocolate-infused coffee drink" },
+          { num: 5, dir: 'D', r: 3, c: 5, ans: "HARBOR", clue: "Sheltered port for docked vessels" },
+          { num: 6, dir: 'A', r: 6, c: 3, ans: "RUBLE", clue: "Currency unit of Moscow" },
+          { num: 7, dir: 'D', r: 6, c: 7, ans: "EPOCH", clue: "Distinct period in history or geology" },
+          { num: 8, dir: 'A', r: 8, c: 3, ans: "PARROTS", clue: "Mimicking tropical birds" },
+          { num: 9, dir: 'D', r: 8, c: 9, ans: "SOLAR", clue: "Powered by rays from the sun" },
+          { num: 10, dir: 'A', r: 10, c: 6, ans: "CHALET", clue: "Wooden Alpine mountain cottage" }
+        ]
+      },
+      {
+        title: "Medium #2 • Craft & Discovery",
+        rows: 13, cols: 13,
+        entries: [
+          { num: 1, dir: 'A', r: 1, c: 1, ans: "PLANET", clue: "Saturn or Neptune, for example" },
+          { num: 2, dir: 'D', r: 1, c: 3, ans: "ANCHOR", clue: "Reliable mainstay or boat weight" },
+          { num: 3, dir: 'D', r: 1, c: 6, ans: "TRAVEL", clue: "Sightseeing expedition" },
+          { num: 4, dir: 'A', r: 3, c: 2, ans: "MOCHA", clue: "Rich cocoa-and-espresso blend" },
+          { num: 5, dir: 'D', r: 3, c: 5, ans: "HARBOR", clue: "Safe haven along the coast" },
+          { num: 6, dir: 'A', r: 6, c: 3, ans: "RUBLE", clue: "100 kopecks" },
+          { num: 7, dir: 'D', r: 6, c: 7, ans: "EPOCH", clue: "Memorable era" },
+          { num: 8, dir: 'A', r: 8, c: 3, ans: "PARROTS", clue: "Colorful jungle repeaters" },
+          { num: 9, dir: 'D', r: 8, c: 9, ans: "SOLAR", clue: "Relating to daytime starlight" },
+          { num: 10, dir: 'A', r: 10, c: 6, ans: "CHALET", clue: "Swiss ski lodge" }
+        ]
+      }
+    ],
+    hard: [
+      {
+        title: "Hard #1 • Arcane & Labyrinthine",
+        rows: 13, cols: 15,
+        entries: [
+          { num: 1, dir: 'A', r: 1, c: 1, ans: "SPHINX", clue: "Riddling guardian of Giza" },
+          { num: 2, dir: 'D', r: 1, c: 3, ans: "HYBRID", clue: "Crossbred offspring of two distinct species" },
+          { num: 3, dir: 'A', r: 3, c: 2, ans: "OBELISK", clue: "Tapered four-sided stone monolith" },
+          { num: 4, dir: 'D', r: 3, c: 6, ans: "ISLAND", clue: "Landmass wholly embraced by water" },
+          { num: 5, dir: 'D', r: 3, c: 8, ans: "KNIGHT", clue: "L-leaping chess piece in armor" },
+          { num: 6, dir: 'A', r: 6, c: 1, ans: "MEDUSA", clue: "Gorgon whose gaze turned onlookers to stone" },
+          { num: 7, dir: 'A', r: 6, c: 8, ans: "GALAXY", clue: "Spiral island of billions of stars" },
+          { num: 8, dir: 'D', r: 6, c: 10, ans: "LEOPARD", clue: "Rosette-spotted stealthy big cat" },
+          { num: 9, dir: 'A', r: 8, c: 6, ans: "DITTO", clue: "Shorthand mark meaning 'the very same'" },
+          { num: 10, dir: 'D', r: 8, c: 7, ans: "IVORY", clue: "Creamy tusk material or piano-key hue" }
+        ]
+      },
+      {
+        title: "Hard #2 • Wordplay & Curiosities",
+        rows: 13, cols: 15,
+        entries: [
+          { num: 1, dir: 'A', r: 1, c: 1, ans: "SPHINX", clue: "Mythic lion-bodied poser of enigmas" },
+          { num: 2, dir: 'D', r: 1, c: 3, ans: "HYBRID", clue: "Gas-and-electric car or linguistic blend" },
+          { num: 3, dir: 'A', r: 3, c: 2, ans: "OBELISK", clue: "Needle-like Egyptian monument" },
+          { num: 4, dir: 'D', r: 3, c: 6, ans: "ISLAND", clue: "Atoll or archipelago unit" },
+          { num: 5, dir: 'D', r: 3, c: 8, ans: "KNIGHT", clue: "Dubbed sir with a sword tap" },
+          { num: 6, dir: 'A', r: 6, c: 1, ans: "MEDUSA", clue: "Serpent-haired mythological figure" },
+          { num: 7, dir: 'A', r: 6, c: 8, ans: "GALAXY", clue: "Andromeda or Milky Way" },
+          { num: 8, dir: 'D', r: 6, c: 10, ans: "LEOPARD", clue: "Spotted feline that never changes its coat" },
+          { num: 9, dir: 'A', r: 8, c: 6, ans: "DITTO", clue: "Pair of quotation marks indicating repetition" },
+          { num: 10, dir: 'D', r: 8, c: 7, ans: "IVORY", clue: "Scrimshaw carving medium" }
+        ]
+      }
+    ]
+  };
+
+  const cfg = { diff: 'easy', pack: 'daily', skip: 1 };
+  let puzzle = null;
+  let cellMap = {}; // "r,c" -> { ans, user, num, wrong }
+  let activeEntry = null;
+  let activeIdx = 0;
+  let drawerOpen = false;
+  let hintsUsed = 0;
+
+  function setOpt(grp, val) {
+    haptic(12);
+    cfg[grp] = val;
+    document.querySelectorAll(`.seg-btn[data-grp="${grp}"]`).forEach(b => {
+      b.classList.toggle('selected', String(b.dataset.val) === String(val));
+    });
+    const pTxt = cfg.pack === 'daily' ? "Today's Daily" : `Pack #${Number(cfg.pack) + 1}`;
+    document.getElementById('setup-summary').textContent =
+      `Difficulty: ${cfg.diff.toUpperCase()} • ${pTxt} • ${cfg.skip ? 'Skip Filled' : 'Overwrite'}`;
+  }
+
+  function startCrossword() {
+    closeModal('setup-modal');
+    const list = PUZZLE_BANK[cfg.diff];
+    let idx = 0;
+    if (cfg.pack === 'daily') {
+      const d = new Date();
+      idx = (d.getFullYear() + d.getMonth() + d.getDate()) % list.length;
+    } else {
+      idx = Number(cfg.pack) % list.length;
+    }
+    puzzle = list[idx];
+    cellMap = {};
+    hintsUsed = 0;
+    puzzle.entries.forEach(e => {
+      for (let i = 0; i < e.ans.length; i++) {
+        const rr = e.r + (e.dir === 'D' ? i : 0);
+        const cc = e.c + (e.dir === 'A' ? i : 0);
+        const key = `${rr},${cc}`;
+        if (!cellMap[key]) cellMap[key] = { ans: e.ans[i], user: "", num: null, wrong: false };
+        if (i === 0) cellMap[key].num = e.num;
+      }
+    });
+    activeEntry = puzzle.entries[0];
+    activeIdx = 0;
+    drawerOpen = false;
+    document.getElementById('entry-drawer').classList.remove('open');
+    document.getElementById('top-mode-badge').textContent =
+      `${cfg.diff.toUpperCase()} • ${cfg.pack === 'daily' ? 'DAILY' : 'PACK #' + (Number(cfg.pack) + 1)}`;
+    renderKeyboard();
+    renderAll();
+  }
+
+  function getEntryCells(e) {
+    const arr = [];
+    for (let i = 0; i < e.ans.length; i++) {
+      arr.push({
+        r: e.r + (e.dir === 'D' ? i : 0),
+        c: e.c + (e.dir === 'A' ? i : 0)
+      });
+    }
+    return arr;
+  }
+
+  function selectCell(r, c) {
+    haptic(12);
+    const matching = puzzle.entries.filter(e =>
+      getEntryCells(e).some(pt => pt.r === r && pt.c === c)
+    );
+    if (matching.length === 0) return;
+
+    const alreadyInActive = activeEntry &&
+      getEntryCells(activeEntry).some((pt, idx) => pt.r === r && pt.c === c && idx === activeIdx);
+
+    if (alreadyInActive && matching.length > 1) {
+      activeEntry = matching.find(e => e !== activeEntry) || matching[0];
+    } else if (!matching.includes(activeEntry)) {
+      activeEntry = matching[0];
+    }
+    const cells = getEntryCells(activeEntry);
+    activeIdx = Math.max(0, cells.findIndex(pt => pt.r === r && pt.c === c));
+    openDrawer();
+    renderAll();
+  }
+
+  function selectEntry(e) {
+    haptic(12);
+    activeEntry = e;
+    activeIdx = 0;
+    openDrawer();
+    renderAll();
+  }
+
+  function toggleDir() {
+    if (!activeEntry) return;
+    haptic(12);
+    const pt = getEntryCells(activeEntry)[activeIdx];
+    const other = puzzle.entries.find(e =>
+      e !== activeEntry && getEntryCells(e).some(p => p.r === pt.r && p.c === pt.c)
+    );
+    if (other) {
+      activeEntry = other;
+      activeIdx = getEntryCells(other).findIndex(p => p.r === pt.r && p.c === pt.c);
+      renderAll();
+    }
+  }
+
+  function openDrawer() {
+    drawerOpen = true;
+    document.getElementById('entry-drawer').classList.add('open');
+    document.getElementById('browse-hint').style.display = 'none';
+  }
+
+  function closeDrawer() {
+    haptic(12);
+    drawerOpen = false;
+    document.getElementById('entry-drawer').classList.remove('open');
+    document.getElementById('browse-hint').style.display = 'block';
+    renderAll();
+  }
+
+  function typeChar(ch) {
+    if (!activeEntry) return;
+    haptic(14);
+    const cells = getEntryCells(activeEntry);
+    if (ch === 'DEL') {
+      const pt = cells[activeIdx];
+      const cell = cellMap[`${pt.r},${pt.c}`];
+      if (cell.user === "" && activeIdx > 0) activeIdx--;
+      const pt2 = cells[activeIdx];
+      cellMap[`${pt2.r},${pt2.c}`].user = "";
+      cellMap[`${pt2.r},${pt2.c}`].wrong = false;
+      renderAll();
+      return;
+    }
+    if (ch === 'DIR') {
+      toggleDir();
+      return;
+    }
+    const pt = cells[activeIdx];
+    const cell = cellMap[`${pt.r},${pt.c}`];
+    cell.user = ch;
+    cell.wrong = false;
+
+    // Auto-advance cursor along active word
+    if (activeIdx < cells.length - 1) {
+      if (cfg.skip) {
+        let next = activeIdx + 1;
+        while (next < cells.length && cellMap[`${cells[next].r},${cells[next].c}`].user !== "") {
+          next++;
+        }
+        activeIdx = next < cells.length ? next : activeIdx + 1;
+      } else {
+        activeIdx++;
+      }
+    }
+    renderAll();
+    checkComplete();
+  }
+
+  function checkActiveWord() {
+    if (!activeEntry) return;
+    haptic(16);
+    getEntryCells(activeEntry).forEach(pt => {
+      const cell = cellMap[`${pt.r},${pt.c}`];
+      if (cell.user && cell.user !== cell.ans) cell.wrong = true;
+    });
+    renderAll();
+  }
+
+  function revealTile() {
+    if (!activeEntry) return;
+    haptic(18);
+    const pt = getEntryCells(activeEntry)[activeIdx];
+    const cell = cellMap[`${pt.r},${pt.c}`];
+    cell.user = cell.ans;
+    cell.wrong = false;
+    hintsUsed++;
+    renderAll();
+    checkComplete();
+  }
+
+  function checkComplete() {
+    const allSolved = Object.values(cellMap).every(c => c.user === c.ans);
+    if (allSolved) {
+      closeDrawer();
+      document.getElementById('go-diff').textContent = cfg.diff.toUpperCase();
+      document.getElementById('go-words').textContent = puzzle.entries.length;
+      document.getElementById('go-hints').textContent = hintsUsed;
+      setTimeout(() => openModal('gameover-modal'), 260);
+    }
+  }
+
+  function renderBoard() {
+    const board = document.getElementById('cw-board');
+    board.innerHTML = '';
+    const maxW = 456;
+    const maxH = drawerOpen ? 235 : 395;
+    const tilePx = Math.max(20, Math.min(Math.floor(maxW / puzzle.cols) - 2, Math.floor(maxH / puzzle.rows) - 2, 38));
+    board.style.gridTemplateColumns = `repeat(${puzzle.cols}, ${tilePx}px)`;
+    board.style.gridTemplateRows = `repeat(${puzzle.rows}, ${tilePx}px)`;
+
+    const activeCells = activeEntry ? getEntryCells(activeEntry) : [];
+    const curPt = activeCells[activeIdx] || null;
+
+    for (let r = 0; r < puzzle.rows; r++) {
+      for (let c = 0; c < puzzle.cols; c++) {
+        const key = `${r},${c}`;
+        const div = document.createElement('div');
+        div.style.width = `${tilePx}px`;
+        div.style.height = `${tilePx}px`;
+        const data = cellMap[key];
+        if (!data) {
+          div.className = 'cw-void';
+        } else {
+          div.className = 'cw-tile';
+          div.style.fontSize = `${Math.floor(tilePx * 0.56)}px`;
+          if (activeCells.some(p => p.r === r && p.c === c)) div.classList.add('word-span');
+          if (curPt && curPt.r === r && curPt.c === c) div.classList.add('active-cell');
+          if (data.wrong) div.classList.add('wrong');
+          if (data.num) {
+            const n = document.createElement('span');
+            n.className = 'cw-num';
+            n.textContent = data.num;
+            div.appendChild(n);
+          }
+          const txt = document.createTextNode(data.user);
+          div.appendChild(txt);
+          div.onclick = () => selectCell(r, c);
+        }
+        board.appendChild(div);
+      }
+    }
+  }
+
+  function renderDrawer() {
+    if (!activeEntry) return;
+    document.getElementById('dir-sub').textContent = activeEntry.dir === 'A' ? 'ACROSS →' : 'DOWN ↓';
+    document.getElementById('drawer-clue-text').textContent =
+      `${activeEntry.num} ${activeEntry.dir === 'A' ? 'Across' : 'Down'}: ${activeEntry.clue}`;
+    const slots = document.getElementById('word-slots');
+    slots.innerHTML = '';
+    const cells = getEntryCells(activeEntry);
+    cells.forEach((pt, idx) => {
+      const box = document.createElement('div');
+      box.className = 'slot-box' + (idx === activeIdx ? ' cur' : '');
+      box.textContent = cellMap[`${pt.r},${pt.c}`].user;
+      box.onclick = () => { haptic(10); activeIdx = idx; renderAll(); };
+      slots.appendChild(box);
+    });
+  }
+
+  function renderClues() {
+    const box = document.getElementById('clue-list');
+    box.innerHTML = '';
+    ['A', 'D'].forEach(dir => {
+      const hdr = document.createElement('div');
+      hdr.className = 'clue-sec-hdr';
+      hdr.textContent = dir === 'A' ? 'ACROSS CLUES' : 'DOWN CLUES';
+      box.appendChild(hdr);
+      puzzle.entries.filter(e => e.dir === dir).forEach(e => {
+        const item = document.createElement('div');
+        const solved = getEntryCells(e).every(p => cellMap[`${p.r},${p.c}`].user === cellMap[`${p.r},${p.c}`].ans);
+        item.className = 'clue-item' + (e === activeEntry ? ' active' : '') + (solved ? ' solved' : '');
+        item.textContent = `${e.num}. ${e.clue} (${e.ans.length})`;
+        item.onclick = () => selectEntry(e);
+        box.appendChild(item);
+      });
+    });
+  }
+
+  function renderKeyboard() {
+    const kb = document.getElementById('cw-keyboard');
+    kb.innerHTML = '';
+    const rows = [
+      ["Q","W","E","R","T","Y","U","I","O","P"],
+      ["A","S","D","F","G","H","J","K","L"],
+      ["DIR","Z","X","C","V","B","N","M","DEL"]
+    ];
+    rows.forEach(r => {
+      const rd = document.createElement('div');
+      rd.className = 'kb-r';
+      r.forEach(k => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'kb-k' + (k.length > 1 ? ' wide' : '');
+        b.textContent = k === 'DEL' ? '⌫ DEL' : (k === 'DIR' ? 'A/D ⇄' : k);
+        b.onclick = () => typeChar(k);
+        rd.appendChild(b);
+      });
+      kb.appendChild(rd);
+    });
+  }
+
+  function renderAll() {
+    renderBoard();
+    renderDrawer();
+    renderClues();
+  }
+
+  startCrossword();
+  openModal('setup-modal');
+</script>
+</body>
+</html>

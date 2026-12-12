@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amuslate Backgammon (v1)</title>
+  <style>
+/* Amuslate 800x480 4-Level Grayscale E-Ink Base Stylesheet */
+:root {
+  --ink-white: #FFFFFF;
+  --ink-light: #CCCCCC;
+  --ink-mid:   #666666;
+  --ink-dark:  #111111;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: var(--ink-light); color: var(--ink-dark);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex; align-items: center; justify-content: center;
+}
+#viewport-wrap {
+  width: 800px; height: 480px; transform-origin: center center;
+  background: var(--ink-white); border: 3px solid var(--ink-dark);
+  display: grid; grid-template-rows: 42px 1fr; overflow: hidden; position: relative;
+}
+#viewport-wrap.eink-flash { filter: invert(1); }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 10px; border-bottom: 2px solid var(--ink-dark);
+  background: var(--ink-white); font-weight: 700; font-size: 13px;
+}
+.tb-group { display: flex; align-items: center; gap: 8px; }
+.badge {
+  border: 2px solid var(--ink-dark); padding: 2px 7px; font-size: 11px;
+  background: var(--ink-light); font-weight: 800; letter-spacing: 0.3px;
+}
+.btn {
+  min-height: 36px; min-width: 44px; padding: 0 10px;
+  border: 2px solid var(--ink-dark); background: var(--ink-white); color: var(--ink-dark);
+  font-weight: 800; font-size: 12px; cursor: pointer; display: inline-flex;
+  align-items: center; justify-content: center; gap: 5px;
+}
+.btn:active, .btn.active { background: var(--ink-dark); color: var(--ink-white); }
+.btn.lg { min-height: 44px; font-size: 13px; padding: 0 14px; }
+.bat-box { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; }
+.bat-icon {
+  width: 24px; height: 12px; border: 2px solid var(--ink-dark); position: relative; padding: 1px;
+}
+.bat-icon::after {
+  content: ""; position: absolute; right: -4px; top: 2px; width: 2px; height: 4px; background: var(--ink-dark);
+}
+.bat-fill { height: 100%; width: 94%; background: var(--ink-dark); }
+.main-area { display: grid; grid-template-columns: 146px 1fr 186px; height: 438px; overflow: hidden; }
+.left-rail {
+  border-right: 2px solid var(--ink-dark); background: var(--ink-light);
+  padding: 8px; display: flex; flex-direction: column; gap: 7px;
+}
+.left-rail .btn { width: 100%; min-height: 44px; justify-content: flex-start; text-align: left; }
+.board-zone {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 6px; position: relative; background: var(--ink-white); overflow: hidden;
+}
+.right-hud {
+  border-left: 2px solid var(--ink-dark); padding: 8px;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+  background: var(--ink-white); font-size: 12px;
+}
+.hud-card { border: 2px solid var(--ink-dark); padding: 7px; background: var(--ink-white); }
+.hud-card.inverted { background: var(--ink-dark); color: var(--ink-white); }
+.hud-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; }
+.modal-backdrop {
+  position: absolute; inset: 42px 0 0 0; background: rgba(255,255,255,0.94);
+  display: none; align-items: center; justify-content: center; z-index: 30; padding: 12px;
+}
+.modal-backdrop.open { display: flex; }
+.modal-box {
+  width: 100%; max-width: 680px; border: 3px solid var(--ink-dark);
+  background: var(--ink-white); box-shadow: 5px 5px 0 var(--ink-dark);
+  padding: 12px; display: flex; flex-direction: column; gap: 10px;
+}
+.modal-hdr {
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 2px solid var(--ink-dark); padding-bottom: 6px; font-weight: 900; font-size: 15px;
+}
+.setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.opt-group { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.log-list {
+  max-height: 220px; overflow-y: auto; border: 2px solid var(--ink-dark);
+  padding: 6px; font-family: monospace; font-size: 12px; background: var(--ink-white);
+}
+.popout-dice {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  border: 3px solid var(--ink-dark); background: var(--ink-white);
+  box-shadow: 6px 6px 0 var(--ink-dark); padding: 12px 18px; z-index: 25;
+  display: none; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+}
+.popout-dice.open { display: flex; }
+
+
+.bg-frame { width: 444px; height: 396px; border: 3px solid var(--ink-dark); display: grid; grid-template-columns: 1fr 26px 1fr 34px; background: var(--ink-white); }
+.bg-half { display: grid; grid-template-rows: 1fr 1fr; }
+.bg-row { display: grid; grid-template-columns: repeat(6, 1fr); }
+.bg-pt { border-right: 1px solid var(--ink-dark); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 2px 0; cursor: pointer; position: relative; font-size: 9px; font-weight: 800; }
+.bg-pt.bot { justify-content: flex-end; border-top: 1px solid var(--ink-dark); }
+.bg-pt.shaded { background: var(--ink-light); }
+.bg-pt.sel { outline: 3px solid var(--ink-dark); outline-offset: -3px; }
+.bg-chk { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--ink-dark); margin: -2px 0; font-size: 9px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.bg-chk.d { background: var(--ink-dark); color: var(--ink-white); }
+.bg-chk.l { background: var(--ink-white); color: var(--ink-dark); }
+.bg-bar { background: var(--ink-light); border-left: 2px solid var(--ink-dark); border-right: 2px solid var(--ink-dark); display: flex; flex-direction: column; align-items: center; justify-content: space-around; font-size: 10px; font-weight: 900; cursor: pointer; }
+.bg-off { border-left: 2px solid var(--ink-dark); display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 6px 2px; font-size: 9px; font-weight: 900; cursor: pointer; text-align: center; }
+.die-box { width: 48px; height: 48px; border: 3px solid var(--ink-dark); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900; background: var(--ink-white); }
+
+  </style>
+</head>
+<body>
+  <div id="viewport-wrap">
+    <header class="topbar">
+      <div class="tb-group">
+        <span>AMUSLATE · BACKGAMMON</span>
+        <span class="badge" id="mode-badge">v1</span>
+      </div>
+      <div class="tb-group">
+        <button class="btn active" id="haptics-toggle" type="button">HAPTICS: ON</button>
+        <button class="btn" id="refresh-btn" type="button">REFRESH</button>
+        <div class="bat-box" aria-label="Battery 94 percent">
+          <div class="bat-icon"><div class="bat-fill"></div></div>
+          <span>94%</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="main-area">
+      <aside class="left-rail">
+        <button class="btn" onclick="AmuslateShell.openModal('setupModal')">NEW / SETUP</button>
+        <button class="btn" onclick="rollBgDice()">ROLL DICE</button>
+        <button class="btn" onclick="renderBgLog();AmuslateShell.openModal('logModal')">MOVE LOG</button>
+        <button class="btn" onclick="AmuslateShell.openModal('quitModal')">QUIT GAME</button>
+      </aside>
+      <main class="board-zone">
+        <div id="bgBoard" class="bg-frame"></div>
+        <div id="diceRollPopout" class="popout-dice">
+          <div style="font-weight:900;font-size:12px;" id="popDiceTitle">ROLLING DICE...</div>
+          <div style="display:flex;gap:12px;"><div class="die-box" id="pd1">6</div><div class="die-box" id="pd2">6</div></div>
+        </div>
+      </main>
+      <aside class="right-hud">
+        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="bgTurn">DARK (P1)</div></div>
+        <div class="hud-card"><div class="hud-title">DICE REMAINING</div><div id="bgDiceTxt">Tap ROLL DICE</div></div>
+        <div class="hud-card"><div class="hud-title">AI TIER</div><div id="bgTier">Intermediate</div></div>
+        <div class="hud-card"><div class="hud-title">CONTROLS</div><div>Tap source point (or BAR), then destination point (or OFF).</div></div>
+      </aside>
+    </div>
+    <div class="modal-backdrop open" id="setupModal">
+      <div class="modal-box">
+        <div class="modal-hdr"><span>BACKGAMMON — SETUP</span><span>POP-OUT DICE ROLLER</span></div>
+        <div class="setup-grid">
+          <div class="hud-card"><div class="hud-title">MODE & 3-TIER AI</div>
+            <div class="opt-group">
+              <button class="btn lg active" id="bgm-ai" onclick="setBgMode('ai')">1P VS AI</button>
+              <button class="btn lg" id="bgm-2p" onclick="setBgMode('2p')">TWO-PLAYER</button>
+            </div>
+            <div class="opt-group" style="margin-top:8px;">
+              <button class="btn" onclick="setBgAi('Beginner',this)">BEGINNER</button>
+              <button class="btn active" onclick="setBgAi('Intermediate',this)">INTERMEDIATE</button>
+              <button class="btn" onclick="setBgAi('Pro',this)">PRO</button>
+            </div>
+          </div>
+          <div class="hud-card"><div class="hud-title">RULES</div>
+            <p style="font-size:12px;line-height:1.4;">Full 24-point Backgammon with pop-out digital dice tumble, doubles (4 moves), Bar re-entry, hitting single blots, and bearing off.</p>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <button class="btn lg" onclick="AmuslateShell.closeModal('setupModal')">CANCEL</button>
+          <button class="btn lg active" onclick="startBg()">START MATCH</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-backdrop" id="logModal"><div class="modal-box"><div class="modal-hdr"><span>BACKGAMMON LOG</span><button class="btn" onclick="AmuslateShell.closeModal('logModal')">CLOSE</button></div><div class="log-list" id="bgLog"></div></div></div>
+    <div class="modal-backdrop" id="quitModal"><div class="modal-box"><div class="modal-hdr"><span>QUIT BACKGAMMON?</span></div><p>Return to setup?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('quitModal')">KEEP PLAYING</button><button class="btn lg active" onclick="AmuslateShell.closeModal('quitModal');AmuslateShell.openModal('setupModal')">QUIT</button></div></div></div>
+    <div class="modal-backdrop" id="endModal"><div class="modal-box"><div class="modal-hdr"><span id="bgEndTitle">MATCH OVER</span></div><p id="bgEndDesc"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('endModal');AmuslateShell.openModal('setupModal')">NEW GAME</button><button class="btn lg active" onclick="AmuslateShell.closeModal('endModal')">MAIN MENU</button></div></div></div>
+
+  </div>
+  <script>
+/* Amuslate Shared E-Ink Shell Controller */
+(function(){
+  window.AmuslateShell = {
+    hapticsOn: true,
+    init: function(gameTitle) {
+      const wrap = document.getElementById('viewport-wrap');
+      function fit() {
+        const sx = window.innerWidth / 800;
+        const sy = window.innerHeight / 480;
+        const s = Math.min(sx, sy, 1.35);
+        wrap.style.transform = 'scale(' + s.toFixed(4) + ')';
+      }
+      window.addEventListener('resize', fit);
+      fit();
+      const hapBtn = document.getElementById('haptics-toggle');
+      if (hapBtn) {
+        hapBtn.addEventListener('click', () => {
+          this.hapticsOn = !this.hapticsOn;
+          hapBtn.textContent = this.hapticsOn ? 'HAPTICS: ON' : 'HAPTICS: OFF';
+          hapBtn.classList.toggle('active', this.hapticsOn);
+          this.pulse(1);
+        });
+      }
+      const refBtn = document.getElementById('refresh-btn');
+      if (refBtn) {
+        refBtn.addEventListener('click', () => this.refreshScreen());
+      }
+    },
+    pulse: function(effectId) {
+      if (!this.hapticsOn) return;
+      if (navigator.vibrate) {
+        const ms = effectId === 47 ? [30, 30, 30] : effectId === 52 ? [60, 40, 80] : [18];
+        navigator.vibrate(ms);
+      }
+    },
+    refreshScreen: function() {
+      const wrap = document.getElementById('viewport-wrap');
+      if (!wrap) return;
+      wrap.classList.add('eink-flash');
+      setTimeout(() => wrap.classList.remove('eink-flash'), 120);
+    },
+    openModal: function(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('open');
+      this.pulse(1);
+    },
+    closeModal: function(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('open');
+      this.pulse(1);
+    }
+  };
+})();
+
+
+AmuslateShell.init('Backgammon');
+let pts=[], bar={d:0,l:0}, off={d:0,l:0}, bgTurn='d', dice=[], bgSel=null, bgMode='ai', bgAi='Intermediate', bgLog=[], rolling=false;
+function setBgMode(m){ bgMode=m; document.getElementById('bgm-ai').classList.toggle('active',m==='ai'); document.getElementById('bgm-2p').classList.toggle('active',m==='2p'); }
+function setBgAi(t,el){ bgAi=t; el.parentElement.querySelectorAll('.btn').forEach(b=>b.classList.remove('active')); el.classList.add('active'); }
+function startBg(){
+  pts=Array(24).fill(0);
+  // Positive = Dark (moves 23 -> 0), Negative = Light (moves 0 -> 23)
+  pts[23]=2; pts[12]=5; pts[7]=3; pts[5]=5;
+  pts[0]=-2; pts[11]=-5; pts[16]=-3; pts[18]=-5;
+  bar={d:0,l:0}; off={d:0,l:0}; bgTurn='d'; dice=[]; bgSel=null; bgLog=[];
+  document.getElementById('bgTier').textContent=bgMode==='ai'?bgAi:'Pass & Play';
+  AmuslateShell.closeModal('setupModal'); AmuslateShell.refreshScreen(); renderBg();
+}
+function rollBgDice(cb){
+  if(rolling || dice.length) return;
+  rolling=true;
+  const pop=document.getElementById('diceRollPopout');
+  document.getElementById('popDiceTitle').textContent=(bgTurn==='d'?'DARK':'LIGHT')+' ROLLING...';
+  pop.classList.add('open');
+  let ticks=0;
+  const d1=1+Math.floor(Math.random()*6), d2=1+Math.floor(Math.random()*6);
+  const iv=setInterval(()=>{
+    ticks++;
+    document.getElementById('pd1').textContent=ticks<5?(1+Math.floor(Math.random()*6)):d1;
+    document.getElementById('pd2').textContent=ticks<5?(1+Math.floor(Math.random()*6)):d2;
+    if(ticks>=6){
+      clearInterval(iv);
+      setTimeout(()=>{
+        pop.classList.remove('open');
+        rolling=false;
+        dice = d1===d2 ? [d1,d1,d1,d1] : [d1,d2];
+        bgLog.push(`${bgTurn.toUpperCase()} rolled ${d1}-${d2}`);
+        AmuslateShell.pulse(14);
+        renderBg();
+        if(!hasAnyBgMove()){
+          bgLog.push(`${bgTurn.toUpperCase()} blocked — pass`);
+          dice=[]; bgTurn=bgTurn==='d'?'l':'d'; renderBg();
+          if(bgMode==='ai'&&bgTurn==='l') setTimeout(()=>rollBgDice(aiBgTurn),260);
+        } else if(cb) cb();
+      },320);
+    }
+  },70);
+}
+function canBearOff(side){
+  if(bar[side]>0) return false;
+  if(side==='d'){ for(let i=6;i<24;i++) if(pts[i]>0) return false; return true; }
+  for(let i=0;i<18;i++) if(pts[i]<0) return false; return true;
+}
+function legalBgTargets(from){
+  const targets=[];
+  const uniq=[...new Set(dice)];
+  uniq.forEach(d=>{
+    if(from==='bar'){
+      const to = bgTurn==='d' ? 24-d : d-1;
+      if(bgTurn==='d' && pts[to]>=-1) targets.push({from,to,die:d});
+      if(bgTurn==='l' && pts[to]<=1) targets.push({from,to,die:d});
+    } else {
+      const to = bgTurn==='d' ? from-d : from+d;
+      if(to>=0 && to<24){
+        if(bgTurn==='d' && pts[to]>=-1) targets.push({from,to,die:d});
+        if(bgTurn==='l' && pts[to]<=1) targets.push({from,to,die:d});
+      } else if(canBearOff(bgTurn)){
+        targets.push({from,to:'off',die:d});
+      }
+    }
+  });
+  return targets;
+}
+function hasAnyBgMove(){
+  if(bar[bgTurn]>0) return legalBgTargets('bar').length>0;
+  for(let i=0;i<24;i++){
+    if((bgTurn==='d'&&pts[i]>0)||(bgTurn==='l'&&pts[i]<0)){
+      if(legalBgTargets(i).length) return true;
+    }
+  }
+  return false;
+}
+function applyBgMove(mv){
+  if(mv.from==='bar') bar[bgTurn]--;
+  else pts[mv.from] += bgTurn==='d' ? -1 : 1;
+  if(mv.to==='off'){ off[bgTurn]++; }
+  else {
+    if(bgTurn==='d' && pts[mv.to]===-1){ pts[mv.to]=0; bar.l++; }
+    if(bgTurn==='l' && pts[mv.to]===1){ pts[mv.to]=0; bar.d++; }
+    pts[mv.to] += bgTurn==='d' ? 1 : -1;
+  }
+  const idx=dice.indexOf(mv.die); if(idx>=0) dice.splice(idx,1);
+  bgSel=null; AmuslateShell.pulse(14);
+  if(off[bgTurn]>=15){
+    renderBg();
+    document.getElementById('bgEndTitle').textContent=(bgTurn==='d'?'DARK (P1)':'LIGHT (P2/AI)')+' WINS!';
+    document.getElementById('bgEndDesc').textContent='All 15 checkers borne off.';
+    AmuslateShell.pulse(52); AmuslateShell.openModal('endModal'); return;
+  }
+  if(!dice.length || !hasAnyBgMove()){
+    dice=[]; bgTurn=bgTurn==='d'?'l':'d'; renderBg();
+    if(bgMode==='ai'&&bgTurn==='l') setTimeout(()=>rollBgDice(aiBgTurn),260);
+    return;
+  }
+  renderBg();
+}
+function aiBgTurn(){
+  if(bgTurn!=='l'||!dice.length) return;
+  let moves=[];
+  if(bar.l>0) moves=legalBgTargets('bar');
+  else for(let i=0;i<24;i++) if(pts[i]<0) moves.push(...legalBgTargets(i));
+  if(!moves.length){ dice=[]; bgTurn='d'; renderBg(); return; }
+  applyBgMove(moves[0]);
+  if(bgTurn==='l'&&dice.length) setTimeout(aiBgTurn,260);
+}
+function clickBgPoint(idx){
+  if(bgMode==='ai'&&bgTurn==='l') return;
+  if(!dice.length){ rollBgDice(); return; }
+  if(bar[bgTurn]>0 && idx!=='bar'){ AmuslateShell.pulse(47); return; }
+  if(bgSel!==null){
+    const hit=legalBgTargets(bgSel).find(m=>m.to===idx);
+    if(hit){ applyBgMove(hit); return; }
+  }
+  if(idx==='bar' && bar[bgTurn]>0) bgSel='bar';
+  else if(typeof idx==='number' && ((bgTurn==='d'&&pts[idx]>0)||(bgTurn==='l'&&pts[idx]<0))) bgSel=idx;
+  else bgSel=null;
+  renderBg();
+}
+function renderBgLog(){ document.getElementById('bgLog').innerHTML=bgLog.length?bgLog.map((x,i)=>`<div>${i+1}. ${x}</div>`).join(''):'No rolls yet.'; }
+function renderBg(){
+  const b=document.getElementById('bgBoard'); b.innerHTML='';
+  const mkHalf = (topIds, botIds) => {
+    const h=document.createElement('div'); h.className='bg-half';
+    const r1=document.createElement('div'); r1.className='bg-row';
+    topIds.forEach((id,i)=>{
+      const p=document.createElement('div'); p.className='bg-pt'+(i%2?' shaded':'')+(bgSel===id?' sel':'');
+      p.innerHTML=`<div>${id+1}</div>`;
+      const cnt=Math.abs(pts[id]), cls=pts[id]>0?'d':'l';
+      for(let k=0;k<Math.min(cnt,5);k++){
+        const c=document.createElement('div'); c.className='bg-chk '+cls;
+        if(k===4&&cnt>5) c.textContent=cnt;
+        p.appendChild(c);
+      }
+      p.onclick=()=>clickBgPoint(id); r1.appendChild(p);
+    });
+    const r2=document.createElement('div'); r2.className='bg-row';
+    botIds.forEach((id,i)=>{
+      const p=document.createElement('div'); p.className='bg-pt bot'+(i%2?'':' shaded')+(bgSel===id?' sel':'');
+      const cnt=Math.abs(pts[id]), cls=pts[id]>0?'d':'l';
+      for(let k=0;k<Math.min(cnt,5);k++){
+        const c=document.createElement('div'); c.className='bg-chk '+cls;
+        if(k===0&&cnt>5) c.textContent=cnt;
+        p.appendChild(c);
+      }
+      const lbl=document.createElement('div'); lbl.textContent=id+1; p.appendChild(lbl);
+      p.onclick=()=>clickBgPoint(id); r2.appendChild(p);
+    });
+    h.appendChild(r1); h.appendChild(r2); return h;
+  };
+  b.appendChild(mkHalf([12,13,14,15,16,17],[11,10,9,8,7,6]));
+  const barEl=document.createElement('div'); barEl.className='bg-bar';
+  barEl.innerHTML=`<div>BAR</div><div>L:${bar.l}</div><div>D:${bar.d}</div>`;
+  barEl.onclick=()=>clickBgPoint('bar');
+  b.appendChild(barEl);
+  b.appendChild(mkHalf([18,19,20,21,22,23],[5,4,3,2,1,0]));
+  const offEl=document.createElement('div'); offEl.className='bg-off';
+  offEl.innerHTML=`<div>L OFF<br>${off.l}/15</div><div>BEAR<br>OFF</div><div>D OFF<br>${off.d}/15</div>`;
+  offEl.onclick=()=>clickBgPoint('off');
+  b.appendChild(offEl);
+  document.getElementById('bgTurn').textContent=bgTurn==='d'?'DARK (P1)':'LIGHT (P2/AI)';
+  document.getElementById('bgDiceTxt').textContent=dice.length?dice.join(' · '):'Tap ROLL DICE';
+}
+startBg();
+AmuslateShell.openModal('setupModal');
+
+  </script>
+</body>
+</html>

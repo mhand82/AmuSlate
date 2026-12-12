@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=800, initial-scale=1.0, user-scalable=no">
+<title>Amuslate Word Solitaire v1</title>
+<style>
+  :root {
+    --c0: #FFFFFF;
+    --c1: #CCCCCC;
+    --c2: #666666;
+    --c3: #111111;
+    --font-sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-mono: 'Courier New', Courier, monospace;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #222222;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-sans);
+  }
+  #viewport-wrap {
+    width: 800px;
+    height: 480px;
+    transform-origin: center center;
+  }
+  #screen {
+    width: 800px;
+    height: 480px;
+    background: var(--c0);
+    color: var(--c3);
+    border: 3px solid var(--c3);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+  #refresh-flash {
+    position: absolute;
+    inset: 0;
+    background: var(--c3);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 999;
+  }
+  #refresh-flash.active {
+    animation: einkFlash 0.22s steps(2) forwards;
+  }
+  @keyframes einkFlash {
+    0% { opacity: 0.92; background: var(--c3); }
+    50% { opacity: 0.85; background: var(--c0); }
+    100% { opacity: 0; }
+  }
+  #topbar {
+    height: 38px;
+    min-height: 38px;
+    border-bottom: 2px solid var(--c3);
+    background: var(--c0);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px;
+    flex-shrink: 0;
+  }
+  .tb-left, .tb-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .brand-title {
+    font-weight: 900;
+    font-size: 13.5px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .mode-badge {
+    border: 1.5px solid var(--c3);
+    background: var(--c1);
+    padding: 2px 6px;
+    font-size: 9.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    border-radius: 3px;
+  }
+  .tb-btn {
+    height: 26px;
+    padding: 0 8px;
+    border: 1.5px solid var(--c3);
+    border-radius: 4px;
+    background: var(--c0);
+    color: var(--c3);
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tb-btn.active, .tb-btn:active {
+    background: var(--c3);
+    color: var(--c0);
+  }
+  .battery-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10.5px;
+    font-weight: 900;
+    padding-left: 2px;
+  }
+  #workspace {
+    flex: 1;
+    height: 442px;
+    display: flex;
+    flex-direction: row;
+    overflow: hidden;
+  }
+  #left-rail {
+    width: 118px;
+    min-width: 118px;
+    border-right: 2px solid var(--c3);
+    background: var(--c1);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 5px;
+  }
+  .rail-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .rail-btn {
+    width: 100%;
+    min-height: 44px;
+    border: 2px solid var(--c3);
+    border-radius: 5px;
+    background: var(--c0);
+    color: var(--c3);
+    font-size: 10px;
+    font-weight: 900;
+    text-transform: uppercase;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 3px 4px;
+    box-shadow: 2px 2px 0px var(--c3);
+  }
+  .rail-btn.primary {
+    background: var(--c0);
+    border-width: 2.5px;
+  }
+  .rail-btn.toggled, .rail-btn:active:not(:disabled) {
+    background: var(--c3);
+    color: var(--c0);
+  }
+  .rail-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .rail-sub {
+    font-size: 8.5px;
+    font-weight: 700;
+    margin-top: 1px;
+    text-transform: none;
+  }
+  .modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(17, 17, 17, 0.58);
+    z-index: 200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+  }
+  .modal-backdrop.active {
+    display: flex;
+  }
+  .modal-card {
+    background: var(--c0);
+    border: 3px solid var(--c3);
+    box-shadow: 5px 5px 0 var(--c3);
+    width: 100%;
+    max-width: 660px;
+    max-height: 446px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 5px;
+  }
+  .modal-card.dialog-card {
+    max-width: 440px;
+  }
+  .modal-header {
+    height: 34px;
+    background: var(--c3);
+    color: var(--c0);
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 900;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+  .modal-close-x {
+    min-width: 28px;
+    height: 24px;
+    background: var(--c0);
+    color: var(--c3);
+    border: 1.5px solid var(--c0);
+    font-weight: 900;
+    cursor: pointer;
+    border-radius: 3px;
+  }
+  .setup-body {
+    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 10px;
+    flex: 1;
+    overflow: hidden;
+  }
+  .setup-left, .setup-right {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .setup-right {
+    border: 2px solid var(--c3);
+    background: var(--c1);
+    padding: 8px;
+    border-radius: 4px;
+  }
+  .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .field-label {
+    font-size: 10px;
+    font-weight: 900;
+    text-transform: uppercase;
+  }
+  .seg-row {
+    display: flex;
+    gap: 5px;
+  }
+  .seg-btn {
+    flex: 1;
+    min-height: 44px;
+    border: 2px solid var(--c3);
+    border-radius: 4px;
+    background: var(--c0);
+    color: var(--c3);
+    font-size: 10.5px;
+    font-weight: 900;
+    cursor: pointer;
+    padding: 2px 6px;
+  }
+  .seg-btn.selected {
+    background: var(--c3);
+    color: var(--c0);
+  }
+  .setup-actions, .dialog-btn-row {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+  .btn-action {
+    flex: 1;
+    min-height: 44px;
+    border: 2px solid var(--c3);
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .btn-action.light {
+    background: var(--c0);
+    color: var(--c3);
+  }
+  .btn-action.dark {
+    background: var(--c3);
+    color: var(--c0);
+  }
+  .rules-list {
+    padding-left: 15px;
+    font-size: 10.5px;
+    line-height: 1.35;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .live-summary-card {
+    border: 1.5px solid var(--c3);
+    background: var(--c0);
+    padding: 6px 8px;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.35;
+  }
+  .dialog-body {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+  .dialog-headline {
+    font-size: 15px;
+    font-weight: 900;
+  }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    border: 2px solid var(--c3);
+    background: var(--c1);
+    padding: 8px;
+    text-align: center;
+  }
+  .stat-lbl { font-size: 9.5px; font-weight: 800; text-transform: uppercase; }
+  .stat-val { font-size: 14px; font-weight: 900; margin-top: 2px; }
+
+  .ws-arena {
+    flex: 1;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+  }
+  .ws-top-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 102px;
+    flex-shrink: 0;
+  }
+  .stock-waste-grp, .cat-slots-grp {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .card-back {
+    width: 72px;
+    height: 100px;
+    border: 2.5px solid var(--c3);
+    border-radius: 5px;
+    background: var(--c0);
+    box-shadow: 3px 3px 0 var(--c1), 4px 4px 0 var(--c3);
+    padding: 4px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .card-back-inner {
+    width: 100%; height: 100%;
+    border: 1.5px solid var(--c3);
+    background-image: repeating-linear-gradient(45deg, #111111 0px, #111111 2px, #FFFFFF 2px, #FFFFFF 5px);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .card-back-medallion {
+    width: 22px; height: 30px; background: var(--c0); border: 2px solid var(--c3); transform: rotate(45deg);
+  }
+  /* ~5:7 card proportions (72x100) */
+  .w-card {
+    width: 72px;
+    height: 100px;
+    border: 2px solid var(--c3);
+    border-radius: 5px;
+    background: var(--c0);
+    color: var(--c3);
+    box-shadow: 2px 2px 0 var(--c3);
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    text-align: center;
+    cursor: pointer;
+  }
+  .w-card.cat-card {
+    background: var(--c1);
+    border-width: 2.5px;
+  }
+  .w-card.selected {
+    background: var(--c3);
+    color: var(--c0);
+    transform: translateY(-3px);
+  }
+  .w-card-tag {
+    font-size: 8px;
+    font-weight: 900;
+    text-transform: uppercase;
+    border-bottom: 1px solid currentColor;
+    width: 100%;
+    padding-bottom: 2px;
+  }
+  .w-card-word {
+    font-size: 10px;
+    font-weight: 900;
+    word-break: break-word;
+    line-height: 1.15;
+  }
+  .w-card-count {
+    font-size: 8.5px;
+    font-weight: 800;
+  }
+  .cat-slot {
+    width: 72px;
+    height: 100px;
+    border: 2px dashed var(--c2);
+    border-radius: 5px;
+    background: var(--c0);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 900;
+    color: var(--c2);
+    text-align: center;
+    padding: 4px;
+    cursor: pointer;
+  }
+  .ws-tableau {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    padding: 0 24px;
+    overflow: hidden;
+  }
+  .ws-col {
+    position: relative;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+  }
+  .ws-card-wrap {
+    position: absolute;
+    width: 72px;
+  }
+  .ws-facedown {
+    width: 72px;
+    height: 22px;
+    border: 2px solid var(--c3);
+    border-bottom: none;
+    border-radius: 5px 5px 0 0;
+    background-image: repeating-linear-gradient(45deg, #111111 0px, #111111 2px, #CCCCCC 2px, #CCCCCC 5px);
+  }
+  .status-strip {
+    border: 1.5px solid var(--c3);
+    background: var(--c1);
+    padding: 3px 8px;
+    font-size: 10px;
+    font-weight: 900;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div id="viewport-wrap">
+  <div id="screen">
+    <div id="refresh-flash"></div>
+
+    <header id="topbar">
+      <div class="tb-left">
+        <span class="brand-title">AMUSLATE WORD SOLITAIRE</span>
+        <span id="top-mode-badge" class="mode-badge">ASSOCIATIONS • V1</span>
+      </div>
+      <div class="tb-right">
+        <button id="btn-haptic-toggle" class="tb-btn active" type="button" onclick="toggleHaptics()">HAPTICS: ON</button>
+        <button id="btn-eink-refresh" class="tb-btn" type="button" onclick="triggerRefresh()">REFRESH</button>
+        <div class="battery-box" aria-label="Battery 94%">
+          <svg width="22" height="12" viewBox="0 0 22 12">
+            <rect x="0.5" y="1" width="18" height="10" fill="#FFFFFF" stroke="#111111" stroke-width="1.5"/>
+            <rect x="19" y="3.5" width="2.5" height="5" fill="#111111"/>
+            <rect x="2.5" y="3" width="13.5" height="6" fill="#111111"/>
+          </svg>
+          <span>94%</span>
+        </div>
+      </div>
+    </header>
+
+    <main id="workspace">
+      <nav id="left-rail">
+        <div class="rail-group">
+          <button class="rail-btn primary" type="button" onclick="openModal('setup-modal')">New / Setup<span class="rail-sub">Puzzle Sets</span></button>
+          <button class="rail-btn" type="button" onclick="openLogModal()">Move Log<span class="rail-sub">History</span></button>
+          <button class="rail-btn" type="button" onclick="undoMove()">Undo Move<span class="rail-sub">Revert Step</span></button>
+          <button class="rail-btn" type="button" onclick="giveHint()">Hint<span class="rail-sub">Next Match</span></button>
+          <button class="rail-btn" type="button" onclick="openModal('quit-modal')">Quit Game<span class="rail-sub">End Round</span></button>
+        </div>
+        <div class="live-summary-card">
+          <div>MOVES LEFT: <span id="stat-moves">30</span></div>
+          <div>SORTED: <span id="stat-sorted">0 / 16</span></div>
+        </div>
+      </nav>
+
+      <section class="ws-arena">
+        <div class="ws-top-row">
+          <div class="stock-waste-grp">
+            <div id="ws-stock" onclick="drawStock()"></div>
+            <div id="ws-waste"></div>
+          </div>
+          <div class="cat-slots-grp" id="cat-slots"></div>
+        </div>
+        <div class="status-strip" id="ws-status">Anchor a ★ CATEGORY card into a top slot, then sort its matching WORD cards onto it.</div>
+        <div class="ws-tableau" id="ws-tableau"></div>
+      </section>
+    </main>
+
+    <!-- Setup Modal -->
+    <div id="setup-modal" class="modal-backdrop active">
+      <div class="modal-card">
+        <div class="modal-header">
+          <span>Amuslate Word Solitaire • Setup</span>
+          <button class="modal-close-x" type="button" onclick="closeModal('setup-modal')">X</button>
+        </div>
+        <div class="setup-body">
+          <div class="setup-left">
+            <div class="field-group">
+              <span class="field-label">1. Word Association Pack</span>
+              <div class="seg-row">
+                <button type="button" class="seg-btn selected" data-grp="pack" data-val="0" onclick="setOpt('pack',0)">Set #1 (Crossovers)</button>
+                <button type="button" class="seg-btn" data-grp="pack" data-val="1" onclick="setOpt('pack',1)">Set #2 (Nature &amp; Craft)</button>
+              </div>
+            </div>
+            <div class="setup-actions">
+              <button type="button" class="btn-action light" onclick="closeModal('setup-modal')">Cancel</button>
+              <button type="button" class="btn-action dark" onclick="startWordSolitaire()">Deal Puzzle</button>
+            </div>
+          </div>
+          <div class="setup-right">
+            <div>
+              <div class="field-label" style="margin-bottom:5px;">How Word Solitaire Works</div>
+              <ul class="rules-list">
+                <li><strong>Category Cards (★):</strong> Place a Category card onto an empty top Foundation slot first (tap card then slot, or tap the selected Category card twice).</li>
+                <li><strong>Asymmetrical Totals:</strong> Each category has its own target count (shown as <strong>X / Y</strong> on the stack).</li>
+                <li><strong>Penalty Guard:</strong> Placing a word on the wrong Category costs <strong>-1 Move</strong>.</li>
+              </ul>
+            </div>
+            <div class="live-summary-card" id="setup-summary">Pack: Set #1 (Crossovers)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Move Log Modal -->
+    <div id="log-modal" class="modal-backdrop">
+      <div class="modal-card dialog-card">
+        <div class="modal-header">
+          <span>Move Log</span>
+          <button class="modal-close-x" type="button" onclick="closeModal('log-modal')">X</button>
+        </div>
+        <div class="dialog-body">
+          <div id="log-content" style="max-height:160px; overflow-y:auto; font-size:10.5px;">No moves yet.</div>
+          <div class="dialog-btn-row">
+            <button type="button" class="btn-action dark" onclick="closeModal('log-modal')">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quit Modal -->
+    <div id="quit-modal" class="modal-backdrop">
+      <div class="modal-card dialog-card">
+        <div class="modal-header">
+          <span>Quit Word Solitaire?</span>
+          <button class="modal-close-x" type="button" onclick="closeModal('quit-modal')">X</button>
+        </div>
+        <div class="dialog-body">
+          <div>End this puzzle and return to Setup?</div>
+          <div class="dialog-btn-row">
+            <button type="button" class="btn-action light" onclick="closeModal('quit-modal')">Keep Playing</button>
+            <button type="button" class="btn-action dark" onclick="closeModal('quit-modal'); openModal('setup-modal');">Quit Puzzle</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- End Modal -->
+    <div id="gameover-modal" class="modal-backdrop">
+      <div class="modal-card dialog-card">
+        <div class="modal-header">
+          <span id="go-header">Round Complete</span>
+          <button class="modal-close-x" type="button" onclick="closeModal('gameover-modal')">X</button>
+        </div>
+        <div class="dialog-body">
+          <div class="dialog-headline" id="go-title">All Words Sorted!</div>
+          <div id="go-sub">Every category stack completed.</div>
+          <div class="stats-grid">
+            <div><div class="stat-lbl">Moves Left</div><div class="stat-val" id="go-moves">14</div></div>
+            <div><div class="stat-lbl">Sorted</div><div class="stat-val" id="go-sorted">16</div></div>
+            <div><div class="stat-lbl">Categories</div><div class="stat-val">4 / 4</div></div>
+          </div>
+          <div class="dialog-btn-row">
+            <button type="button" class="btn-action light" onclick="closeModal('gameover-modal'); openModal('setup-modal');">Main Menu</button>
+            <button type="button" class="btn-action dark" onclick="closeModal('gameover-modal'); startWordSolitaire();">New Deal</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+
+  function fitViewport() {
+    const wrap = document.getElementById('viewport-wrap');
+    const scale = Math.min(window.innerWidth / 800, window.innerHeight / 480);
+    wrap.style.transform = `scale(${scale})`;
+  }
+  window.addEventListener('resize', fitViewport);
+  fitViewport();
+
+  let hapticsOn = true;
+  function haptic(ms = 16) {
+    if (!hapticsOn) return;
+    if (navigator.vibrate) navigator.vibrate(ms);
+  }
+  function toggleHaptics() {
+    hapticsOn = !hapticsOn;
+    const btn = document.getElementById('btn-haptic-toggle');
+    btn.textContent = hapticsOn ? 'HAPTICS: ON' : 'HAPTICS: OFF';
+    btn.classList.toggle('active', hapticsOn);
+    if (hapticsOn) haptic(22);
+  }
+  function triggerRefresh() {
+    haptic(20);
+    const fl = document.getElementById('refresh-flash');
+    fl.classList.remove('active');
+    void fl.offsetWidth;
+    fl.classList.add('active');
+  }
+  function openModal(id) {
+    haptic(12);
+    document.getElementById(id).classList.add('active');
+  }
+  function closeModal(id) {
+    haptic(12);
+    document.getElementById(id).classList.remove('active');
+  }
+
+  // Asymmetrical category counts (e.g., 5, 4, 4, 3 = 16 words)
+  const WORD_PACKS = [
+    [
+      { cat: "PLANETS", words: ["MARS", "MERCURY", "VENUS", "SATURN", "NEPTUNE"] },
+      { cat: "METALS", words: ["IRON", "COPPER", "SILVER", "GOLD"] },
+      { cat: "FISH", words: ["BASS", "TROUT", "SALMON", "PERCH"] },
+      { cat: "BIRDS", words: ["CRANE", "ROBIN", "HERON"] }
+    ],
+    [
+      { cat: "TREES", words: ["CEDAR", "MAPLE", "BIRCH", "WILLOW", "ASPEN"] },
+      { cat: "TOOLS", words: ["CHISEL", "MALLET", "PLANE", "AUGER"] },
+      { cat: "SPICES", words: ["CUMIN", "MINT", "CLOVE", "SAGE"] },
+      { cat: "GEMS", words: ["JADE", "OPAL", "TOPAZ"] }
+    ]
+  ];
+
+  const cfg = { pack: 0 };
+  let stock = [], waste = [], slots = [null, null, null, null], tableau = [[],[],[],[]];
+  let catTotals = {};
+  let totalWords = 16;
+  let movesLeft = 32;
+  let selected = null;
+  let history = [], logs = [];
+
+  function setOpt(grp, val) {
+    haptic(12);
+    cfg[grp] = val;
+    document.querySelectorAll(`.seg-btn[data-grp="${grp}"]`).forEach(b => {
+      b.classList.toggle('selected', String(b.dataset.val) === String(val));
+    });
+    document.getElementById('setup-summary').textContent =
+      `Pack: ${val === 0 ? 'Set #1 (Crossovers)' : 'Set #2 (Nature & Craft)'}`;
+  }
+
+  function saveSnap() {
+    history.push(JSON.stringify({ stock, waste, slots, tableau, movesLeft }));
+  }
+
+  function undoMove() {
+    if (!history.length) return;
+    haptic(14);
+    const s = JSON.parse(history.pop());
+    stock = s.stock; waste = s.waste; slots = s.slots; tableau = s.tableau; movesLeft = s.movesLeft;
+    selected = null;
+    renderAll();
+  }
+
+  function startWordSolitaire() {
+    closeModal('setup-modal');
+    const pack = WORD_PACKS[cfg.pack];
+    catTotals = {};
+    totalWords = 0;
+    const deck = [];
+    pack.forEach(group => {
+      catTotals[group.cat] = group.words.length;
+      totalWords += group.words.length;
+      deck.push({ type: 'cat', text: group.cat, cat: group.cat, up: false });
+      group.words.forEach(w => deck.push({ type: 'word', text: w, cat: group.cat, up: false }));
+    });
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    tableau = [[],[],[],[]];
+    for (let c = 0; c < 4; c++) {
+      for (let r = 0; r <= c; r++) {
+        const card = deck.pop();
+        if (r === c) card.up = true;
+        tableau[c].push(card);
+      }
+    }
+    stock = deck;
+    waste = [];
+    slots = [null, null, null, null];
+    movesLeft = 32;
+    selected = null;
+    history = [];
+    logs = ["Word Solitaire puzzle dealt."];
+    setStatus("Anchor a ★ CATEGORY card into a top slot, then sort its matching WORD cards onto it.");
+    renderAll();
+  }
+
+  function setStatus(m) {
+    document.getElementById('ws-status').textContent = m;
+  }
+
+  function flipTop() {
+    tableau.forEach(col => {
+      if (col.length && !col[col.length - 1].up) col[col.length - 1].up = true;
+    });
+  }
+
+  function drawStock() {
+    if (movesLeft <= 0) return;
+    haptic(14);
+    saveSnap();
+    selected = null;
+    if (!stock.length) {
+      if (!waste.length) return;
+      stock = waste.reverse().map(c => ({ ...c, up: false }));
+      waste = [];
+      logs.push("Recycled waste pile.");
+    } else {
+      const c = stock.pop();
+      c.up = true;
+      waste.push(c);
+      logs.push(`Drew ${c.text}.`);
+    }
+    movesLeft--;
+    renderAll();
+    checkEnd();
+  }
+
+  function getSelectedStack() {
+    if (!selected) return null;
+    if (selected.zone === 'waste') return waste.length ? [waste[waste.length - 1]] : null;
+    return tableau[selected.col].slice(selected.idx);
+  }
+
+  function removeSelected() {
+    if (selected.zone === 'waste') waste.pop();
+    else tableau[selected.col].splice(selected.idx);
+    flipTop();
+    selected = null;
+  }
+
+  function tryAutoAnchorOrSort(card) {
+    if (card.type === 'cat') {
+      const emptyIdx = slots.findIndex(s => s === null);
+      if (emptyIdx !== -1) {
+        saveSnap();
+        removeSelected();
+        slots[emptyIdx] = { cat: card.cat, count: 0, topWord: card.cat };
+        movesLeft--;
+        logs.push(`Anchored category ${card.cat}.`);
+        setStatus(`Anchored ★ ${card.cat} (0 / ${catTotals[card.cat]}).`);
+        renderAll();
+        checkEnd();
+        return true;
+      }
+    } else {
+      const slotIdx = slots.findIndex(s => s && s.cat === card.cat);
+      if (slotIdx !== -1) {
+        saveSnap();
+        removeSelected();
+        slots[slotIdx].count++;
+        slots[slotIdx].topWord = card.text;
+        movesLeft--;
+        logs.push(`Sorted ${card.text} → ${card.cat}.`);
+        setStatus(`Sorted ${card.text} into ${card.cat} (${slots[slotIdx].count} / ${catTotals[card.cat]}).`);
+        renderAll();
+        checkEnd();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function onWasteClick() {
+    if (!waste.length) return;
+    haptic(12);
+    const top = waste[waste.length - 1];
+    if (selected && selected.zone === 'waste') {
+      tryAutoAnchorOrSort(top);
+      return;
+    }
+    selected = { zone: 'waste' };
+    renderAll();
+  }
+
+  function onCardClick(col, idx) {
+    const card = tableau[col][idx];
+    if (!card.up) return;
+    haptic(12);
+    if (selected) {
+      if (selected.zone === 'tab' && selected.col === col && selected.idx === idx && idx === tableau[col].length - 1) {
+        tryAutoAnchorOrSort(card);
+        return;
+      }
+      const moving = getSelectedStack();
+      if (moving && moving[0].type === 'word' && card.type === 'word' && moving[0].cat === card.cat && idx === tableau[col].length - 1) {
+        saveSnap();
+        removeSelected();
+        tableau[col].push(...moving);
+        movesLeft--;
+        logs.push(`Stacked ${moving[0].text} onto ${card.text}.`);
+        renderAll();
+        checkEnd();
+        return;
+      }
+    }
+    selected = { zone: 'tab', col, idx };
+    renderAll();
+  }
+
+  function onEmptyCol(col) {
+    if (!selected) return;
+    haptic(14);
+    const moving = getSelectedStack();
+    if (!moving) return;
+    saveSnap();
+    removeSelected();
+    tableau[col].push(...moving);
+    movesLeft--;
+    renderAll();
+    checkEnd();
+  }
+
+  function onSlotClick(slotIdx) {
+    if (!selected) return;
+    const moving = getSelectedStack();
+    if (!moving || moving.length !== 1) return;
+    const card = moving[0];
+    const slot = slots[slotIdx];
+    haptic(14);
+    if (!slot) {
+      if (card.type === 'cat') {
+        saveSnap();
+        removeSelected();
+        slots[slotIdx] = { cat: card.cat, count: 0, topWord: card.cat };
+        movesLeft--;
+        logs.push(`Anchored category ${card.cat}.`);
+        renderAll();
+        checkEnd();
+      } else {
+        setStatus("Anchor a ★ CATEGORY card to an empty slot first.");
+      }
+    } else if (card.type === 'word' && card.cat === slot.cat) {
+      saveSnap();
+      removeSelected();
+      slot.count++;
+      slot.topWord = card.text;
+      movesLeft--;
+      logs.push(`Sorted ${card.text} → ${slot.cat}.`);
+      setStatus(`Sorted ${card.text} (${slot.count} / ${catTotals[slot.cat]}).`);
+      renderAll();
+      checkEnd();
+    } else {
+      movesLeft = Math.max(0, movesLeft - 1);
+      selected = null;
+      setStatus(`Mismatch! ${card.text} does not belong in ${slot.cat} (-1 Move).`);
+      renderAll();
+      checkEnd();
+    }
+  }
+
+  function giveHint() {
+    haptic(16);
+    const anchored = slots.filter(Boolean).map(s => s.cat);
+    if (anchored.length === 0) {
+      setStatus("Hint: Look for a ★ CATEGORY card in the tableau or stock to anchor first.");
+    } else {
+      setStatus(`Hint: Sort words matching ${anchored.join(', ')} onto their anchored stacks.`);
+    }
+  }
+
+  function checkEnd() {
+    const sorted = slots.reduce((a, s) => a + (s ? s.count : 0), 0);
+    if (sorted >= totalWords) {
+      document.getElementById('go-header').textContent = "Puzzle Complete";
+      document.getElementById('go-title').textContent = "All Words Sorted!";
+      document.getElementById('go-sub').textContent = "Every category stack completed.";
+      document.getElementById('go-moves').textContent = movesLeft;
+      document.getElementById('go-sorted').textContent = `${sorted}/${totalWords}`;
+      setTimeout(() => openModal('gameover-modal'), 240);
+    } else if (movesLeft <= 0) {
+      document.getElementById('go-header').textContent = "Out of Moves";
+      document.getElementById('go-title').textContent = "No Moves Left";
+      document.getElementById('go-sub').textContent = `Sorted ${sorted} of ${totalWords} words.`;
+      document.getElementById('go-moves').textContent = 0;
+      document.getElementById('go-sorted').textContent = `${sorted}/${totalWords}`;
+      setTimeout(() => openModal('gameover-modal'), 240);
+    }
+  }
+
+  function openLogModal() {
+    document.getElementById('log-content').innerHTML = logs.slice(-12).map(l => `<div>• ${l}</div>`).join('');
+    openModal('log-modal');
+  }
+
+  function cardHTML(card, isSel) {
+    const isCat = card.type === 'cat';
+    return `
+      <div class="w-card ${isCat ? 'cat-card' : ''} ${isSel ? 'selected' : ''}">
+        <div class="w-card-tag">${isCat ? '★ CATEGORY' : 'WORD'}</div>
+        <div class="w-card-word">${card.text}</div>
+        <div class="w-card-count">${isCat ? `0 / ${catTotals[card.cat]}` : '•••'}</div>
+      </div>
+    `;
+  }
+
+  function renderAll() {
+    const sorted = slots.reduce((a, s) => a + (s ? s.count : 0), 0);
+    document.getElementById('stat-moves').textContent = movesLeft;
+    document.getElementById('stat-sorted').textContent = `${sorted} / ${totalWords}`;
+
+    const stockEl = document.getElementById('ws-stock');
+    if (stock.length) {
+      stockEl.innerHTML = `<div class="card-back"><div class="card-back-inner"><div class="card-back-medallion"></div></div></div>`;
+    } else {
+      stockEl.innerHTML = `<div class="cat-slot">↻</div>`;
+    }
+
+    const wasteEl = document.getElementById('ws-waste');
+    if (waste.length) {
+      const top = waste[waste.length - 1];
+      const isSel = selected && selected.zone === 'waste';
+      wasteEl.innerHTML = cardHTML(top, isSel);
+      wasteEl.firstElementChild.onclick = onWasteClick;
+    } else {
+      wasteEl.innerHTML = `<div class="cat-slot" style="cursor:default;">WASTE</div>`;
+    }
+
+    const slotsEl = document.getElementById('cat-slots');
+    slotsEl.innerHTML = '';
+    slots.forEach((s, idx) => {
+      const d = document.createElement('div');
+      if (!s) {
+        d.className = 'cat-slot';
+        d.textContent = '★ CAT SLOT';
+      } else {
+        d.className = 'w-card cat-card';
+        d.innerHTML = `
+          <div class="w-card-tag">★ ${s.cat}</div>
+          <div class="w-card-word">${s.topWord}</div>
+          <div class="w-card-count">${s.count} / ${catTotals[s.cat]}</div>
+        `;
+      }
+      d.onclick = () => onSlotClick(idx);
+      slotsEl.appendChild(d);
+    });
+
+    const tabEl = document.getElementById('ws-tableau');
+    tabEl.innerHTML = '';
+    for (let col = 0; col < 4; col++) {
+      const cDiv = document.createElement('div');
+      cDiv.className = 'ws-col';
+      const pile = tableau[col];
+      if (!pile.length) {
+        const empty = document.createElement('div');
+        empty.className = 'cat-slot';
+        empty.textContent = 'EMPTY';
+        empty.onclick = () => onEmptyCol(col);
+        cDiv.appendChild(empty);
+      } else {
+        let top = 0;
+        pile.forEach((card, idx) => {
+          const w = document.createElement('div');
+          w.className = 'ws-card-wrap';
+          w.style.top = `${top}px`;
+          if (!card.up) {
+            w.innerHTML = `<div class="ws-facedown"></div>`;
+            top += 13;
+          } else {
+            const isSel = selected && selected.zone === 'tab' && selected.col === col && idx >= selected.idx;
+            w.innerHTML = cardHTML(card, isSel);
+            w.firstElementChild.onclick = () => onCardClick(col, idx);
+            top += 24;
+          }
+          cDiv.appendChild(w);
+        });
+      }
+      tabEl.appendChild(cDiv);
+    }
+  }
+
+  startWordSolitaire();
+  openModal('setup-modal');
+</script>
+</body>
+</html>

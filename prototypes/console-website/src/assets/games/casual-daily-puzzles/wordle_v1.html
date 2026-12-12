@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=800, initial-scale=1.0, user-scalable=no">
+<title>Amuslate Wordle v1</title>
+<style>
+  :root {
+    --c0: #FFFFFF;
+    --c1: #CCCCCC;
+    --c2: #666666;
+    --c3: #111111;
+    --font-sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-mono: 'Courier New', Courier, monospace;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #222222;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-sans);
+  }
+  #viewport-wrap {
+    width: 800px;
+    height: 480px;
+    transform-origin: center center;
+  }
+  #screen {
+    width: 800px;
+    height: 480px;
+    background: var(--c0);
+    color: var(--c3);
+    border: 3px solid var(--c3);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+  #refresh-flash {
+    position: absolute;
+    inset: 0;
+    background: var(--c3);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 999;
+  }
+  #refresh-flash.active {
+    animation: einkFlash 0.22s steps(2) forwards;
+  }
+  @keyframes einkFlash {
+    0% { opacity: 0.92; background: var(--c3); }
+    50% { opacity: 0.85; background: var(--c0); }
+    100% { opacity: 0; }
+  }
+  #topbar {
+    height: 38px;
+    min-height: 38px;
+    border-bottom: 2px solid var(--c3);
+    background: var(--c0);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px;
+    flex-shrink: 0;
+  }
+  .tb-left, .tb-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .brand-title {
+    font-weight: 900;
+    font-size: 13.5px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .mode-badge {
+    border: 1.5px solid var(--c3);
+    background: var(--c1);
+    padding: 2px 6px;
+    font-size: 9.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    border-radius: 3px;
+  }
+  .tb-btn {
+    height: 26px;
+    padding: 0 8px;
+    border: 1.5px solid var(--c3);
+    border-radius: 4px;
+    background: var(--c0);
+    color: var(--c3);
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tb-btn.active, .tb-btn:active {
+    background: var(--c3);
+    color: var(--c0);
+  }
+  .battery-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10.5px;
+    font-weight: 900;
+    padding-left: 2px;
+  }
+  #workspace {
+    flex: 1;
+    height: 442px;
+    display: flex;
+    flex-direction: row;
+    overflow: hidden;
+  }
+  #left-rail {
+    width: 118px;
+    min-width: 118px;
+    border-right: 2px solid var(--c3);
+    background: var(--c1);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 5px;
+  }
+  .rail-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .rail-btn {
+    width: 100%;
+    min-height: 44px;
+    border: 2px solid var(--c3);
+    border-radius: 5px;
+    background: var(--c0);
+    color: var(--c3);
+    font-size: 10px;
+    font-weight: 900;
+    text-transform: uppercase;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 3px 4px;
+    box-shadow: 2px 2px 0px var(--c3);
+  }
+  .rail-btn.primary {
+    background: var(--c0);
+    border-width: 2.5px;
+  }
+  .rail-btn.toggled, .rail-btn:active:not(:disabled) {
+    background: var(--c3);
+    color: var(--c0);
+  }
+  .rail-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .rail-sub {
+    font-size: 8.5px;
+    font-weight: 700;
+    margin-top: 1px;
+    text-transform: none;
+  }
+  .modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(17, 17, 17, 0.58);
+    z-index: 200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+  }
+  .modal-backdrop.active {
+    display: flex;
+  }
+  .modal-card {
+    background: var(--c0);
+    border: 3px solid var(--c3);
+    box-shadow: 5px 5px 0 var(--c3);
+    width: 100%;
+    max-width: 660px;
+    max-height: 446px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 5px;
+  }
+  .modal-card.dialog-card {
+    max-width: 440px;
+  }
+  .modal-header {
+    height: 34px;
+    background: var(--c3);
+    color: var(--c0);
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 900;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+  .modal-close-x {
+    min-width: 28px;
+    height: 24px;
+    background: var(--c0);
+    color: var(--c3);
+    border: 1.5px solid var(--c0);
+    font-weight: 900;
+    cursor: pointer;
+    border-radius: 3px;
+  }
+  .setup-body {
+    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 10px;
+    flex: 1;
+    overflow: hidden;
+  }
+  .setup-left, .setup-right {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .setup-right {
+    border: 2px solid var(--c3);
+    background: var(--c1);
+    padding: 8px;
+    border-radius: 4px;
+  }
+  .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .field-label {
+    font-size: 10px;
+    font-weight: 900;
+    text-transform: uppercase;
+  }
+  .seg-row {
+    display: flex;
+    gap: 5px;
+  }
+  .seg-btn {
+    flex: 1;
+    min-height: 44px;
+    border: 2px solid var(--c3);
+    border-radius: 4px;
+    background: var(--c0);
+    color: var(--c3);
+    font-size: 10.5px;
+    font-weight: 900;
+    cursor: pointer;
+    padding: 2px 6px;
+  }
+  .seg-btn.selected {
+    background: var(--c3);
+    color: var(--c0);
+  }
+  .setup-actions, .dialog-btn-row {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+  .btn-action {
+    flex: 1;
+    min-height: 44px;
+    border: 2px solid var(--c3);
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .btn-action.light {
+    background: var(--c0);
+    color: var(--c3);
+  }
+  .btn-action.dark {
+    background: var(--c3);
+    color: var(--c0);
+  }
+  .rules-list {
+    padding-left: 15px;
+    font-size: 10.5px;
+    line-height: 1.35;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .live-summary-card {
+    border: 1.5px solid var(--c3);
+    background: var(--c0);
+    padding: 6px 8px;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.35;
+  }
+  .dialog-body {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+  .dialog-headline {
+    font-size: 15px;
+    font-weight: 900;
+  }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    border: 2px solid var(--c3);
+    background: var(--c1);
+    padding: 8px;
+    text-align: center;
+  }
+  .stat-lbl { font-size: 9.5px; font-weight: 800; text-transform: uppercase; }
+  .stat-val { font-size: 14px; font-weight: 900; margin-top: 2px; }
+
+  .play-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 6px 8px;
+    gap: 5px;
+    overflow: hidden;
+  }
+  .board-row-wrap {
+    flex: 1;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+  }
+  #wordle-grid {
+    display: grid;
+    grid-template-rows: repeat(6, 40px);
+    grid-template-columns: repeat(5, 44px);
+    gap: 4px;
+  }
+  .w-tile {
+    width: 44px;
+    height: 40px;
+    border: 2px solid var(--c3);
+    border-radius: 4px;
+    background: var(--c0);
+    color: var(--c3);
+    font-size: 20px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .w-tile.filled { border-width: 2.5px; }
+  .w-tile.correct { background: var(--c3); color: var(--c0); }
+  .w-tile.present { background: var(--c1); color: var(--c3); border-style: dashed; border-width: 2.5px; }
+  .w-tile.absent { background: var(--c1); color: var(--c2); border-color: var(--c2); }
+  .side-legend {
+    width: 225px;
+    height: 260px;
+    border: 2px solid var(--c3);
+    border-radius: 5px;
+    background: var(--c0);
+    padding: 7px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-size: 10.5px;
+  }
+  .legend-item { display: flex; align-items: center; gap: 7px; font-weight: 800; }
+  .legend-swatch {
+    width: 24px; height: 24px; border: 2px solid var(--c3); border-radius: 3px;
+    display: inline-flex; align-items: center; justify-content: center; font-weight: 900; font-size: 12px;
+  }
+  .legend-swatch.correct { background: var(--c3); color: var(--c0); }
+  .legend-swatch.present { background: var(--c1); border-style: dashed; }
+  .legend-swatch.absent { background: var(--c1); color: var(--c2); border-color: var(--c2); }
+  #status-banner {
+    border: 1.5px solid var(--c3);
+    background: var(--c1);
+    padding: 4px 6px;
+    font-weight: 900;
+    text-align: center;
+    font-size: 10.5px;
+  }
+  #keyboard {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: center;
+  }
+  .kb-row { display: flex; gap: 4px; justify-content: center; }
+  .kb-key {
+    min-width: 48px;
+    height: 44px;
+    border: 2px solid var(--c3);
+    border-radius: 4px;
+    background: var(--c0);
+    color: var(--c3);
+    font-size: 13px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 1.5px 1.5px 0 var(--c3);
+  }
+  .kb-key.wide { min-width: 78px; font-size: 11px; }
+  .kb-key.correct { background: var(--c3); color: var(--c0); }
+  .kb-key.present { background: var(--c1); border-style: dashed; }
+  .kb-key.absent { background: var(--c1); color: var(--c2); border-color: var(--c2); box-shadow: none; }
+  .kb-key:active { transform: translate(1px, 1px); }
+</style>
+</head>
+<body>
+<div id="viewport-wrap">
+  <div id="screen">
+    <div id="refresh-flash"></div>
+
+    <header id="topbar">
+      <div class="tb-left">
+        <span class="brand-title">AMUSLATE WORDLE</span>
+        <span id="top-mode-badge" class="mode-badge">DAILY • STANDARD</span>
+      </div>
+      <div class="tb-right">
+        <button id="btn-haptic-toggle" class="tb-btn active" type="button" onclick="toggleHaptics()">HAPTICS: ON</button>
+        <button id="btn-eink-refresh" class="tb-btn" type="button" onclick="triggerRefresh()">REFRESH</button>
+        <div class="battery-box" aria-label="Battery 94%">
+          <svg width="22" height="12" viewBox="0 0 22 12">
+            <rect x="0.5" y="1" width="18" height="10" fill="#FFFFFF" stroke="#111111" stroke-width="1.5"/>
+            <rect x="19" y="3.5" width="2.5" height="5" fill="#111111"/>
+            <rect x="2.5" y="3" width="13.5" height="6" fill="#111111"/>
+          </svg>
+          <span>94%</span>
+        </div>
+      </div>
+    </header>
+
+    <main id="workspace">
+      <nav id="left-rail">
+        <div class="rail-group">
+          <button class="rail-btn primary" type="button" onclick="openModal('setup-modal')">New / Setup<span class="rail-sub">Daily &amp; Random</span></button>
+          <button class="rail-btn" type="button" onclick="giveHint()">Letter Hint<span class="rail-sub" id="hint-sub">2 Left</span></button>
+          <button class="rail-btn" type="button" onclick="openLogModal()">Guess Log<span class="rail-sub">History</span></button>
+          <button class="rail-btn" type="button" onclick="openModal('quit-modal')">Quit Game<span class="rail-sub">End Round</span></button>
+        </div>
+        <div class="live-summary-card">
+          <div>STREAK: <span id="stat-streak">4</span></div>
+          <div>PLAYED: <span id="stat-played">12</span></div>
+        </div>
+      </nav>
+      <section class="play-area">
+        <div class="board-row-wrap">
+          <div id="wordle-grid"></div>
+          <div class="side-legend">
+            <div style="font-weight:900; border-bottom:1.5px solid var(--c3); padding-bottom:3px;">E-INK TILE KEY</div>
+            <div class="legend-item"><span class="legend-swatch correct">A</span> Exact Spot (#111111)</div>
+            <div class="legend-item"><span class="legend-swatch present">B</span> Wrong Spot (Dashed)</div>
+            <div class="legend-item"><span class="legend-swatch absent">C</span> Not In Word (#CCCCCC)</div>
+            <div id="hard-mode-note" style="font-size:9.5px; color:var(--c2); font-weight:800;">Mode: Standard Rules</div>
+            <div id="status-banner">Guess the 5-letter word in 6 tries.</div>
+          </div>
+        </div>
+        <div id="keyboard"></div>
+      </section>
+    </main>
+
+    <!-- Setup Modal -->
+    <div id="setup-modal" class="modal-backdrop active">
+      <div class="modal-card">
+        <div class="modal-header">
+          <span>Amuslate Wordle • Match Setup</span>
+          <button class="modal-close-x" type="button" onclick="closeModal('setup-modal')">X</button>
+        </div>
+        <div class="setup-body">
+          <div class="setup-left">
+            <div class="field-group">
+              <span class="field-label">1. Puzzle Source</span>
+              <div class="seg-row">
+                <button type="button" class="seg-btn selected" data-grp="source" data-val="daily" onclick="setOpt('source','daily')">Today's Daily</button>
+                <button type="button" class="seg-btn" data-grp="source" data-val="random" onclick="setOpt('source','random')">Random Word</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <span class="field-label">2. Difficulty Rule</span>
+              <div class="seg-row">
+                <button type="button" class="seg-btn selected" data-grp="hard" data-val="0" onclick="setOpt('hard',0)">Standard</button>
+                <button type="button" class="seg-btn" data-grp="hard" data-val="1" onclick="setOpt('hard',1)">Hard Mode</button>
+              </div>
+            </div>
+            <div class="setup-actions">
+              <button type="button" class="btn-action light" onclick="closeModal('setup-modal')">Cancel</button>
+              <button type="button" class="btn-action dark" onclick="startWordle()">Start Wordle</button>
+            </div>
+          </div>
+          <div class="setup-right">
+            <div>
+              <div class="field-label" style="margin-bottom:5px;">Rules &amp; E-Ink Encoding</div>
+              <ul class="rules-list">
+                <li><strong>6 Tries:</strong> Deduce the hidden 5-letter target word within six guesses.</li>
+                <li><strong>High-Contrast Patterns:</strong> Solid dark fill indicates an exact position match; dashed border on mid-gray indicates the letter belongs elsewhere; dimmed gray marks absent letters.</li>
+                <li><strong>Hard Mode:</strong> Any revealed hints must be reused in subsequent guesses.</li>
+              </ul>
+            </div>
+            <div class="live-summary-card" id="setup-summary">Source: Today's Daily • Standard</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Guess Log Modal -->
+    <div id="log-modal" class="modal-backdrop">
+      <div class="modal-card dialog-card">
+        <div class="modal-header">
+          <span>Guess Log</span>
+          <button class="modal-close-x" type="button" onclick="closeModal('log-modal')">X</button>
+        </div>
+        <div class="dialog-body">
+          <div id="log-content" style="min-height:110px; line-height:1.5;">No guesses submitted yet.</div>
+          <div class="dialog-btn-row">
+            <button type="button" class="btn-action dark" onclick="closeModal('log-modal')">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quit Modal -->
+    <div id="quit-modal" class="modal-backdrop">
+      <div class="modal-card dialog-card">
+        <div class="modal-header">
+          <span>Quit Wordle Round?</span>
+          <button class="modal-close-x" type="button" onclick="closeModal('quit-modal')">X</button>
+        </div>
+        <div class="dialog-body">
+          <div>Abandon the current word and return to setup?</div>
+          <div class="dialog-btn-row">
+            <button type="button" class="btn-action light" onclick="closeModal('quit-modal')">Keep Playing</button>
+            <button type="button" class="btn-action dark" onclick="closeModal('quit-modal'); openModal('setup-modal');">Quit Round</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- End Modal -->
+    <div id="gameover-modal" class="modal-backdrop">
+      <div class="modal-card dialog-card">
+        <div class="modal-header">
+          <span id="go-header">Round Complete</span>
+          <button class="modal-close-x" type="button" onclick="closeModal('gameover-modal')">X</button>
+        </div>
+        <div class="dialog-body">
+          <div class="dialog-headline" id="go-title">Solved!</div>
+          <div id="go-sub">Target word: SLATE</div>
+          <div class="stats-grid">
+            <div><div class="stat-lbl">Guesses</div><div class="stat-val" id="go-tries">3 / 6</div></div>
+            <div><div class="stat-lbl">Streak</div><div class="stat-val" id="go-streak">5</div></div>
+            <div><div class="stat-lbl">Hints</div><div class="stat-val" id="go-hints">0</div></div>
+          </div>
+          <div class="dialog-btn-row">
+            <button type="button" class="btn-action light" onclick="closeModal('gameover-modal'); openModal('setup-modal');">Main Menu</button>
+            <button type="button" class="btn-action dark" onclick="closeModal('gameover-modal'); startWordle();">New Word</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+
+  function fitViewport() {
+    const wrap = document.getElementById('viewport-wrap');
+    const scale = Math.min(window.innerWidth / 800, window.innerHeight / 480);
+    wrap.style.transform = `scale(${scale})`;
+  }
+  window.addEventListener('resize', fitViewport);
+  fitViewport();
+
+  let hapticsOn = true;
+  function haptic(ms = 16) {
+    if (!hapticsOn) return;
+    if (navigator.vibrate) navigator.vibrate(ms);
+  }
+  function toggleHaptics() {
+    hapticsOn = !hapticsOn;
+    const btn = document.getElementById('btn-haptic-toggle');
+    btn.textContent = hapticsOn ? 'HAPTICS: ON' : 'HAPTICS: OFF';
+    btn.classList.toggle('active', hapticsOn);
+    if (hapticsOn) haptic(22);
+  }
+  function triggerRefresh() {
+    haptic(20);
+    const fl = document.getElementById('refresh-flash');
+    fl.classList.remove('active');
+    void fl.offsetWidth;
+    fl.classList.add('active');
+  }
+  function openModal(id) {
+    haptic(12);
+    document.getElementById(id).classList.add('active');
+  }
+  function closeModal(id) {
+    haptic(12);
+    document.getElementById(id).classList.remove('active');
+  }
+
+  const WORDS = [
+    "SLATE","CRANE","TRACE","AUDIO","PILOT","BRAVE","CHESS","STONE","LIGHT","BOARD",
+    "CROWN","SPARK","GLOBE","QUEST","FLINT","CHARM","PRISM","VAULT","FROST","PLUMB",
+    "GHOST","SWIFT","BLADE","DRIFT","CEDAR","FORGE","MIRTH","ORBIT","SHARD","QUILT"
+  ];
+  const KB_ROWS = [
+    ["Q","W","E","R","T","Y","U","I","O","P"],
+    ["A","S","D","F","G","H","J","K","L"],
+    ["ENTER","Z","X","C","V","B","N","M","DEL"]
+  ];
+  const cfg = { source: 'daily', hard: 0 };
+  let target = "SLATE";
+  let guesses = [];
+  let current = "";
+  let gameOver = false;
+  let hintsLeft = 2;
+  let keyStates = {};
+  let streak = 4, played = 12;
+
+  function setOpt(grp, val) {
+    haptic(12);
+    cfg[grp] = val;
+    document.querySelectorAll(`.seg-btn[data-grp="${grp}"]`).forEach(b => {
+      b.classList.toggle('selected', String(b.dataset.val) === String(val));
+    });
+    document.getElementById('setup-summary').textContent =
+      `Source: ${cfg.source === 'daily' ? "Today's Daily" : "Random Word"} • ${cfg.hard ? "Hard Mode" : "Standard"}`;
+  }
+
+  function pickWord() {
+    if (cfg.source === 'daily') {
+      const d = new Date();
+      const seed = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+      return WORDS[seed % WORDS.length];
+    }
+    return WORDS[Math.floor(Math.random() * WORDS.length)];
+  }
+
+  function startWordle() {
+    closeModal('setup-modal');
+    target = pickWord();
+    guesses = [];
+    current = "";
+    gameOver = false;
+    hintsLeft = 2;
+    keyStates = {};
+    document.getElementById('hint-sub').textContent = "2 Left";
+    document.getElementById('top-mode-badge').textContent =
+      `${cfg.source === 'daily' ? 'DAILY' : 'RANDOM'} • ${cfg.hard ? 'HARD' : 'STANDARD'}`;
+    document.getElementById('hard-mode-note').textContent =
+      cfg.hard ? "Mode: Hard (Must reuse revealed clues)" : "Mode: Standard Rules";
+    setStatus("Guess the 5-letter word in 6 tries.");
+    renderBoard();
+    renderKeyboard();
+  }
+
+  function setStatus(msg) {
+    document.getElementById('status-banner').textContent = msg;
+  }
+
+  function evaluateGuess(guess, ans) {
+    const res = Array(5).fill('absent');
+    const counts = {};
+    for (let i = 0; i < 5; i++) {
+      if (guess[i] === ans[i]) res[i] = 'correct';
+      else counts[ans[i]] = (counts[ans[i]] || 0) + 1;
+    }
+    for (let i = 0; i < 5; i++) {
+      if (res[i] === 'correct') continue;
+      if (counts[guess[i]] > 0) {
+        res[i] = 'present';
+        counts[guess[i]]--;
+      }
+    }
+    return res;
+  }
+
+  function checkHardMode(guess) {
+    if (!cfg.hard || guesses.length === 0) return null;
+    const prev = guesses[guesses.length - 1];
+    for (let i = 0; i < 5; i++) {
+      if (prev.states[i] === 'correct' && guess[i] !== prev.word[i]) {
+        return `Hard Mode: Position ${i + 1} must be ${prev.word[i]}.`;
+      }
+    }
+    for (let i = 0; i < 5; i++) {
+      if (prev.states[i] === 'present' && !guess.includes(prev.word[i])) {
+        return `Hard Mode: Guess must contain ${prev.word[i]}.`;
+      }
+    }
+    return null;
+  }
+
+  function onKey(k) {
+    if (gameOver) return;
+    haptic(14);
+    if (k === 'DEL' || k === 'BACKSPACE') {
+      current = current.slice(0, -1);
+      renderBoard();
+      return;
+    }
+    if (k === 'ENTER') {
+      if (current.length < 5) {
+        setStatus("Enter all 5 letters first.");
+        return;
+      }
+      const err = checkHardMode(current);
+      if (err) {
+        setStatus(err);
+        return;
+      }
+      const states = evaluateGuess(current, target);
+      guesses.push({ word: current, states });
+      for (let i = 0; i < 5; i++) {
+        const ch = current[i];
+        const st = states[i];
+        if (st === 'correct') keyStates[ch] = 'correct';
+        else if (st === 'present' && keyStates[ch] !== 'correct') keyStates[ch] = 'present';
+        else if (!keyStates[ch]) keyStates[ch] = 'absent';
+      }
+      const won = current === target;
+      current = "";
+      renderBoard();
+      renderKeyboard();
+      if (won || guesses.length >= 6) {
+        gameOver = true;
+        played++;
+        streak = won ? streak + 1 : 0;
+        document.getElementById('stat-streak').textContent = streak;
+        document.getElementById('stat-played').textContent = played;
+        document.getElementById('go-header').textContent = won ? "Victory!" : "Out of Tries";
+        document.getElementById('go-title').textContent = won ? `Solved in ${guesses.length}/6!` : "Better Luck Next Time";
+        document.getElementById('go-sub').textContent = `Target word: ${target}`;
+        document.getElementById('go-tries').textContent = `${guesses.length} / 6`;
+        document.getElementById('go-streak').textContent = streak;
+        document.getElementById('go-hints').textContent = 2 - hintsLeft;
+        setTimeout(() => openModal('gameover-modal'), 280);
+      } else {
+        setStatus(`${6 - guesses.length} tries remaining.`);
+      }
+      return;
+    }
+    if (/^[A-Z]$/.test(k) && current.length < 5) {
+      current += k;
+      renderBoard();
+    }
+  }
+
+  function giveHint() {
+    if (gameOver || hintsLeft <= 0) return;
+    haptic(18);
+    for (let i = 0; i < 5; i++) {
+      const ch = target[i];
+      if (keyStates[ch] !== 'correct') {
+        hintsLeft--;
+        document.getElementById('hint-sub').textContent = `${hintsLeft} Left`;
+        setStatus(`Hint: Letter #${i + 1} is "${ch}".`);
+        return;
+      }
+    }
+  }
+
+  function openLogModal() {
+    const el = document.getElementById('log-content');
+    if (guesses.length === 0) {
+      el.textContent = "No guesses submitted yet.";
+    } else {
+      el.innerHTML = guesses.map((g, idx) =>
+        `<div><strong>#${idx + 1}:</strong> ${g.word} — [${g.states.map(s => s.toUpperCase()).join(', ')}]</div>`
+      ).join('');
+    }
+    openModal('log-modal');
+  }
+
+  function renderBoard() {
+    const grid = document.getElementById('wordle-grid');
+    grid.innerHTML = '';
+    for (let r = 0; r < 6; r++) {
+      for (let c = 0; c < 5; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'w-tile';
+        if (r < guesses.length) {
+          cell.textContent = guesses[r].word[c];
+          cell.classList.add(guesses[r].states[c]);
+        } else if (r === guesses.length && c < current.length) {
+          cell.textContent = current[c];
+          cell.classList.add('filled');
+        }
+        grid.appendChild(cell);
+      }
+    }
+  }
+
+  function renderKeyboard() {
+    const kb = document.getElementById('keyboard');
+    kb.innerHTML = '';
+    KB_ROWS.forEach(row => {
+      const rDiv = document.createElement('div');
+      rDiv.className = 'kb-row';
+      row.forEach(k => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'kb-key' + (k.length > 1 ? ' wide' : '');
+        if (keyStates[k]) btn.classList.add(keyStates[k]);
+        btn.textContent = k === 'DEL' ? '⌫ DEL' : k;
+        btn.onclick = () => onKey(k);
+        rDiv.appendChild(btn);
+      });
+      kb.appendChild(rDiv);
+    });
+  }
+
+  document.addEventListener('keydown', e => {
+    if (document.querySelector('.modal-backdrop.active')) return;
+    const k = e.key.toUpperCase();
+    if (k === 'ENTER' || k === 'BACKSPACE' || /^[A-Z]$/.test(k)) onKey(k);
+  });
+
+  startWordle();
+  openModal('setup-modal');
+</script>
+</body>
+</html>

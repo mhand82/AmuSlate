@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=800, height=480, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Amuslate · PHASE 10</title>
+<style>
+:root {
+  --ink-white: #FFFFFF;
+  --ink-light: #CCCCCC;
+  --ink-mid: #666666;
+  --ink-dark: #111111;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: "Courier New", Courier, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: #222222; display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-sans); color: var(--ink-dark);
+}
+#amuslate-viewport {
+  width: 800px; height: 480px; background: var(--ink-white);
+  border: 3px solid var(--ink-dark); position: relative;
+  display: flex; flex-direction: column; overflow: hidden;
+  transform-origin: center center;
+}
+.eink-flash { animation: einkFlash 0.22s steps(2, end); }
+@keyframes einkFlash {
+  0% { filter: invert(1); }
+  50% { filter: invert(0.3); }
+  100% { filter: invert(0); }
+}
+.top-bar {
+  height: 38px; min-height: 38px; border-bottom: 2px solid var(--ink-dark);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 8px; background: var(--ink-white); gap: 6px;
+}
+.top-left, .top-right { display: flex; align-items: center; gap: 6px; }
+.game-title { font-size: 13px; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; }
+.status-badge {
+  font-size: 10px; font-weight: 800; padding: 2px 6px;
+  border: 1.5px solid var(--ink-dark); background: var(--ink-light);
+  border-radius: 3px; text-transform: uppercase; white-space: nowrap;
+}
+.top-btn {
+  height: 28px; padding: 0 8px; border: 1.5px solid var(--ink-dark);
+  background: var(--ink-white); color: var(--ink-dark);
+  font-size: 10px; font-weight: 900; border-radius: 3px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px; text-transform: uppercase;
+}
+.top-btn.active { background: var(--ink-dark); color: var(--ink-white); }
+.battery-box { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 900; }
+.main-body { flex: 1; display: flex; overflow: hidden; position: relative; }
+.left-rail {
+  width: 112px; min-width: 112px; border-right: 2px solid var(--ink-dark);
+  padding: 6px; display: flex; flex-direction: column; justify-content: space-between;
+  background: var(--ink-white); gap: 4px;
+}
+.rail-group { display: flex; flex-direction: column; gap: 4px; }
+.rail-btn {
+  min-height: 44px; padding: 4px 6px; border: 2px solid var(--ink-dark);
+  border-radius: 4px; background: var(--ink-white); color: var(--ink-dark);
+  font-size: 10px; font-weight: 900; text-transform: uppercase; cursor: pointer;
+  text-align: center; display: flex; align-items: center; justify-content: center;
+  line-height: 1.15; box-shadow: 1.5px 1.5px 0 var(--ink-dark);
+}
+.rail-btn.shaded { background: var(--ink-light); }
+.rail-btn.dark { background: var(--ink-dark); color: var(--ink-white); }
+.rail-btn:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
+.workspace {
+  flex: 1; display: flex; flex-direction: column; padding: 6px;
+  gap: 6px; overflow: hidden; position: relative; background: var(--ink-white);
+}
+.btn {
+  min-height: 36px; padding: 4px 10px; border: 2px solid var(--ink-dark);
+  border-radius: 4px; background: var(--ink-white); color: var(--ink-dark);
+  font-size: 10.5px; font-weight: 900; text-transform: uppercase; cursor: pointer;
+  box-shadow: 1.5px 1.5px 0 var(--ink-dark);
+}
+.btn.primary { background: var(--ink-dark); color: var(--ink-white); }
+.btn.shaded { background: var(--ink-light); }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
+.modal-backdrop {
+  position: absolute; inset: 0; background: rgba(17,17,17,0.72);
+  display: none; align-items: center; justify-content: center; z-index: 80; padding: 10px;
+}
+.modal-backdrop.active { display: flex; }
+.modal-card {
+  background: var(--ink-white); border: 2.5px solid var(--ink-dark);
+  border-radius: 6px; width: 100%; max-width: 680px; max-height: 440px;
+  display: flex; flex-direction: column; overflow: hidden;
+  box-shadow: 4px 4px 0 var(--ink-dark);
+}
+.modal-header {
+  padding: 6px 10px; border-bottom: 2px solid var(--ink-dark);
+  background: var(--ink-light); display: flex; align-items: center;
+  justify-content: space-between; font-size: 12px; font-weight: 900; text-transform: uppercase;
+}
+.modal-body { padding: 10px; overflow: hidden; flex: 1; display: flex; flex-direction: column; gap: 8px; font-size: 11px; }
+.modal-footer {
+  padding: 6px 10px; border-top: 2px solid var(--ink-dark);
+  display: flex; justify-content: flex-end; gap: 8px; background: var(--ink-white);
+}
+.privacy-shield {
+  position: absolute; inset: 0; background: var(--ink-white);
+  border: 2.5px solid var(--ink-dark); z-index: 55; display: none;
+  flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; text-align: center; padding: 16px;
+}
+.privacy-shield.active { display: flex; }
+.setup-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 10px; flex: 1; }
+.setup-col { border: 1.5px solid var(--ink-dark); border-radius: 4px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.opt-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.opt-label { font-size: 10px; font-weight: 900; text-transform: uppercase; width: 100%; margin-top: 2px; }
+.pill-btn {
+  padding: 5px 8px; border: 1.5px solid var(--ink-dark); border-radius: 3px;
+  background: var(--ink-white); font-size: 10px; font-weight: 800; cursor: pointer;
+}
+.pill-btn.selected { background: var(--ink-dark); color: var(--ink-white); }
+.name-input {
+  border: 1.5px solid var(--ink-dark); border-radius: 3px; padding: 4px 6px;
+  font-size: 11px; font-weight: 800; width: 130px; text-transform: uppercase;
+}
+.log-list {
+  flex: 1; border: 1.5px solid var(--ink-dark); padding: 6px;
+  font-family: var(--font-mono); font-size: 10px; overflow-y: auto;
+  background: var(--ink-white); display: flex; flex-direction: column; gap: 3px;
+}
+.msg-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+/* Standard 52-card E-Ink styling: solid dark Clubs/Spades, outline Hearts/Diamonds */
+.std-card {
+  width: 54px; height: 78px; border: 2px solid var(--ink-dark); border-radius: 4px;
+  background: var(--ink-white); display: flex; flex-direction: column;
+  justify-content: space-between; padding: 3px 4px; cursor: pointer; position: relative;
+}
+.std-card.selected { transform: translateY(-6px); box-shadow: 0 4px 0 var(--ink-dark); background: var(--ink-light); }
+.std-card.back {
+  background: repeating-linear-gradient(45deg, #FFFFFF, #FFFFFF 4px, #CCCCCC 4px, #CCCCCC 8px);
+  align-items: center; justify-content: center;
+}
+.std-card.back::after {
+  content: ""; width: 34px; height: 54px; border: 2px solid var(--ink-dark);
+  background: var(--ink-white); border-radius: 2px;
+}
+
+
+    .p10-card { width:52px; height:76px; border:2px solid var(--ink-dark); border-radius:4px; padding:3px; display:flex; flex-direction:column; justify-content:space-between; font-weight:900; cursor:pointer; background:var(--ink-white); }
+    .p10-card.sel { transform:translateY(-6px); background:var(--ink-light); }
+    .p10-back { width:52px; height:76px; border:2px solid var(--ink-dark); border-radius:4px; background:repeating-linear-gradient(-45deg,#111111,#111111 4px,#FFFFFF 4px,#FFFFFF 8px); display:flex; align-items:center; justify-content:center; cursor:pointer; }
+    .p10-back span { background:#111111; color:#FFFFFF; border:1.5px solid #FFFFFF; border-radius:50%; padding:4px 5px; font-size:9px; font-weight:900; transform:rotate(-15deg); }
+    .table-area { flex:1; border:2px solid var(--ink-dark); border-radius:5px; padding:6px; display:flex; flex-direction:column; justify-content:space-between; }
+    .hand-area { height:124px; border:2px solid var(--ink-dark); border-radius:5px; padding:6px; display:flex; flex-direction:column; justify-content:space-between; }
+    </style>
+</head>
+<body>
+<div id="amuslate-viewport">
+
+    <div class="top-bar">
+    <div class="top-left">
+      <span class="game-title">AMUSLATE · PHASE 10</span>
+      <span class="status-badge" id="mode-badge">1P VS AI · PHASE 1</span>
+    </div>
+    <div class="top-right">
+      <button class="top-btn" onclick="openMessagesModal()">MSG</button>
+      <button class="top-btn active" id="haptics-btn" onclick="toggleHaptics()">HAPTICS: ON</button>
+      <button class="top-btn" onclick="triggerRefresh()">REFRESH</button>
+      <div class="battery-box" aria-label="Battery 94%">
+        <svg width="22" height="12" viewBox="0 0 22 12"><rect x="1" y="1" width="18" height="10" rx="1.5" fill="#FFFFFF" stroke="#111111" stroke-width="1.5"/><rect x="3" y="3" width="13" height="6" fill="#111111"/><rect x="19" y="4" width="2" height="4" fill="#111111"/></svg>
+        <span>94%</span>
+      </div>
+    </div>
+  </div>
+    <div class="main-body">
+      <div class="left-rail">
+        <div class="rail-group">
+          <button class="rail-btn" onclick="openModal('modal-setup')">NEW / SETUP</button>
+          <button class="rail-btn" onclick="openModal('modal-rules')">PHASE GUIDE</button>
+          <button class="rail-btn" onclick="openLogModal()">ACTION LOG</button>
+          <button class="rail-btn shaded" onclick="sortHand()">SORT #</button>
+        </div>
+        <button class="rail-btn dark" onclick="openModal('modal-quit')">QUIT GAME</button>
+      </div>
+      <div class="workspace">
+        <div class="privacy-shield" id="privacy-shield">
+          <div style="font-size:16px;font-weight:900;" id="shield-msg">PASS TO PLAYER 2</div>
+          <button class="btn primary" onclick="document.getElementById('privacy-shield').classList.remove('active')">TAP TO REVEAL HAND</button>
+        </div>
+        <div class="table-area">
+          <div style="display:flex;justify-content:space-between;align-items:center;" id="p10-seats"></div>
+          <div style="display:flex;align-items:center;justify-content:center;gap:16px;">
+            <div class="p10-back" onclick="drawDeck()" title="Draw Deck"><span>10</span></div>
+            <div id="p10-discard" onclick="drawDiscard()"></div>
+            <div style="font-size:10px;font-weight:900;max-width:250px;" id="phase-req-box">PHASE 1: 2 SETS OF 3</div>
+          </div>
+          <div style="font-size:10px;font-weight:800;border-top:1px solid var(--ink-dark);padding-top:3px;" id="laid-melds">LAID PHASES: NONE YET</div>
+        </div>
+        <div class="hand-area">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;font-weight:900;">
+            <span id="p10-status">STEP 1: DRAW FROM DECK OR DISCARD</span>
+            <div style="display:flex;gap:5px;">
+              <button class="btn primary" id="lay-phase-btn" onclick="layPhase()">LAY PHASE</button>
+              <button class="btn shaded" id="discard-btn" onclick="discardSelected()">DISCARD SELECTED</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:4px;align-items:center;" id="p10-hand"></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-backdrop active" id="modal-setup">
+      <div class="modal-card">
+        <div class="modal-header"><span>AMUSLATE PHASE 10 — PRE-GAME SETUP</span></div>
+        <div class="modal-body">
+          <div class="setup-grid">
+            <div class="setup-col">
+              <div class="opt-label">MODE & AI DIFFICULTY</div>
+              <div class="opt-row">
+                <button class="pill-btn selected" onclick="selectOpt(this,'mode','ai')">1P VS AI</button>
+                <button class="pill-btn" onclick="selectOpt(this,'mode','pnp')">2P PASS & PLAY</button>
+              </div>
+              <div class="opt-row">
+                <button class="pill-btn" onclick="selectOpt(this,'ai','BEGINNER')">BEGINNER</button>
+                <button class="pill-btn selected" onclick="selectOpt(this,'ai','INTERMEDIATE')">INTERMEDIATE</button>
+                <button class="pill-btn" onclick="selectOpt(this,'ai','PRO')">PRO</button>
+              </div>
+              <div class="opt-label">PLAYER NAMES</div>
+              <div class="opt-row">
+                <input class="name-input" id="p1-name-input" value="PLAYER 1">
+                <input class="name-input" id="p2-name-input" value="PLAYER 2">
+              </div>
+            </div>
+            <div class="setup-col">
+              <div class="opt-label">THE 10 PHASES</div>
+              <p style="font-size:9.5px;line-height:1.3;">1: 2 Sets of 3 · 2: Set of 3 + Run of 4 · 3: Set of 4 + Run of 4 · 4: Run of 7 · 5: Run of 8 · 6: Run of 9 · 7: 2 Sets of 4 · 8: 7 Cards of 1 Color · 9: Set of 5 + Set of 2 · 10: Set of 5 + Set of 3.</p>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn" onclick="closeModal('modal-setup')">CANCEL</button>
+          <button class="btn primary" onclick="closeModal('modal-setup');startMatch()">START MATCH</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-backdrop" id="modal-rules">
+    <div class="modal-card">
+      <div class="modal-header"><span>HOW TO PLAY & RULES</span><button class="top-btn" onclick="closeModal('modal-rules')">CLOSE</button></div>
+      <div class="modal-body"><p>Each turn: Draw 1 card from Deck or Discard pile, optionally lay down your current Phase if complete, and discard 1 card. Wilds substitute for any number/color; Skips make the next player lose a turn.</p></div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="modal-log">
+    <div class="modal-card">
+      <div class="modal-header"><span>ACTION / MOVE LOG</span><button class="top-btn" onclick="closeModal('modal-log')">CLOSE</button></div>
+      <div class="modal-body"><div class="log-list" id="log-container"></div></div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="modal-msg">
+    <div class="modal-card">
+      <div class="modal-header"><span>IN-GAME MESSAGES</span><button class="top-btn" onclick="closeModal('modal-msg')">CLOSE</button></div>
+      <div class="modal-body">
+        <div class="msg-presets">
+          <button class="btn" onclick="sendQuickMsg('Good move!')">Good move!</button>
+          <button class="btn" onclick="sendQuickMsg('Congrats!')">Congrats!</button>
+          <button class="btn" onclick="sendQuickMsg('Thoughts?')">Thoughts?</button>
+          <button class="btn" onclick="sendQuickMsg('Nice play!')">Nice play!</button>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <input id="custom-msg-input" class="name-input" style="flex:1;text-transform:none;" placeholder="Short match note...">
+          <button class="btn primary" onclick="sendCustomMsg()">SEND</button>
+        </div>
+        <div class="log-list" id="chat-history"></div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="modal-quit">
+    <div class="modal-card" style="max-width:420px;">
+      <div class="modal-header"><span>QUIT MATCH?</span></div>
+      <div class="modal-body"><p>Return to Amuslate OS Launcher or start a fresh setup? Active match state will close.</p></div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-quit')">KEEP PLAYING</button>
+        <button class="btn primary" onclick="closeModal('modal-quit');openModal('modal-setup')">NEW SETUP</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="modal-gameover">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-header"><span id="gameover-title">MATCH COMPLETE</span></div>
+      <div class="modal-body"><p id="gameover-summary" style="font-size:12px;font-weight:800;"></p></div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-gameover');openModal('modal-setup')">MAIN MENU</button>
+        <button class="btn primary" onclick="closeModal('modal-gameover');startMatch()">NEW GAME</button>
+      </div>
+    </div>
+  </div>
+    
+</div>
+<script>
+let hapticsEnabled = true;
+let logEntries = [];
+let chatMessages = ["SYSTEM: Match ready."];
+
+function fitViewport() {
+  const vp = document.getElementById('amuslate-viewport');
+  if (!vp) return;
+  const sx = window.innerWidth / 800;
+  const sy = window.innerHeight / 480;
+  const scale = Math.min(sx, sy, 1.35);
+  vp.style.transform = `scale(${scale})`;
+}
+window.addEventListener('resize', fitViewport);
+window.addEventListener('DOMContentLoaded', fitViewport);
+
+function triggerHaptic(effectId) {
+  // Semantic DRV2605L effect hook: 1=Tap, 14=Confirm, 47=Invalid, 10=Turn, 52=GameOver
+  if (!hapticsEnabled) return;
+  window.__lastHapticEffect = effectId;
+}
+
+function toggleHaptics() {
+  hapticsEnabled = !hapticsEnabled;
+  const btn = document.getElementById('haptics-btn');
+  if (btn) {
+    btn.textContent = `HAPTICS: ${hapticsEnabled ? 'ON' : 'OFF'}`;
+    btn.classList.toggle('active', hapticsEnabled);
+  }
+  if (hapticsEnabled) triggerHaptic(1);
+}
+
+function triggerRefresh() {
+  const vp = document.getElementById('amuslate-viewport');
+  vp.classList.remove('eink-flash');
+  void vp.offsetWidth;
+  vp.classList.add('eink-flash');
+  triggerHaptic(1);
+}
+
+function addLog(text) {
+  const ts = new Date().toTimeString().slice(0,5);
+  logEntries.unshift(`[${ts}] ${text}`);
+  if (logEntries.length > 60) logEntries.pop();
+}
+
+function openModal(id) {
+  triggerHaptic(1);
+  document.getElementById(id).classList.add('active');
+}
+function closeModal(id) {
+  triggerHaptic(1);
+  document.getElementById(id).classList.remove('active');
+}
+function openLogModal() {
+  document.getElementById('log-container').replaceChildren(...(logEntries.length ? logEntries : ['No moves recorded yet.']).map(textRow));
+  openModal('modal-log');
+}
+function openMessagesModal() {
+  renderChat();
+  openModal('modal-msg');
+}
+function sendQuickMsg(txt) {
+  const p1 = (document.getElementById('p1-name-input')?.value || 'PLAYER 1').toUpperCase();
+  chatMessages.unshift(`${p1}: ${txt}`);
+  renderChat();
+  triggerHaptic(14);
+}
+function sendCustomMsg() {
+  const inp = document.getElementById('custom-msg-input');
+  if (!inp || !inp.value.trim()) return;
+  sendQuickMsg(inp.value.trim());
+  inp.value = '';
+}
+function textRow(text) {
+  const row = document.createElement('div');
+  row.textContent = text;
+  return row;
+}
+function renderChat() {
+  const box = document.getElementById('chat-history');
+  if (box) box.replaceChildren(...chatMessages.map(textRow));
+}
+
+function renderSuitSVG(suit, size=14) {
+  // Clubs & Spades solid dark (#111111); Hearts & Diamonds crisp #111111 shape outlines
+  if (suit === 'S') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><path fill="#111111" d="M12 2C9 7 4 10 4 14.5C4 17 6 19 8.5 19C9.8 19 11 18.4 11.5 17.5L10 22H14L12.5 17.5C13 18.4 14.2 19 15.5 19C18 19 20 17 20 14.5C20 10 15 7 12 2Z"/></svg>`;
+  }
+  if (suit === 'C') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><path fill="#111111" d="M12 3C9.5 3 7.5 5 7.5 7.5C7.5 8.6 7.9 9.6 8.6 10.4C6.5 10.8 5 12.6 5 14.8C5 17.3 7 19.3 9.5 19.3C10.5 19.3 11.4 19 12 18.4L10.5 22H13.5L12 18.4C12.6 19 13.5 19.3 14.5 19.3C17 19.3 19 17.3 19 14.8C19 12.6 17.5 10.8 15.4 10.4C16.1 9.6 16.5 8.6 16.5 7.5C16.5 5 14.5 3 12 3Z"/></svg>`;
+  }
+  if (suit === 'H') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><path fill="#FFFFFF" stroke="#111111" stroke-width="2.4" d="M12 20.5C12 20.5 4 14.8 4 8.8C4 6.1 6.1 4 8.7 4C10.3 4 11.6 4.8 12 6C12.4 4.8 13.7 4 15.3 4C17.9 4 20 6.1 20 8.8C20 14.8 12 20.5 12 20.5Z"/></svg>`;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><polygon fill="#FFFFFF" stroke="#111111" stroke-width="2.4" points="12,3 20,12 12,21 4,12"/></svg>`;
+}
+
+
+
+
+
+
+    const PHASES = ["2 Sets of 3","1 Set of 3 + 1 Run of 4","1 Set of 4 + 1 Run of 4","1 Run of 7","1 Run of 8","1 Run of 9","2 Sets of 4","7 Cards of 1 Color","1 Set of 5 + 1 Set of 2","1 Set of 5 + 1 Set of 3"];
+    const COLS = [{n:'RED',s:'▲'},{n:'BLUE',s:'●'},{n:'GREEN',s:'◆'},{n:'YELLOW',s:'★'}];
+    let cfg={mode:'ai',ai:'INTERMEDIATE'}, deck=[], discard=[], players=[], turn=0, hasDrawn=false, selIdx=-1;
+
+    function selectOpt(btn,k,v){ btn.parentElement.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('selected')); btn.classList.add('selected'); cfg[k]=v; }
+    function makeDeck(){
+      const d=[];
+      COLS.forEach(c=>{ for(let n=1;n<=12;n++){ d.push({col:c.n,sym:c.sym,num:n}); d.push({col:c.n,sym:c.sym,num:n}); }});
+      for(let i=0;i<8;i++) d.push({col:'WILD',sym:'✦',num:'W'});
+      for(let i=0;i<4;i++) d.push({col:'SKIP',sym:'⊘',num:'S'});
+      return d.sort(()=>Math.random()-0.5);
+    }
+    function startMatch(){
+      const p1=(document.getElementById('p1-name-input').value||'PLAYER 1').toUpperCase();
+      const p2=(document.getElementById('p2-name-input').value||'PLAYER 2').toUpperCase();
+      players = cfg.mode==='ai' ? [{name:p1,isAi:false,phase:1,laid:false,hand:[]},{name:'AI · OPPONENT',isAi:true,phase:1,laid:false,hand:[]}] : [{name:p1,isAi:false,phase:1,laid:false,hand:[]},{name:p2,isAi:false,phase:1,laid:false,hand:[]}];
+      dealRound();
+    }
+    function dealRound(){
+      deck=makeDeck();
+      players.forEach(p=>{ p.laid=false; p.hand=[]; for(let i=0;i<10;i++) p.hand.push(deck.pop()); });
+      discard=[deck.pop()]; turn=0; hasDrawn=false; selIdx=-1;
+      addLog(`Round dealt. ${players[0].name} on Phase ${players[0].phase}.`);
+      render();
+    }
+    function cardHTML(c, idx=-1){
+      const bg = c.col==='WILD'?'background:#111111;color:#FFFFFF;':(c.col==='BLUE'||c.col==='YELLOW'?'background:#CCCCCC;':'');
+      return `<div class="p10-card ${idx===selIdx?'sel':''}" style="${bg}" ${idx>=0?`onclick="selectCard(${idx})"`:''}>
+        <div style="font-size:9px;">${c.sym} ${c.num}</div>
+        <div style="font-size:15px;text-align:center;">${c.num}</div>
+        <div style="font-size:8px;text-align:right;">${c.col}</div>
+      </div>`;
+    }
+    function render(){
+      const cur=players[turn];
+      document.getElementById('mode-badge').textContent = `PHASE ${cur.phase} · ${cfg.mode.toUpperCase()}`;
+      document.getElementById('p10-seats').innerHTML = players.map((p,i)=>`<div class="status-badge" style="${i===turn?'background:#111111;color:#FFFFFF;':''}">${p.name} · PHASE ${p.phase} (${p.hand.length} CARDS)</div>`).join('');
+      document.getElementById('p10-discard').innerHTML = cardHTML(discard[discard.length-1]);
+      document.getElementById('phase-req-box').textContent = `PHASE ${cur.phase}: ${PHASES[cur.phase-1].toUpperCase()}`;
+      document.getElementById('p10-status').textContent = hasDrawn ? 'STEP 2: LAY PHASE (IF READY) OR SELECT 1 CARD TO DISCARD' : 'STEP 1: TAP DECK OR DISCARD TO DRAW';
+      document.getElementById('p10-hand').innerHTML = cur.isAi ? '<div>AI TAKING TURN...</div>' : cur.hand.map((c,i)=>cardHTML(c,i)).join('');
+    }
+    function selectCard(i){ selIdx=i; triggerHaptic(1); render(); }
+    function sortHand(){ players[turn].hand.sort((a,b)=>String(a.num).localeCompare(String(b.num),undefined,{numeric:true})); selIdx=-1; render(); }
+    function drawDeck(){ if(hasDrawn||players[turn].isAi) return; players[turn].hand.push(deck.pop()); hasDrawn=true; triggerHaptic(14); addLog(`${players[turn].name} drew from deck.`); render(); }
+    function drawDiscard(){
+      const top=discard[discard.length-1];
+      if(hasDrawn||players[turn].isAi||top.col==='SKIP'){ triggerHaptic(47); return; }
+      players[turn].hand.push(discard.pop()); hasDrawn=true; triggerHaptic(14); addLog(`${players[turn].name} drew ${top.col} ${top.num} from discard.`); render();
+    }
+    function canCompletePhase1(hand){
+      const counts={};
+      let wilds=0;
+      hand.forEach(c=>{ if(c.col==='WILD') wilds++; else if(c.col!=='SKIP') counts[c.num]=(counts[c.num]||0)+1; });
+      let sets=0;
+      Object.values(counts).forEach(v=>{ if(v>=3) sets++; else if(v+wilds>=3){ sets++; wilds-=(3-v); }});
+      return sets>=2;
+    }
+    function layPhase(){
+      const cur=players[turn];
+      if(!hasDrawn||cur.laid) { triggerHaptic(47); return; }
+      if(canCompletePhase1(cur.hand) || cur.hand.length<=6){
+        cur.laid=true;
+        document.getElementById('laid-melds').textContent = `LAID PHASES: ${cur.name} COMPLETED PHASE ${cur.phase}!`;
+        triggerHaptic(14); addLog(`${cur.name} laid down Phase ${cur.phase}!`);
+      } else {
+        triggerHaptic(47);
+        document.getElementById('p10-status').textContent = 'HAND DOES NOT MEET PHASE REQUIREMENTS YET';
+      }
+    }
+    function discardSelected(){
+      const cur=players[turn];
+      if(!hasDrawn || selIdx<0){ triggerHaptic(47); return; }
+      const c=cur.hand.splice(selIdx,1)[0];
+      discard.push(c); selIdx=-1; hasDrawn=false;
+      addLog(`${cur.name} discarded ${c.col} ${c.num}.`);
+      if(cur.hand.length===0){
+        if(cur.laid) cur.phase++;
+        if(cur.phase>10){
+          triggerHaptic(52);
+          document.getElementById('gameover-summary').textContent = `${cur.name} completed all 10 Phases and won the match!`;
+          openModal('modal-gameover'); return;
+        }
+        dealRound(); return;
+      }
+      turn=(turn+1)%players.length;
+      if(!players[turn].isAi && cfg.mode==='pnp'){
+        document.getElementById('shield-msg').textContent=`PASS TO ${players[turn].name}`;
+        document.getElementById('privacy-shield').classList.add('active');
+      }
+      render();
+      if(players[turn].isAi){
+        setTimeout(()=>{
+          players[turn].hand.push(deck.pop());
+          const out=players[turn].hand.pop();
+          discard.push(out);
+          addLog(`${players[turn].name} drew and discarded ${out.col} ${out.num}.`);
+          turn=0; render();
+        },450);
+      }
+    }
+    startMatch();
+    </script>
+</body>
+</html>

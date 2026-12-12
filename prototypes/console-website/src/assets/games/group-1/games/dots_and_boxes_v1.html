@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amuslate Dots and Boxes (v1)</title>
+  <style>
+/* Amuslate 800x480 4-Level Grayscale E-Ink Base Stylesheet */
+:root {
+  --ink-white: #FFFFFF;
+  --ink-light: #CCCCCC;
+  --ink-mid:   #666666;
+  --ink-dark:  #111111;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: var(--ink-light); color: var(--ink-dark);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex; align-items: center; justify-content: center;
+}
+#viewport-wrap {
+  width: 800px; height: 480px; transform-origin: center center;
+  background: var(--ink-white); border: 3px solid var(--ink-dark);
+  display: grid; grid-template-rows: 42px 1fr; overflow: hidden; position: relative;
+}
+#viewport-wrap.eink-flash { filter: invert(1); }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 10px; border-bottom: 2px solid var(--ink-dark);
+  background: var(--ink-white); font-weight: 700; font-size: 13px;
+}
+.tb-group { display: flex; align-items: center; gap: 8px; }
+.badge {
+  border: 2px solid var(--ink-dark); padding: 2px 7px; font-size: 11px;
+  background: var(--ink-light); font-weight: 800; letter-spacing: 0.3px;
+}
+.btn {
+  min-height: 36px; min-width: 44px; padding: 0 10px;
+  border: 2px solid var(--ink-dark); background: var(--ink-white); color: var(--ink-dark);
+  font-weight: 800; font-size: 12px; cursor: pointer; display: inline-flex;
+  align-items: center; justify-content: center; gap: 5px;
+}
+.btn:active, .btn.active { background: var(--ink-dark); color: var(--ink-white); }
+.btn.lg { min-height: 44px; font-size: 13px; padding: 0 14px; }
+.bat-box { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; }
+.bat-icon {
+  width: 24px; height: 12px; border: 2px solid var(--ink-dark); position: relative; padding: 1px;
+}
+.bat-icon::after {
+  content: ""; position: absolute; right: -4px; top: 2px; width: 2px; height: 4px; background: var(--ink-dark);
+}
+.bat-fill { height: 100%; width: 94%; background: var(--ink-dark); }
+.main-area { display: grid; grid-template-columns: 146px 1fr 186px; height: 438px; overflow: hidden; }
+.left-rail {
+  border-right: 2px solid var(--ink-dark); background: var(--ink-light);
+  padding: 8px; display: flex; flex-direction: column; gap: 7px;
+}
+.left-rail .btn { width: 100%; min-height: 44px; justify-content: flex-start; text-align: left; }
+.board-zone {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 6px; position: relative; background: var(--ink-white); overflow: hidden;
+}
+.right-hud {
+  border-left: 2px solid var(--ink-dark); padding: 8px;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+  background: var(--ink-white); font-size: 12px;
+}
+.hud-card { border: 2px solid var(--ink-dark); padding: 7px; background: var(--ink-white); }
+.hud-card.inverted { background: var(--ink-dark); color: var(--ink-white); }
+.hud-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; }
+.modal-backdrop {
+  position: absolute; inset: 42px 0 0 0; background: rgba(255,255,255,0.94);
+  display: none; align-items: center; justify-content: center; z-index: 30; padding: 12px;
+}
+.modal-backdrop.open { display: flex; }
+.modal-box {
+  width: 100%; max-width: 680px; border: 3px solid var(--ink-dark);
+  background: var(--ink-white); box-shadow: 5px 5px 0 var(--ink-dark);
+  padding: 12px; display: flex; flex-direction: column; gap: 10px;
+}
+.modal-hdr {
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 2px solid var(--ink-dark); padding-bottom: 6px; font-weight: 900; font-size: 15px;
+}
+.setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.opt-group { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.log-list {
+  max-height: 220px; overflow-y: auto; border: 2px solid var(--ink-dark);
+  padding: 6px; font-family: monospace; font-size: 12px; background: var(--ink-white);
+}
+.popout-dice {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  border: 3px solid var(--ink-dark); background: var(--ink-white);
+  box-shadow: 6px 6px 0 var(--ink-dark); padding: 12px 18px; z-index: 25;
+  display: none; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+}
+.popout-dice.open { display: flex; }
+
+
+.dab-board { display: inline-grid; padding: 12px; border: 3px solid var(--ink-dark); background: var(--ink-white); }
+.dab-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-dark); }
+.dab-h { height: 10px; cursor: pointer; display: flex; align-items: center; }
+.dab-h-line { width: 100%; height: 4px; background: var(--ink-light); }
+.dab-h.drawn .dab-h-line { background: var(--ink-dark); height: 6px; }
+.dab-v { width: 10px; cursor: pointer; display: flex; justify-content: center; }
+.dab-v-line { height: 100%; width: 4px; background: var(--ink-light); }
+.dab-v.drawn .dab-v-line { background: var(--ink-dark); width: 6px; }
+.dab-box { display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 16px; }
+.dab-box.p1 { background: var(--ink-dark); color: var(--ink-white); }
+.dab-box.p2 { background: var(--ink-light); color: var(--ink-dark); }
+
+  </style>
+</head>
+<body>
+  <div id="viewport-wrap">
+    <header class="topbar">
+      <div class="tb-group">
+        <span>AMUSLATE · DOTS AND BOXES</span>
+        <span class="badge" id="mode-badge">v1</span>
+      </div>
+      <div class="tb-group">
+        <button class="btn active" id="haptics-toggle" type="button">HAPTICS: ON</button>
+        <button class="btn" id="refresh-btn" type="button">REFRESH</button>
+        <div class="bat-box" aria-label="Battery 94 percent">
+          <div class="bat-icon"><div class="bat-fill"></div></div>
+          <span>94%</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="main-area">
+      <aside class="left-rail">
+        <button class="btn" onclick="AmuslateShell.openModal('setupModal')">NEW / SETUP</button>
+        <button class="btn" onclick="renderDabLog();AmuslateShell.openModal('logModal')">MOVE LOG</button>
+        <button class="btn" onclick="AmuslateShell.openModal('undoModal')">UNDO LINE</button>
+        <button class="btn" onclick="AmuslateShell.openModal('quitModal')">QUIT GAME</button>
+      </aside>
+      <main class="board-zone"><div id="dabBoard" class="dab-board"></div></main>
+      <aside class="right-hud">
+        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="dabTurn">P1 TO DRAW</div></div>
+        <div class="hud-card"><div class="hud-title">BOX SCORE</div><div id="dabScore">P1: 0 | P2/AI: 0</div></div>
+        <div class="hud-card"><div class="hud-title">GRID & AI</div><div id="dabMeta">4×4 · Intermediate</div></div>
+      </aside>
+    </div>
+    <div class="modal-backdrop open" id="setupModal">
+      <div class="modal-box">
+        <div class="modal-hdr"><span>DOTS AND BOXES — SETUP</span><span>4×4 / 5×5 / 6×6</span></div>
+        <div class="setup-grid">
+          <div class="hud-card"><div class="hud-title">MODE & 3-TIER AI</div>
+            <div class="opt-group">
+              <button class="btn active" id="dm-ai" onclick="setDabMode('ai')">1P VS AI</button>
+              <button class="btn" id="dm-2p" onclick="setDabMode('2p')">TWO-PLAYER</button>
+            </div>
+            <div class="opt-group" style="margin-top:6px;">
+              <button class="btn" onclick="setDabAi('Beginner',this)">BEGINNER</button>
+              <button class="btn active" onclick="setDabAi('Intermediate',this)">INTERMEDIATE</button>
+              <button class="btn" onclick="setDabAi('Pro',this)">PRO</button>
+            </div>
+          </div>
+          <div class="hud-card"><div class="hud-title">BOX GRID SIZE</div>
+            <div class="opt-group">
+              <button class="btn lg active" id="dg4" onclick="setDabSz(4)">4×4</button>
+              <button class="btn lg" id="dg5" onclick="setDabSz(5)">5×5</button>
+              <button class="btn lg" id="dg6" onclick="setDabSz(6)">6×6</button>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <button class="btn lg" onclick="AmuslateShell.closeModal('setupModal')">CANCEL</button>
+          <button class="btn lg active" onclick="startDab()">START MATCH</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-backdrop" id="logModal"><div class="modal-box"><div class="modal-hdr"><span>EDGE LOG</span><button class="btn" onclick="AmuslateShell.closeModal('logModal')">CLOSE</button></div><div class="log-list" id="dabLog"></div></div></div>
+    <div class="modal-backdrop" id="undoModal"><div class="modal-box"><div class="modal-hdr"><span>UNDO LINE?</span></div><p>Remove last drawn edge?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('undoModal')">CANCEL</button><button class="btn lg active" onclick="undoDab()">CONFIRM</button></div></div></div>
+    <div class="modal-backdrop" id="quitModal"><div class="modal-box"><div class="modal-hdr"><span>QUIT GAME?</span></div><p>Return to setup?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('quitModal')">KEEP PLAYING</button><button class="btn lg active" onclick="AmuslateShell.closeModal('quitModal');AmuslateShell.openModal('setupModal')">QUIT</button></div></div></div>
+    <div class="modal-backdrop" id="endModal"><div class="modal-box"><div class="modal-hdr"><span id="dabEndTitle">GAME OVER</span></div><p id="dabEndDesc"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('endModal');AmuslateShell.openModal('setupModal')">NEW GAME</button><button class="btn lg active" onclick="AmuslateShell.closeModal('endModal')">MAIN MENU</button></div></div></div>
+
+  </div>
+  <script>
+/* Amuslate Shared E-Ink Shell Controller */
+(function(){
+  window.AmuslateShell = {
+    hapticsOn: true,
+    init: function(gameTitle) {
+      const wrap = document.getElementById('viewport-wrap');
+      function fit() {
+        const sx = window.innerWidth / 800;
+        const sy = window.innerHeight / 480;
+        const s = Math.min(sx, sy, 1.35);
+        wrap.style.transform = 'scale(' + s.toFixed(4) + ')';
+      }
+      window.addEventListener('resize', fit);
+      fit();
+      const hapBtn = document.getElementById('haptics-toggle');
+      if (hapBtn) {
+        hapBtn.addEventListener('click', () => {
+          this.hapticsOn = !this.hapticsOn;
+          hapBtn.textContent = this.hapticsOn ? 'HAPTICS: ON' : 'HAPTICS: OFF';
+          hapBtn.classList.toggle('active', this.hapticsOn);
+          this.pulse(1);
+        });
+      }
+      const refBtn = document.getElementById('refresh-btn');
+      if (refBtn) {
+        refBtn.addEventListener('click', () => this.refreshScreen());
+      }
+    },
+    pulse: function(effectId) {
+      if (!this.hapticsOn) return;
+      if (navigator.vibrate) {
+        const ms = effectId === 47 ? [30, 30, 30] : effectId === 52 ? [60, 40, 80] : [18];
+        navigator.vibrate(ms);
+      }
+    },
+    refreshScreen: function() {
+      const wrap = document.getElementById('viewport-wrap');
+      if (!wrap) return;
+      wrap.classList.add('eink-flash');
+      setTimeout(() => wrap.classList.remove('eink-flash'), 120);
+    },
+    openModal: function(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('open');
+      this.pulse(1);
+    },
+    closeModal: function(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('open');
+      this.pulse(1);
+    }
+  };
+})();
+
+
+AmuslateShell.init('Dots and Boxes');
+let dabN=4, dabMode='ai', dabAi='Intermediate', hEdges=[], vEdges=[], boxes=[], dabTurn=1, dabHist=[];
+function setDabMode(m){ dabMode=m; document.getElementById('dm-ai').classList.toggle('active',m==='ai'); document.getElementById('dm-2p').classList.toggle('active',m==='2p'); }
+function setDabAi(t,el){ dabAi=t; el.parentElement.querySelectorAll('.btn').forEach(b=>b.classList.remove('active')); el.classList.add('active'); }
+function setDabSz(n){ dabN=n; [4,5,6].forEach(x=>document.getElementById('dg'+x).classList.toggle('active',x===n)); }
+function startDab(){
+  hEdges=Array.from({length:dabN+1},()=>Array(dabN).fill(false));
+  vEdges=Array.from({length:dabN},()=>Array(dabN+1).fill(false));
+  boxes=Array.from({length:dabN},()=>Array(dabN).fill(0));
+  dabTurn=1; dabHist=[];
+  document.getElementById('dabMeta').textContent=`${dabN}×${dabN} · ${dabMode==='ai'?dabAi:'2P'}`;
+  AmuslateShell.closeModal('setupModal'); AmuslateShell.refreshScreen(); renderDab();
+}
+function claimBoxes(){
+  let claimed=0;
+  for(let r=0;r<dabN;r++) for(let c=0;c<dabN;c++) if(!boxes[r][c]){
+    if(hEdges[r][c]&&hEdges[r+1][c]&&vEdges[r][c]&&vEdges[r][c+1]){ boxes[r][c]=dabTurn; claimed++; }
+  }
+  return claimed;
+}
+function playEdge(type,r,c){
+  if(dabMode==='ai'&&dabTurn===2) return;
+  execEdge(type,r,c);
+}
+function execEdge(type,r,c){
+  if(type==='h'){ if(hEdges[r][c]) return; hEdges[r][c]=true; }
+  else { if(vEdges[r][c]) return; vEdges[r][c]=true; }
+  dabHist.push({type,r,c,turn:dabTurn});
+  AmuslateShell.pulse(14);
+  const got=claimBoxes();
+  let p1=0, p2=0;
+  for(let i=0;i<dabN;i++) for(let j=0;j<dabN;j++){ if(boxes[i][j]===1)p1++; if(boxes[i][j]===2)p2++; }
+  if(p1+p2===dabN*dabN){
+    renderDab();
+    document.getElementById('dabEndTitle').textContent=p1===p2?'TIE GAME!':(p1>p2?'PLAYER 1 WINS!':'PLAYER 2 / AI WINS!');
+    document.getElementById('dabEndDesc').textContent=`Final Score — P1: ${p1}, P2/AI: ${p2}`;
+    AmuslateShell.pulse(52); AmuslateShell.openModal('endModal'); return;
+  }
+  if(!got) dabTurn = dabTurn===1?2:1;
+  renderDab();
+  if(dabMode==='ai'&&dabTurn===2) setTimeout(aiDab,220);
+}
+function boxSides(r,c){ return (hEdges[r][c]?1:0)+(hEdges[r+1][c]?1:0)+(vEdges[r][c]?1:0)+(vEdges[r][c+1]?1:0); }
+function aiDab(){
+  if(dabTurn!==2) return;
+  const open=[];
+  for(let r=0;r<=dabN;r++) for(let c=0;c<dabN;c++) if(!hEdges[r][c]) open.push({t:'h',r,c});
+  for(let r=0;r<dabN;r++) for(let c=0;c<=dabN;c++) if(!vEdges[r][c]) open.push({t:'v',r,c});
+  if(!open.length) return;
+  // Prefer closing a 3-sided box
+  for(const e of open){
+    const adj = e.t==='h' ? [[e.r-1,e.c],[e.r,e.c]] : [[e.r,e.c-1],[e.r,e.c]];
+    if(adj.some(([br,bc])=>br>=0&&br<dabN&&bc>=0&&bc<dabN&&boxSides(br,bc)===3)){ execEdge(e.t,e.r,e.c); return; }
+  }
+  // Safe edges (avoid making a 3rd side)
+  const safe = open.filter(e=>{
+    const adj = e.t==='h' ? [[e.r-1,e.c],[e.r,e.c]] : [[e.r,e.c-1],[e.r,e.c]];
+    return !adj.some(([br,bc])=>br>=0&&br<dabN&&bc>=0&&bc<dabN&&boxSides(br,bc)===2);
+  });
+  const pool = (dabAi!=='Beginner' && safe.length) ? safe : open;
+  const pick = pool[Math.floor(Math.random()*pool.length)];
+  execEdge(pick.t,pick.r,pick.c);
+}
+function undoDab(){
+  AmuslateShell.closeModal('undoModal'); if(!dabHist.length) return;
+  const l=dabHist.pop();
+  if(l.type==='h') hEdges[l.r][l.c]=false; else vEdges[l.r][l.c]=false;
+  for(let r=0;r<dabN;r++) for(let c=0;c<dabN;c++) if(!(hEdges[r][c]&&hEdges[r+1][c]&&vEdges[r][c]&&vEdges[r][c+1])) boxes[r][c]=0;
+  dabTurn=l.turn; renderDab();
+}
+function renderDabLog(){ document.getElementById('dabLog').innerHTML=dabHist.length?dabHist.map((x,i)=>`<div>${i+1}. P${x.turn} ${x.type.toUpperCase()}(${x.r+1},${x.c+1})</div>`).join(''):'No lines drawn yet.'; }
+function renderDab(){
+  const b=document.getElementById('dabBoard'); b.innerHTML='';
+  const cellSz = Math.floor((340 - (dabN+1)*10) / dabN);
+  const cols=[]; for(let i=0;i<dabN;i++) cols.push('10px', cellSz+'px'); cols.push('10px');
+  b.style.gridTemplateColumns=cols.join(' ');
+  b.style.gridTemplateRows=cols.join(' ');
+  let p1=0, p2=0;
+  for(let r=0;r<dabN;r++) for(let c=0;c<dabN;c++){ if(boxes[r][c]===1)p1++; if(boxes[r][c]===2)p2++; }
+  for(let gr=0;gr<2*dabN+1;gr++) for(let gc=0;gc<2*dabN+1;gc++){
+    const el=document.createElement('div');
+    if(gr%2===0 && gc%2===0){ el.className='dab-dot'; }
+    else if(gr%2===0 && gc%2===1){
+      const r=gr/2, c=(gc-1)/2;
+      el.className='dab-h'+(hEdges[r][c]?' drawn':'');
+      el.innerHTML='<div class="dab-h-line"></div>';
+      el.onclick=()=>playEdge('h',r,c);
+    } else if(gr%2===1 && gc%2===0){
+      const r=(gr-1)/2, c=gc/2;
+      el.className='dab-v'+(vEdges[r][c]?' drawn':'');
+      el.innerHTML='<div class="dab-v-line"></div>';
+      el.onclick=()=>playEdge('v',r,c);
+    } else {
+      const r=(gr-1)/2, c=(gc-1)/2, owner=boxes[r][c];
+      el.className='dab-box'+(owner===1?' p1':(owner===2?' p2':''));
+      el.textContent=owner===1?'1':(owner===2?'2':'');
+    }
+    b.appendChild(el);
+  }
+  document.getElementById('dabTurn').textContent=dabTurn===1?'P1 TO DRAW':(dabMode==='ai'?'AI TO DRAW':'P2 TO DRAW');
+  document.getElementById('dabScore').textContent=`P1: ${p1} | P2/AI: ${p2}`;
+}
+startDab();
+AmuslateShell.openModal('setupModal');
+
+  </script>
+</body>
+</html>

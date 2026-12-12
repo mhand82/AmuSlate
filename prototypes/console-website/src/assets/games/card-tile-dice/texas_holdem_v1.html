@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=800, height=480, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Amuslate · TEXAS HOLD'EM POKER</title>
+<style>
+:root {
+  --ink-white: #FFFFFF;
+  --ink-light: #CCCCCC;
+  --ink-mid: #666666;
+  --ink-dark: #111111;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: "Courier New", Courier, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: #222222; display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-sans); color: var(--ink-dark);
+}
+#amuslate-viewport {
+  width: 800px; height: 480px; background: var(--ink-white);
+  border: 3px solid var(--ink-dark); position: relative;
+  display: flex; flex-direction: column; overflow: hidden;
+  transform-origin: center center;
+}
+.eink-flash { animation: einkFlash 0.22s steps(2, end); }
+@keyframes einkFlash {
+  0% { filter: invert(1); }
+  50% { filter: invert(0.3); }
+  100% { filter: invert(0); }
+}
+.top-bar {
+  height: 38px; min-height: 38px; border-bottom: 2px solid var(--ink-dark);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 8px; background: var(--ink-white); gap: 6px;
+}
+.top-left, .top-right { display: flex; align-items: center; gap: 6px; }
+.game-title { font-size: 13px; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; }
+.status-badge {
+  font-size: 10px; font-weight: 800; padding: 2px 6px;
+  border: 1.5px solid var(--ink-dark); background: var(--ink-light);
+  border-radius: 3px; text-transform: uppercase; white-space: nowrap;
+}
+.top-btn {
+  height: 28px; padding: 0 8px; border: 1.5px solid var(--ink-dark);
+  background: var(--ink-white); color: var(--ink-dark);
+  font-size: 10px; font-weight: 900; border-radius: 3px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px; text-transform: uppercase;
+}
+.top-btn.active { background: var(--ink-dark); color: var(--ink-white); }
+.battery-box { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 900; }
+.main-body { flex: 1; display: flex; overflow: hidden; position: relative; }
+.left-rail {
+  width: 112px; min-width: 112px; border-right: 2px solid var(--ink-dark);
+  padding: 6px; display: flex; flex-direction: column; justify-content: space-between;
+  background: var(--ink-white); gap: 4px;
+}
+.rail-group { display: flex; flex-direction: column; gap: 4px; }
+.rail-btn {
+  min-height: 44px; padding: 4px 6px; border: 2px solid var(--ink-dark);
+  border-radius: 4px; background: var(--ink-white); color: var(--ink-dark);
+  font-size: 10px; font-weight: 900; text-transform: uppercase; cursor: pointer;
+  text-align: center; display: flex; align-items: center; justify-content: center;
+  line-height: 1.15; box-shadow: 1.5px 1.5px 0 var(--ink-dark);
+}
+.rail-btn.shaded { background: var(--ink-light); }
+.rail-btn.dark { background: var(--ink-dark); color: var(--ink-white); }
+.rail-btn:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
+.workspace {
+  flex: 1; display: flex; flex-direction: column; padding: 6px;
+  gap: 6px; overflow: hidden; position: relative; background: var(--ink-white);
+}
+.btn {
+  min-height: 36px; padding: 4px 10px; border: 2px solid var(--ink-dark);
+  border-radius: 4px; background: var(--ink-white); color: var(--ink-dark);
+  font-size: 10.5px; font-weight: 900; text-transform: uppercase; cursor: pointer;
+  box-shadow: 1.5px 1.5px 0 var(--ink-dark);
+}
+.btn.primary { background: var(--ink-dark); color: var(--ink-white); }
+.btn.shaded { background: var(--ink-light); }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
+.modal-backdrop {
+  position: absolute; inset: 0; background: rgba(17,17,17,0.72);
+  display: none; align-items: center; justify-content: center; z-index: 80; padding: 10px;
+}
+.modal-backdrop.active { display: flex; }
+.modal-card {
+  background: var(--ink-white); border: 2.5px solid var(--ink-dark);
+  border-radius: 6px; width: 100%; max-width: 680px; max-height: 440px;
+  display: flex; flex-direction: column; overflow: hidden;
+  box-shadow: 4px 4px 0 var(--ink-dark);
+}
+.modal-header {
+  padding: 6px 10px; border-bottom: 2px solid var(--ink-dark);
+  background: var(--ink-light); display: flex; align-items: center;
+  justify-content: space-between; font-size: 12px; font-weight: 900; text-transform: uppercase;
+}
+.modal-body { padding: 10px; overflow: hidden; flex: 1; display: flex; flex-direction: column; gap: 8px; font-size: 11px; }
+.modal-footer {
+  padding: 6px 10px; border-top: 2px solid var(--ink-dark);
+  display: flex; justify-content: flex-end; gap: 8px; background: var(--ink-white);
+}
+.privacy-shield {
+  position: absolute; inset: 0; background: var(--ink-white);
+  border: 2.5px solid var(--ink-dark); z-index: 55; display: none;
+  flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; text-align: center; padding: 16px;
+}
+.privacy-shield.active { display: flex; }
+.setup-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 10px; flex: 1; }
+.setup-col { border: 1.5px solid var(--ink-dark); border-radius: 4px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.opt-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.opt-label { font-size: 10px; font-weight: 900; text-transform: uppercase; width: 100%; margin-top: 2px; }
+.pill-btn {
+  padding: 5px 8px; border: 1.5px solid var(--ink-dark); border-radius: 3px;
+  background: var(--ink-white); font-size: 10px; font-weight: 800; cursor: pointer;
+}
+.pill-btn.selected { background: var(--ink-dark); color: var(--ink-white); }
+.name-input {
+  border: 1.5px solid var(--ink-dark); border-radius: 3px; padding: 4px 6px;
+  font-size: 11px; font-weight: 800; width: 130px; text-transform: uppercase;
+}
+.log-list {
+  flex: 1; border: 1.5px solid var(--ink-dark); padding: 6px;
+  font-family: var(--font-mono); font-size: 10px; overflow-y: auto;
+  background: var(--ink-white); display: flex; flex-direction: column; gap: 3px;
+}
+.msg-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+/* Standard 52-card E-Ink styling: solid dark Clubs/Spades, outline Hearts/Diamonds */
+.std-card {
+  width: 54px; height: 78px; border: 2px solid var(--ink-dark); border-radius: 4px;
+  background: var(--ink-white); display: flex; flex-direction: column;
+  justify-content: space-between; padding: 3px 4px; cursor: pointer; position: relative;
+}
+.std-card.selected { transform: translateY(-6px); box-shadow: 0 4px 0 var(--ink-dark); background: var(--ink-light); }
+.std-card.back {
+  background: repeating-linear-gradient(45deg, #FFFFFF, #FFFFFF 4px, #CCCCCC 4px, #CCCCCC 8px);
+  align-items: center; justify-content: center;
+}
+.std-card.back::after {
+  content: ""; width: 34px; height: 54px; border: 2px solid var(--ink-dark);
+  background: var(--ink-white); border-radius: 2px;
+}
+
+
+    .poker-table { flex:1; border:2px solid var(--ink-dark); border-radius:8px; padding:6px; display:flex; flex-direction:column; justify-content:space-between; background:var(--ink-white); }
+    .seats-strip { display:flex; justify-content:space-between; gap:6px; }
+    .seat-pill { flex:1; border:1.5px solid var(--ink-dark); border-radius:4px; padding:4px 6px; font-size:9.5px; font-weight:900; display:flex; justify-content:space-between; }
+    .seat-pill.active { background:var(--ink-dark); color:var(--ink-white); }
+    .board-center { display:flex; flex-direction:column; align-items:center; gap:5px; }
+    .comm-row { display:flex; gap:6px; }
+    .card-slot { width:54px; height:78px; border:1.5px dashed var(--ink-dark); border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:9px; font-weight:800; color:var(--ink-mid); }
+    .lower-tray { height:132px; border:2px solid var(--ink-dark); border-radius:5px; padding:6px; display:flex; justify-content:space-between; gap:8px; }
+    .ctrl-box { width:260px; border-left:2px solid var(--ink-dark); padding-left:8px; display:flex; flex-direction:column; justify-content:space-between; }
+    .act-grid { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
+    </style>
+</head>
+<body>
+<div id="amuslate-viewport">
+
+    <div class="top-bar">
+    <div class="top-left">
+      <span class="game-title">AMUSLATE · TEXAS HOLD'EM POKER</span>
+      <span class="status-badge" id="mode-badge">1P VS AI · INTERMEDIATE</span>
+    </div>
+    <div class="top-right">
+      <button class="top-btn" onclick="openMessagesModal()">MSG</button>
+      <button class="top-btn active" id="haptics-btn" onclick="toggleHaptics()">HAPTICS: ON</button>
+      <button class="top-btn" onclick="triggerRefresh()">REFRESH</button>
+      <div class="battery-box" aria-label="Battery 94%">
+        <svg width="22" height="12" viewBox="0 0 22 12"><rect x="1" y="1" width="18" height="10" rx="1.5" fill="#FFFFFF" stroke="#111111" stroke-width="1.5"/><rect x="3" y="3" width="13" height="6" fill="#111111"/><rect x="19" y="4" width="2" height="4" fill="#111111"/></svg>
+        <span>94%</span>
+      </div>
+    </div>
+  </div>
+    <div class="main-body">
+      <div class="left-rail">
+        <div class="rail-group">
+          <button class="rail-btn" onclick="openModal('modal-setup')">NEW / SETUP</button>
+          <button class="rail-btn" onclick="openModal('modal-rules')">HAND RANKS</button>
+          <button class="rail-btn" onclick="openLogModal()">ACTION LOG</button>
+          <button class="rail-btn shaded" onclick="toggleHideCards()">HIDE / PEEK</button>
+        </div>
+        <button class="rail-btn dark" onclick="openModal('modal-quit')">QUIT GAME</button>
+      </div>
+      <div class="workspace">
+        <div class="privacy-shield" id="privacy-shield">
+          <div style="font-size:16px;font-weight:900;" id="shield-msg">PASS TO PLAYER 2</div>
+          <div style="font-size:11px;font-weight:700;">Tap to reveal your private hole cards</div>
+          <button class="btn primary" onclick="document.getElementById('privacy-shield').classList.remove('active')">TAP TO REVEAL HAND</button>
+        </div>
+        <div class="poker-table">
+          <div class="seats-strip" id="seats-strip"></div>
+          <div class="board-center">
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span class="status-badge" id="street-badge">PRE-FLOP</span>
+              <span class="status-badge" style="background:#111111;color:#FFFFFF;" id="pot-badge">POT: $30</span>
+            </div>
+            <div class="comm-row" id="comm-row"></div>
+          </div>
+        </div>
+        <div class="lower-tray">
+          <div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;">
+            <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:900;">
+              <span id="active-player-label">PLAYER 1 HOLE CARDS</span>
+              <span class="status-badge" id="hand-eval-badge">HIGH CARD</span>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;" id="hole-cards-row"></div>
+          </div>
+          <div class="ctrl-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;font-weight:900;">
+              <span>RAISE TO: $<span id="raise-amt">40</span></span>
+              <div style="display:flex;gap:3px;">
+                <button class="pill-btn" onclick="adjRaise(-20)">-20</button>
+                <button class="pill-btn" onclick="adjRaise(20)">+20</button>
+              </div>
+            </div>
+            <div class="act-grid">
+              <button class="btn" onclick="playerAction('fold')">FOLD</button>
+              <button class="btn shaded" id="call-btn" onclick="playerAction('call')">CHECK / CALL</button>
+              <button class="btn primary" onclick="playerAction('raise')">BET / RAISE</button>
+              <button class="btn" onclick="playerAction('allin')">ALL-IN</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-backdrop active" id="modal-setup">
+      <div class="modal-card">
+        <div class="modal-header"><span>AMUSLATE POKER — TEXAS HOLD'EM SETUP</span></div>
+        <div class="modal-body">
+          <div class="setup-grid">
+            <div class="setup-col">
+              <div class="opt-label">TABLE MODE & AI TIER</div>
+              <div class="opt-row">
+                <button class="pill-btn selected" onclick="selectOpt(this,'mode','ai')">1P VS AI (4-MAX)</button>
+                <button class="pill-btn" onclick="selectOpt(this,'mode','pnp')">2P PASS & PLAY</button>
+              </div>
+              <div class="opt-row">
+                <button class="pill-btn" onclick="selectOpt(this,'ai','BEGINNER')">BEGINNER</button>
+                <button class="pill-btn selected" onclick="selectOpt(this,'ai','INTERMEDIATE')">INTERMEDIATE</button>
+                <button class="pill-btn" onclick="selectOpt(this,'ai','PRO')">PRO</button>
+              </div>
+              <div class="opt-label">PLAYER NAMES</div>
+              <div class="opt-row">
+                <input class="name-input" id="p1-name-input" value="PLAYER 1">
+                <input class="name-input" id="p2-name-input" value="PLAYER 2">
+              </div>
+            </div>
+            <div class="setup-col">
+              <div class="opt-label">E-INK CARD & TABLE CONVENTIONS</div>
+              <p><b>Spades (♠) & Clubs (♣):</b> Solid dark #111111 ink.<br><b>Hearts (♥) & Diamonds (♦):</b> Crisp #111111 shape outlines.</p>
+              <p>Starting Stack: <b>$1,000</b> · Blinds: <b>$10 / $20</b>. Best 5-card hand from 2 hole + 5 community cards wins the pot.</p>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn" onclick="closeModal('modal-setup')">CANCEL</button>
+          <button class="btn primary" onclick="closeModal('modal-setup');startMatch()">START MATCH</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-backdrop" id="modal-rules">
+    <div class="modal-card">
+      <div class="modal-header"><span>HOW TO PLAY & RULES</span><button class="top-btn" onclick="closeModal('modal-rules')">CLOSE</button></div>
+      <div class="modal-body"><p><b>Hand Rankings (High to Low):</b> Royal Flush, Straight Flush, Four of a Kind, Full House, Flush, Straight, Three of a Kind, Two Pair, One Pair, High Card.</p></div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="modal-log">
+    <div class="modal-card">
+      <div class="modal-header"><span>ACTION / MOVE LOG</span><button class="top-btn" onclick="closeModal('modal-log')">CLOSE</button></div>
+      <div class="modal-body"><div class="log-list" id="log-container"></div></div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="modal-msg">
+    <div class="modal-card">
+      <div class="modal-header"><span>IN-GAME MESSAGES</span><button class="top-btn" onclick="closeModal('modal-msg')">CLOSE</button></div>
+      <div class="modal-body">
+        <div class="msg-presets">
+          <button class="btn" onclick="sendQuickMsg('Good move!')">Good move!</button>
+          <button class="btn" onclick="sendQuickMsg('Congrats!')">Congrats!</button>
+          <button class="btn" onclick="sendQuickMsg('Thoughts?')">Thoughts?</button>
+          <button class="btn" onclick="sendQuickMsg('Nice play!')">Nice play!</button>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <input id="custom-msg-input" class="name-input" style="flex:1;text-transform:none;" placeholder="Short match note...">
+          <button class="btn primary" onclick="sendCustomMsg()">SEND</button>
+        </div>
+        <div class="log-list" id="chat-history"></div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="modal-quit">
+    <div class="modal-card" style="max-width:420px;">
+      <div class="modal-header"><span>QUIT MATCH?</span></div>
+      <div class="modal-body"><p>Return to Amuslate OS Launcher or start a fresh setup? Active match state will close.</p></div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-quit')">KEEP PLAYING</button>
+        <button class="btn primary" onclick="closeModal('modal-quit');openModal('modal-setup')">NEW SETUP</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="modal-gameover">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-header"><span id="gameover-title">MATCH COMPLETE</span></div>
+      <div class="modal-body"><p id="gameover-summary" style="font-size:12px;font-weight:800;"></p></div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-gameover');openModal('modal-setup')">MAIN MENU</button>
+        <button class="btn primary" onclick="closeModal('modal-gameover');startMatch()">NEW GAME</button>
+      </div>
+    </div>
+  </div>
+    
+</div>
+<script>
+let hapticsEnabled = true;
+let logEntries = [];
+let chatMessages = ["SYSTEM: Match ready."];
+
+function fitViewport() {
+  const vp = document.getElementById('amuslate-viewport');
+  if (!vp) return;
+  const sx = window.innerWidth / 800;
+  const sy = window.innerHeight / 480;
+  const scale = Math.min(sx, sy, 1.35);
+  vp.style.transform = `scale(${scale})`;
+}
+window.addEventListener('resize', fitViewport);
+window.addEventListener('DOMContentLoaded', fitViewport);
+
+function triggerHaptic(effectId) {
+  // Semantic DRV2605L effect hook: 1=Tap, 14=Confirm, 47=Invalid, 10=Turn, 52=GameOver
+  if (!hapticsEnabled) return;
+  window.__lastHapticEffect = effectId;
+}
+
+function toggleHaptics() {
+  hapticsEnabled = !hapticsEnabled;
+  const btn = document.getElementById('haptics-btn');
+  if (btn) {
+    btn.textContent = `HAPTICS: ${hapticsEnabled ? 'ON' : 'OFF'}`;
+    btn.classList.toggle('active', hapticsEnabled);
+  }
+  if (hapticsEnabled) triggerHaptic(1);
+}
+
+function triggerRefresh() {
+  const vp = document.getElementById('amuslate-viewport');
+  vp.classList.remove('eink-flash');
+  void vp.offsetWidth;
+  vp.classList.add('eink-flash');
+  triggerHaptic(1);
+}
+
+function addLog(text) {
+  const ts = new Date().toTimeString().slice(0,5);
+  logEntries.unshift(`[${ts}] ${text}`);
+  if (logEntries.length > 60) logEntries.pop();
+}
+
+function openModal(id) {
+  triggerHaptic(1);
+  document.getElementById(id).classList.add('active');
+}
+function closeModal(id) {
+  triggerHaptic(1);
+  document.getElementById(id).classList.remove('active');
+}
+function openLogModal() {
+  document.getElementById('log-container').replaceChildren(...(logEntries.length ? logEntries : ['No moves recorded yet.']).map(textRow));
+  openModal('modal-log');
+}
+function openMessagesModal() {
+  renderChat();
+  openModal('modal-msg');
+}
+function sendQuickMsg(txt) {
+  const p1 = (document.getElementById('p1-name-input')?.value || 'PLAYER 1').toUpperCase();
+  chatMessages.unshift(`${p1}: ${txt}`);
+  renderChat();
+  triggerHaptic(14);
+}
+function sendCustomMsg() {
+  const inp = document.getElementById('custom-msg-input');
+  if (!inp || !inp.value.trim()) return;
+  sendQuickMsg(inp.value.trim());
+  inp.value = '';
+}
+function textRow(text) {
+  const row = document.createElement('div');
+  row.textContent = text;
+  return row;
+}
+function renderChat() {
+  const box = document.getElementById('chat-history');
+  if (box) box.replaceChildren(...chatMessages.map(textRow));
+}
+
+function renderSuitSVG(suit, size=14) {
+  // Clubs & Spades solid dark (#111111); Hearts & Diamonds crisp #111111 shape outlines
+  if (suit === 'S') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><path fill="#111111" d="M12 2C9 7 4 10 4 14.5C4 17 6 19 8.5 19C9.8 19 11 18.4 11.5 17.5L10 22H14L12.5 17.5C13 18.4 14.2 19 15.5 19C18 19 20 17 20 14.5C20 10 15 7 12 2Z"/></svg>`;
+  }
+  if (suit === 'C') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><path fill="#111111" d="M12 3C9.5 3 7.5 5 7.5 7.5C7.5 8.6 7.9 9.6 8.6 10.4C6.5 10.8 5 12.6 5 14.8C5 17.3 7 19.3 9.5 19.3C10.5 19.3 11.4 19 12 18.4L10.5 22H13.5L12 18.4C12.6 19 13.5 19.3 14.5 19.3C17 19.3 19 17.3 19 14.8C19 12.6 17.5 10.8 15.4 10.4C16.1 9.6 16.5 8.6 16.5 7.5C16.5 5 14.5 3 12 3Z"/></svg>`;
+  }
+  if (suit === 'H') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><path fill="#FFFFFF" stroke="#111111" stroke-width="2.4" d="M12 20.5C12 20.5 4 14.8 4 8.8C4 6.1 6.1 4 8.7 4C10.3 4 11.6 4.8 12 6C12.4 4.8 13.7 4 15.3 4C17.9 4 20 6.1 20 8.8C20 14.8 12 20.5 12 20.5Z"/></svg>`;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><polygon fill="#FFFFFF" stroke="#111111" stroke-width="2.4" points="12,3 20,12 12,21 4,12"/></svg>`;
+}
+
+
+
+
+
+
+    const SUITS = ['S','H','C','D'];
+    const RANKS = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+    let cfg = {mode:'ai', ai:'INTERMEDIATE'};
+    let deck=[], players=[], comm=[], pot=0, currentBet=20, raiseTo=40, street=0, turn=0, hideCards=false;
+
+    function selectOpt(btn, k, v) {
+      btn.parentElement.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('selected'));
+      btn.classList.add('selected'); cfg[k]=v;
+    }
+    function makeDeck() {
+      const d=[];
+      SUITS.forEach(s=>RANKS.forEach((r,i)=>d.push({s,r,v:i+2})));
+      return d.sort(()=>Math.random()-0.5);
+    }
+    function startMatch() {
+      const p1 = (document.getElementById('p1-name-input').value || 'PLAYER 1').toUpperCase();
+      const p2 = (document.getElementById('p2-name-input').value || 'PLAYER 2').toUpperCase();
+      players = cfg.mode === 'ai'
+        ? [{name:p1,isAi:false,stack:1000,bet:0,folded:false,hand:[]},{name:'AI · WEST',isAi:true,stack:1000,bet:0,folded:false,hand:[]},{name:'AI · NORTH',isAi:true,stack:1000,bet:0,folded:false,hand:[]},{name:'AI · EAST',isAi:true,stack:1000,bet:0,folded:false,hand:[]}]
+        : [{name:p1,isAi:false,stack:1000,bet:0,folded:false,hand:[]},{name:p2,isAi:false,stack:1000,bet:0,folded:false,hand:[]}];
+      document.getElementById('mode-badge').textContent = cfg.mode==='ai' ? `1P VS AI · ${cfg.ai}` : 'PASS & PLAY · 2P';
+      startHand();
+    }
+    function startHand() {
+      deck = makeDeck(); comm = []; pot = 30; street = 0; currentBet = 20; raiseTo = 40;
+      players.forEach((p,i)=>{ p.folded = p.stack<=0; p.bet = i===0?10:(i===1?20:0); p.stack -= p.bet; p.hand = [deck.pop(), deck.pop()]; });
+      turn = 0;
+      addLog("New Texas Hold'em hand dealt. Blinds $10/$20.");
+      render();
+    }
+    function renderCard(c) {
+      return `<div class="std-card"><div style="font-size:11px;font-weight:900;">${c.r}</div><div style="align-self:center;">${renderSuitSVG(c.s,18)}</div><div style="font-size:11px;font-weight:900;text-align:right;">${c.r}</div></div>`;
+    }
+    function evalSummary(cards) {
+      const counts = {};
+      cards.forEach(c=>counts[c.r]=(counts[c.r]||0)+1);
+      const vals = Object.values(counts).sort((a,b)=>b-a);
+      if (vals[0]===4) return 'FOUR OF A KIND';
+      if (vals[0]===3 && vals[1]>=2) return 'FULL HOUSE';
+      if (vals[0]===3) return 'THREE OF A KIND';
+      if (vals[0]===2 && vals[1]===2) return 'TWO PAIR';
+      if (vals[0]===2) return 'ONE PAIR';
+      return 'HIGH CARD';
+    }
+    function render() {
+      document.getElementById('seats-strip').innerHTML = players.map((p,i)=>`<div class="seat-pill ${i===turn?'active':''}"><span>${p.name}${p.folded?' (FOLD)':''}</span><span>$${p.stack}</span></div>`).join('');
+      const names = ['PRE-FLOP','FLOP','TURN','RIVER','SHOWDOWN'];
+      document.getElementById('street-badge').textContent = names[street];
+      document.getElementById('pot-badge').textContent = `POT: $${pot}`;
+      let commHTML = '';
+      for(let i=0;i<5;i++) commHTML += comm[i] ? renderCard(comm[i]) : `<div class="card-slot">${i<3?'FLOP':(i===3?'TURN':'RIVER')}</div>`;
+      document.getElementById('comm-row').innerHTML = commHTML;
+      const cur = players[turn];
+      document.getElementById('active-player-label').textContent = `${cur.name} · STACK $${cur.stack}`;
+      document.getElementById('hand-eval-badge').textContent = hideCards ? 'HIDDEN' : evalSummary([...cur.hand, ...comm]);
+      document.getElementById('hole-cards-row').innerHTML = hideCards
+        ? `<div class="std-card back"></div><div class="std-card back"></div>`
+        : cur.hand.map(renderCard).join('');
+      const toCall = Math.max(0, currentBet - cur.bet);
+      document.getElementById('call-btn').textContent = toCall>0 ? `CALL $${toCall}` : 'CHECK';
+      document.getElementById('raise-amt').textContent = raiseTo;
+    }
+    function adjRaise(d) { raiseTo = Math.max(currentBet+20, raiseTo+d); render(); }
+    function toggleHideCards() { hideCards = !hideCards; triggerHaptic(1); render(); }
+    function playerAction(act) {
+      const cur = players[turn];
+      if (cur.isAi) return;
+      if (act === 'fold') { cur.folded = true; addLog(`${cur.name} folded.`); triggerHaptic(14); }
+      else if (act === 'call') {
+        const diff = Math.min(cur.stack, Math.max(0, currentBet - cur.bet));
+        cur.stack -= diff; cur.bet += diff; pot += diff;
+        addLog(`${cur.name} ${diff>0?'called $'+diff:'checked'}.`); triggerHaptic(14);
+      } else if (act === 'raise' || act === 'allin') {
+        const target = act==='allin' ? cur.stack + cur.bet : Math.min(cur.stack + cur.bet, raiseTo);
+        const diff = Math.max(0, target - cur.bet);
+        cur.stack -= diff; cur.bet += diff; pot += diff; currentBet = Math.max(currentBet, cur.bet);
+        addLog(`${cur.name} raised to $${cur.bet}.`); triggerHaptic(14);
+      }
+      nextSeat();
+    }
+    function nextSeat() {
+      const active = players.filter(p=>!p.folded);
+      if (active.length === 1) {
+        active[0].stack += pot;
+        addLog(`${active[0].name} won $${pot} uncontested.`);
+        triggerHaptic(52);
+        startHand(); return;
+      }
+      turn = (turn + 1) % players.length;
+      if (turn === 0) {
+        street++;
+        players.forEach(p=>p.bet=0); currentBet=0; raiseTo=20;
+        if (street === 1) comm.push(deck.pop(), deck.pop(), deck.pop());
+        else if (street === 2 || street === 3) comm.push(deck.pop());
+        else if (street >= 4) { resolveShowdown(); return; }
+      }
+      const cur = players[turn];
+      if (!cur.isAi && cfg.mode === 'pnp') {
+        document.getElementById('shield-msg').textContent = `PASS TO ${cur.name}`;
+        document.getElementById('privacy-shield').classList.add('active');
+      }
+      render();
+      if (cur.isAi) {
+        setTimeout(()=>{
+          if (!cur.folded) {
+            const diff = Math.min(cur.stack, Math.max(0, currentBet - cur.bet));
+            cur.stack -= diff; cur.bet += diff; pot += diff;
+            addLog(`${cur.name} ${diff>0?'called $'+diff:'checked'}.`);
+          }
+          nextSeat();
+        }, 420);
+      }
+    }
+    function resolveShowdown() {
+      const contenders = players.filter(p=>!p.folded);
+      contenders.sort((a,b)=>Math.max(...b.hand.map(c=>c.v)) - Math.max(...a.hand.map(c=>c.v)));
+      const winner = contenders[0];
+      winner.stack += pot;
+      triggerHaptic(52);
+      addLog(`Showdown! ${winner.name} wins $${pot} (${evalSummary([...winner.hand,...comm])}).`);
+      document.getElementById('gameover-title').textContent = 'HAND SHOWDOWN';
+      document.getElementById('gameover-summary').textContent = `${winner.name} won the $${pot} pot with ${evalSummary([...winner.hand,...comm])}!`;
+      openModal('modal-gameover');
+    }
+    startMatch();
+    </script>
+</body>
+</html>

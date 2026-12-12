@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amuslate Connect Four (V.1)</title>
+  <style>
+/* Amuslate 800x480 4-Level Grayscale E-Ink Base Stylesheet */
+:root {
+  --ink-white: #FFFFFF;
+  --ink-light: #CCCCCC;
+  --ink-mid:   #666666;
+  --ink-dark:  #111111;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: var(--ink-light); color: var(--ink-dark);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex; align-items: center; justify-content: center;
+}
+#viewport-wrap {
+  width: 800px; height: 480px; transform-origin: center center;
+  background: var(--ink-white); border: 3px solid var(--ink-dark);
+  display: grid; grid-template-rows: 42px 1fr; overflow: hidden; position: relative;
+}
+#viewport-wrap.eink-flash { filter: invert(1); }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 10px; border-bottom: 2px solid var(--ink-dark);
+  background: var(--ink-white); font-weight: 700; font-size: 13px;
+}
+.tb-group { display: flex; align-items: center; gap: 8px; }
+.badge {
+  border: 2px solid var(--ink-dark); padding: 2px 7px; font-size: 11px;
+  background: var(--ink-light); font-weight: 800; letter-spacing: 0.3px;
+}
+.btn {
+  min-height: 36px; min-width: 44px; padding: 0 10px;
+  border: 2px solid var(--ink-dark); background: var(--ink-white); color: var(--ink-dark);
+  font-weight: 800; font-size: 12px; cursor: pointer; display: inline-flex;
+  align-items: center; justify-content: center; gap: 5px;
+}
+.btn:active, .btn.active { background: var(--ink-dark); color: var(--ink-white); }
+.btn.lg { min-height: 44px; font-size: 13px; padding: 0 14px; }
+.bat-box { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; }
+.bat-icon {
+  width: 24px; height: 12px; border: 2px solid var(--ink-dark); position: relative; padding: 1px;
+}
+.bat-icon::after {
+  content: ""; position: absolute; right: -4px; top: 2px; width: 2px; height: 4px; background: var(--ink-dark);
+}
+.bat-fill { height: 100%; width: 94%; background: var(--ink-dark); }
+.main-area { display: grid; grid-template-columns: 146px 1fr 186px; height: 438px; overflow: hidden; }
+.left-rail {
+  border-right: 2px solid var(--ink-dark); background: var(--ink-light);
+  padding: 8px; display: flex; flex-direction: column; gap: 7px;
+}
+.left-rail .btn { width: 100%; min-height: 44px; justify-content: flex-start; text-align: left; }
+.board-zone {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 6px; position: relative; background: var(--ink-white); overflow: hidden;
+}
+.right-hud {
+  border-left: 2px solid var(--ink-dark); padding: 8px;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+  background: var(--ink-white); font-size: 12px;
+}
+.hud-card { border: 2px solid var(--ink-dark); padding: 7px; background: var(--ink-white); }
+.hud-card.inverted { background: var(--ink-dark); color: var(--ink-white); }
+.hud-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; }
+.modal-backdrop {
+  position: absolute; inset: 42px 0 0 0; background: rgba(255,255,255,0.94);
+  display: none; align-items: center; justify-content: center; z-index: 30; padding: 12px;
+}
+.modal-backdrop.open { display: flex; }
+.modal-box {
+  width: 100%; max-width: 680px; border: 3px solid var(--ink-dark);
+  background: var(--ink-white); box-shadow: 5px 5px 0 var(--ink-dark);
+  padding: 12px; display: flex; flex-direction: column; gap: 10px;
+}
+.modal-hdr {
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 2px solid var(--ink-dark); padding-bottom: 6px; font-weight: 900; font-size: 15px;
+}
+.setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.opt-group { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.log-list {
+  max-height: 220px; overflow-y: auto; border: 2px solid var(--ink-dark);
+  padding: 6px; font-family: monospace; font-size: 12px; background: var(--ink-white);
+}
+.popout-dice {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  border: 3px solid var(--ink-dark); background: var(--ink-white);
+  box-shadow: 6px 6px 0 var(--ink-dark); padding: 12px 18px; z-index: 25;
+  display: none; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+}
+.popout-dice.open { display: flex; }
+
+
+.c4-board { display: grid; border: 3px solid var(--ink-dark); background: var(--ink-light); padding: 4px; gap: 4px; }
+.c4-cell { background: var(--ink-white); border: 2px solid var(--ink-dark); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; font-weight: 900; }
+.c4-cell.p1 { background: var(--ink-dark); color: var(--ink-white); }
+.c4-cell.p2 { background: var(--ink-light); box-shadow: inset 0 0 0 3px var(--ink-dark); }
+.c4-cell.win { outline: 3px dashed var(--ink-dark); outline-offset: 1px; }
+
+  </style>
+</head>
+<body>
+  <div id="viewport-wrap">
+    <header class="topbar">
+      <div class="tb-group">
+        <span>AMUSLATE · CONNECT FOUR</span>
+        <span class="badge" id="mode-badge">V.1</span>
+      </div>
+      <div class="tb-group">
+        <button class="btn active" id="haptics-toggle" type="button">HAPTICS: ON</button>
+        <button class="btn" id="refresh-btn" type="button">REFRESH</button>
+        <div class="bat-box" aria-label="Battery 94 percent">
+          <div class="bat-icon"><div class="bat-fill"></div></div>
+          <span>94%</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="main-area">
+      <aside class="left-rail">
+        <button class="btn" onclick="AmuslateShell.openModal('setupModal')">NEW / SETUP</button>
+        <button class="btn" onclick="renderC4Log();AmuslateShell.openModal('logModal')">MOVE LOG</button>
+        <button class="btn" onclick="AmuslateShell.openModal('undoModal')">UNDO DROP</button>
+        <button class="btn" onclick="AmuslateShell.openModal('quitModal')">QUIT GAME</button>
+      </aside>
+      <main class="board-zone"><div id="c4Board" class="c4-board"></div></main>
+      <aside class="right-hud">
+        <div class="hud-card inverted"><div class="hud-title">ACTIVE TURN</div><div id="c4Turn">P1 (DARK)</div></div>
+        <div class="hud-card"><div class="hud-title">TARGET LINE</div><div id="c4Target">4 IN A ROW (7×6)</div></div>
+        <div class="hud-card"><div class="hud-title">RULES & INFO</div><div>Tap any column to drop your disc. Connect N horizontally, vertically, or diagonally to win.</div></div>
+      </aside>
+    </div>
+    <div class="modal-backdrop open" id="setupModal">
+      <div class="modal-box">
+        <div class="modal-hdr"><span>CONNECT FOUR — SETUP</span><span>CONNECT 4 / 5 / 6</span></div>
+        <div class="setup-grid">
+          <div class="hud-card"><div class="hud-title">PLAY MODE</div>
+            <div class="opt-group">
+              <button class="btn lg active" id="c4m-ai" onclick="setC4Mode('ai')">1P VS AI</button>
+              <button class="btn lg" id="c4m-2p" onclick="setC4Mode('2p')">TWO-PLAYER</button>
+            </div>
+            <div class="hud-title" style="margin-top:8px;">DISCS IN A ROW TO WIN</div>
+            <div class="opt-group">
+              <button class="btn lg active" id="n4" onclick="setC4N(4)">4 IN A ROW</button>
+              <button class="btn lg" id="n5" onclick="setC4N(5)">5 IN A ROW</button>
+              <button class="btn lg" id="n6" onclick="setC4N(6)">6 IN A ROW</button>
+            </div>
+          </div>
+          <div class="hud-card"><div class="hud-title">GAME INFO</div>
+            <p style="font-size:12px;line-height:1.4;">Adaptive grid scales automatically: 7×6 for 4-in-a-row, 8×7 for 5-in-a-row, and 9×8 for 6-in-a-row.</p>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <button class="btn lg" onclick="AmuslateShell.closeModal('setupModal')">CANCEL</button>
+          <button class="btn lg active" onclick="startC4()">START MATCH</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-backdrop" id="logModal"><div class="modal-box"><div class="modal-hdr"><span>DROP LOG</span><button class="btn" onclick="AmuslateShell.closeModal('logModal')">CLOSE</button></div><div class="log-list" id="c4Log"></div></div></div>
+    <div class="modal-backdrop" id="undoModal"><div class="modal-box"><div class="modal-hdr"><span>UNDO DROP?</span></div><p>Remove the last dropped disc?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('undoModal')">CANCEL</button><button class="btn lg active" onclick="undoC4()">CONFIRM</button></div></div></div>
+    <div class="modal-backdrop" id="quitModal"><div class="modal-box"><div class="modal-hdr"><span>QUIT GAME?</span></div><p>Return to setup?</p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('quitModal')">KEEP PLAYING</button><button class="btn lg active" onclick="AmuslateShell.closeModal('quitModal');AmuslateShell.openModal('setupModal')">QUIT</button></div></div></div>
+    <div class="modal-backdrop" id="endModal"><div class="modal-box"><div class="modal-hdr"><span id="c4EndTitle">WINNER!</span></div><p id="c4EndDesc"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn lg" onclick="AmuslateShell.closeModal('endModal');AmuslateShell.openModal('setupModal')">NEW GAME</button><button class="btn lg active" onclick="AmuslateShell.closeModal('endModal')">MAIN MENU</button></div></div></div>
+
+  </div>
+  <script>
+/* Amuslate Shared E-Ink Shell Controller */
+(function(){
+  window.AmuslateShell = {
+    hapticsOn: true,
+    init: function(gameTitle) {
+      const wrap = document.getElementById('viewport-wrap');
+      function fit() {
+        const sx = window.innerWidth / 800;
+        const sy = window.innerHeight / 480;
+        const s = Math.min(sx, sy, 1.35);
+        wrap.style.transform = 'scale(' + s.toFixed(4) + ')';
+      }
+      window.addEventListener('resize', fit);
+      fit();
+      const hapBtn = document.getElementById('haptics-toggle');
+      if (hapBtn) {
+        hapBtn.addEventListener('click', () => {
+          this.hapticsOn = !this.hapticsOn;
+          hapBtn.textContent = this.hapticsOn ? 'HAPTICS: ON' : 'HAPTICS: OFF';
+          hapBtn.classList.toggle('active', this.hapticsOn);
+          this.pulse(1);
+        });
+      }
+      const refBtn = document.getElementById('refresh-btn');
+      if (refBtn) {
+        refBtn.addEventListener('click', () => this.refreshScreen());
+      }
+    },
+    pulse: function(effectId) {
+      if (!this.hapticsOn) return;
+      if (navigator.vibrate) {
+        const ms = effectId === 47 ? [30, 30, 30] : effectId === 52 ? [60, 40, 80] : [18];
+        navigator.vibrate(ms);
+      }
+    },
+    refreshScreen: function() {
+      const wrap = document.getElementById('viewport-wrap');
+      if (!wrap) return;
+      wrap.classList.add('eink-flash');
+      setTimeout(() => wrap.classList.remove('eink-flash'), 120);
+    },
+    openModal: function(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('open');
+      this.pulse(1);
+    },
+    closeModal: function(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('open');
+      this.pulse(1);
+    }
+  };
+})();
+
+
+AmuslateShell.init('Connect Four');
+let c4N=4, c4Rows=6, c4Cols=7, c4Grid=[], c4Turn=1, c4Mode='ai', c4Hist=[], c4WinCells=[];
+function setC4Mode(m){ c4Mode=m; document.getElementById('c4m-ai').classList.toggle('active',m==='ai'); document.getElementById('c4m-2p').classList.toggle('active',m==='2p'); }
+function setC4N(n){ c4N=n; [4,5,6].forEach(x=>document.getElementById('n'+x).classList.toggle('active',x===n)); }
+function startC4(){
+  c4Cols = c4N===4?7:(c4N===5?8:9);
+  c4Rows = c4N===4?6:(c4N===5?7:8);
+  c4Grid = Array.from({length:c4Rows},()=>Array(c4Cols).fill(0));
+  c4Turn=1; c4Hist=[]; c4WinCells=[];
+  document.getElementById('c4Target').textContent=`${c4N} IN A ROW (${c4Cols}×${c4Rows})`;
+  AmuslateShell.closeModal('setupModal'); AmuslateShell.refreshScreen(); renderC4();
+}
+function checkWin(g, player){
+  const dirs=[[0,1],[1,0],[1,1],[1,-1]];
+  for(let r=0;r<c4Rows;r++) for(let c=0;c<c4Cols;c++) if(g[r][c]===player){
+    for(const [dr,dc] of dirs){
+      const cells=[[r,c]];
+      for(let k=1;k<c4N;k++){
+        const nr=r+dr*k, nc=c+dc*k;
+        if(nr>=0&&nr<c4Rows&&nc>=0&&nc<c4Cols&&g[nr][nc]===player) cells.push([nr,nc]); else break;
+      }
+      if(cells.length===c4N) return cells;
+    }
+  }
+  return null;
+}
+function dropCol(col){
+  if(c4WinCells.length) return;
+  let row=-1;
+  for(let r=c4Rows-1;r>=0;r--) if(!c4Grid[r][col]){row=r;break;}
+  if(row<0){ AmuslateShell.pulse(47); return; }
+  c4Grid[row][col]=c4Turn;
+  c4Hist.push({r:row,c:col,p:c4Turn});
+  AmuslateShell.pulse(14);
+  const win=checkWin(c4Grid, c4Turn);
+  if(win){
+    c4WinCells=win; renderC4();
+    document.getElementById('c4EndTitle').textContent=(c4Turn===1?'PLAYER 1 (DARK)':'PLAYER 2 / AI (LIGHT)')+' WINS!';
+    document.getElementById('c4EndDesc').textContent=`Connected ${c4N} discs in a row in ${c4Hist.length} drops.`;
+    AmuslateShell.pulse(52); AmuslateShell.openModal('endModal'); return;
+  }
+  if(c4Hist.length===c4Rows*c4Cols){
+    renderC4();
+    document.getElementById('c4EndTitle').textContent='BOARD FULL — DRAW!';
+    document.getElementById('c4EndDesc').textContent='No player reached '+c4N+' in a row.';
+    AmuslateShell.openModal('endModal'); return;
+  }
+  c4Turn = c4Turn===1?2:1; renderC4();
+  if(c4Mode==='ai'&&c4Turn===2) setTimeout(aiC4, 240);
+}
+function aiC4(){
+  const valid=[]; for(let c=0;c<c4Cols;c++) if(!c4Grid[0][c]) valid.push(c);
+  if(!valid.length) return;
+  for(const p of [2,1]){
+    for(const c of valid){
+      let r=c4Rows-1; while(r>=0&&c4Grid[r][c]) r--;
+      c4Grid[r][c]=p; const w=checkWin(c4Grid,p); c4Grid[r][c]=0;
+      if(w){ dropCol(c); return; }
+    }
+  }
+  valid.sort((a,b)=>Math.abs(a-c4Cols/2)-Math.abs(b-c4Cols/2));
+  dropCol(valid[0]);
+}
+function undoC4(){
+  AmuslateShell.closeModal('undoModal');
+  if(!c4Hist.length) return;
+  const last=c4Hist.pop(); c4Grid[last.r][last.c]=0; c4Turn=last.p; c4WinCells=[]; renderC4();
+}
+function renderC4Log(){ document.getElementById('c4Log').innerHTML=c4Hist.length?c4Hist.map((x,i)=>`<div>${i+1}. P${x.p} -> Col ${x.c+1}</div>`).join(''):'No drops yet.'; }
+function renderC4(){
+  const b=document.getElementById('c4Board'); b.innerHTML='';
+  const sz = Math.floor(370 / c4Rows);
+  b.style.gridTemplateColumns=`repeat(${c4Cols}, ${sz}px)`;
+  b.style.gridTemplateRows=`repeat(${c4Rows}, ${sz}px)`;
+  for(let r=0;r<c4Rows;r++) for(let c=0;c<c4Cols;c++){
+    const cell=document.createElement('div');
+    cell.className='c4-cell'+(c4Grid[r][c]===1?' p1':(c4Grid[r][c]===2?' p2':''));
+    if(c4WinCells.some(([wr,wc])=>wr===r&&wc===c)) cell.classList.add('win');
+    cell.onclick=()=>dropCol(c);
+    b.appendChild(cell);
+  }
+  document.getElementById('c4Turn').textContent=c4Turn===1?'P1 (DARK)':(c4Mode==='ai'?'AI (LIGHT)':'P2 (LIGHT)');
+}
+startC4();
+AmuslateShell.openModal('setupModal');
+
+  </script>
+</body>
+</html>

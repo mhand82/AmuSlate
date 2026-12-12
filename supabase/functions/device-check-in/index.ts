@@ -1,6 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import { corsHeaders, jsonResponse, requireEnv } from "../_shared/http.ts";
 
+import { resolveAuthorizedScan } from './location_guard.ts';
+
 type WifiAp = { bssid: string; rssi_dbm: number; channel?: number };
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BSSID_RE = /^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i;
@@ -37,6 +39,7 @@ async function resolveWifiLocation(scan: WifiAp[]): Promise<Record<string, unkno
   try {
     const response = await fetch(endpoint, {
       method: "POST",
+      redirect: "error",
       signal: controller.signal,
       headers: {
         "Content-Type": "application/json",
@@ -96,34 +99,46 @@ Deno.serve(async (req: Request) => {
     }
 
     const wifiAps = validateScan(body.wifi_aps ?? []);
-    const nearbyUnits = body.nearby_units ?? null;
-    if (nearbyUnits !== null && (!Array.isArray(nearbyUnits) || nearbyUnits.length > 16)) {
-      return jsonResponse({ error: "invalid_nearby_units" }, 400);
+    if (!UUID_RE.test(String(body.submission_id ?? ""))) {
+      return jsonResponse({ error: "invalid_submission_id" }, 400);
+    }
+    if (body.nearby_units != null || (body.scan_completed !== undefined &&
+        typeof body.scan_completed !== "boolean")) {
+      return jsonResponse({ error: "invalid_scan_metadata" }, 400);
+    }
+    const scanCompleted = body.scan_completed === true;
+    const directiveId = body.location_directive_id ?? null;
+    if (directiveId !== null && (typeof directiveId !== "string" || !UUID_RE.test(directiveId))) {
+      return jsonResponse({ error: "invalid_location_directive_id" }, 400);
     }
 
     const supabase = createClient(requireEnv("SUPABASE_URL"), (Deno.env.get("SUPABASE_SECRET_KEY") ?? requireEnv("SUPABASE_SERVICE_ROLE_KEY")), {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const { data: authorization, error: authError } = await supabase.rpc("device_checkin_authorize", {
+    const { data: authorization, error: authError } = await supabase.rpc("device_checkin_authorize_v2", {
       p_device_id: body.device_id,
       p_device_token: token,
     });
     if (authError || !authorization) return jsonResponse({ error: "device_auth_failed" }, 401);
 
-    const shouldScan = authorization.location_tracking_enabled === true &&
-      (authorization.request_location_next_wake === true || authorization.is_lost === true);
-    const resolvedLocation = shouldScan ? await resolveWifiLocation(wifiAps) : null;
-
-    const { data, error } = await supabase.rpc("record_device_checkin", {
+    const resolvedLocation = await resolveAuthorizedScan(wifiAps, scanCompleted, directiveId, async () => {
+      const { data, error } = await supabase.rpc("device_checkin_authorize_v2", {
+        p_device_id: body.device_id,
+        p_device_token: token,
+      });
+      return error ? null : data;
+    }, resolveWifiLocation);
+    const { data, error } = await supabase.rpc("record_device_checkin_v2", {
       p_device_id: body.device_id,
       p_device_token: token,
+      p_submission_id: body.submission_id,
       p_observed_at: observedAt.toISOString(),
       p_battery_pct: battery,
-      p_wifi_aps: shouldScan ? wifiAps : [],
-      p_nearby_units: nearbyUnits,
+      p_wifi_aps: wifiAps,
       p_resolved_location: resolvedLocation,
-      p_scan_completed: shouldScan,
+      p_scan_completed: scanCompleted,
+      p_location_directive_id: directiveId,
     });
     if (error) {
       // Avoid returning SQL details or secrets to the device.

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f5efe1">
+  <meta name="description" content="{{description}}">
+  <title>{{title}} | Amuslate</title>
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="./" aria-label="Amuslate home"><span class="brand-mark" aria-hidden="true"></span>Amuslate</a>
+      <nav aria-label="Main navigation">
+        <a href="player.html"{{playerCurrent}}>Player preview</a>
+        <a class="admin-nav" href="admin.html"{{adminCurrent}}>Admin preview</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    {{content}}
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <a class="brand" href="./" aria-label="Amuslate home"><span class="brand-mark" aria-hidden="true"></span>Amuslate</a>
+      <p>Tabletop games on E-ink</p>
+    </div>
+  </footer>
+</body>
+</html>
