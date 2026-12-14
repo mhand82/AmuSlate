@@ -20,7 +20,8 @@ board = dict(game_id="connect_four", engine_id="connect_four", rules_version=1, 
                     dict(seat_index=1, display_name="Beta Test Bot", status="active", is_ai=True)])
 
 def exercise(browser, width):
-    page = browser.new_page(viewport={"width":width,"height":820})
+    context = browser.new_context(viewport={"width":width,"height":820})
+    page = context.new_page()
     page.set_default_timeout(5500)
     errors, calls = [], []
     page.on("pageerror", lambda err: errors.append(str(err)))
@@ -371,7 +372,7 @@ def exercise(browser, width):
         assert not errors, errors
     finally:
         print(width, [k for k,a in calls], errors, find("#online-status").all_text_contents())
-        page.close()
+        context.close()
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
