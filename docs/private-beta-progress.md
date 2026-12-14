@@ -81,10 +81,17 @@ Preview 2abc36c7 serves 17699f7. All 29 library entries have decorative SVG artw
 
 Preview d19d406a serves 0908642. Replaced the archived Chess outline with a solid knight and verified its display on the live library. The final library uses 12 archived designs for 13 entries and 16 new designs. The owner confirmed a fresh sign-in. Staging Auth confirmed a recent sign-in and active session for the sole assigned owner. The visible browser tabs were separate from that session. All four code checks and the anonymous Access workflow passed. Batch 2 implementation and automated checks are complete.
 
+## Batch 3 · Private release checks
+
+- The owner confirmed Admin and Open admin dashboard in a fresh Incognito session. Verified the assigned owner can retrieve feedback and export an identifiable comment with a rating. A second synthetic player could not change the first response or read administration or exports. Rolled back the staging fixture and confirmed both temporary roster entries were gone.
+- Reused the hosted two-player and bot rehearsal above, invitation redemption and replay tests, phone and desktop browser checks and the 145-case visual audit. The owner redeemed a live invitation. Physical consoles and real-device haptics remain deferred. Browser widths do not verify Safari or Android hardware.
+- Enabled Cloudflare email PIN login on the preview wildcard. Rechecked the two five-email allowlists and kept the root project on Cloudflare login only. [Anonymous checks](https://github.com/mhand82/AmuSlate/actions/runs/49201688018) cover 33 protected routes plus the invitation gate email input. This did not send a PIN.
+- Matched the four unclaimed addresses to the supplied roster. The owner requested fresh links tomorrow due to the one-hour lifetime. The Windows-only launcher uses the existing invitation script and a local encrypted roster. Its dry run checked all four entries and verified public registration remains disabled. No real tester link was generated or sent.
+
 ## Remaining release gates
 
-Confirm the dashboard renders in the owner’s active browser session, complete real-device checks and verify tester onboarding before distributing private tester links. The prior disposable-account rehearsal did not exercise a real tester invitation. No tester invitations were sent.
+Use [the invitation draft](beta-tester-invitation.md) individually. Generate the first private link when its recipient is available and confirm email PIN delivery, redemption and sign-in before distributing the remaining three. Verify the flow on actual mobile devices. The owner distributes all invitations.
 
 ## Future add-ons
 
-- **Optional passwordless sign-in for players (deferred).** Let players request a six-digit, single-use code by email to sign in to Amuslate without a password. Keep current player and administrator password requirements and Cloudflare Access settings unchanged for now.
+- **Optional passwordless sign-in for players (deferred).** Let players request a six-digit, single-use code by email to sign in to Amuslate without a password. The Cloudflare email PIN protects the website separately. Amuslate account passwords remain required.
