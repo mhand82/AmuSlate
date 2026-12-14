@@ -68,6 +68,9 @@ def main():
         generated = subprocess.run(
             ["node", "web-portal/scripts/beta-invite.mjs", "beta-tester@example.test"],
             env={**os.environ, "NODE_EXTRA_CA_CERTS": str(cert),
+                 # This proxy serves GoTrue only. Retain native single-use invite coverage.
+                 # The 48-hour tester path uses PostgREST and the beta-access function.
+                 "AMUSLATE_BETA_LINK_MODE": "owner",
                  "AMUSLATE_BETA_SITE_ORIGIN": "https://beta.fixture.invalid",
                  "AMUSLATE_BETA_AUTH_ORIGIN": f"https://127.0.0.1:{auth_proxy.server_port}",
                  "AMUSLATE_BETA_PUBLISHABLE_KEY": "sb_publishable_test",
@@ -137,8 +140,8 @@ def main():
         expect(tester.locator(".admin-nav")).to_be_hidden()
         tester.locator('dialog input[value="4"]').check()
         tester.locator("dialog textarea").fill("Account setup was simple.")
-        tester.locator("dialog .primary").click()
-        expect(tester.locator("dialog")).to_have_count(0)
+        tester.locator("dialog[open] .primary").click()
+        expect(tester.locator("dialog[open]")).to_have_count(0)
         rpc("manage_beta_feedback", {}, grants[email], status=403, code="42501")
         tester.locator("#beta-feedback summary").click()
         tester.get_by_role("combobox", name="Category", exact=True).select_option("Gameplay")
