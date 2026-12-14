@@ -846,11 +846,12 @@ async function logoutAccount() {
   const token = current.accessToken;
   await remembered?.clear(current);
   signOut(false);
-  status.textContent = 'Signed out of Amuslate.';
+  const signedOut = remembered ? 'Signed out of Amuslate on this browser.' : 'Signed out of this page.';
+  status.textContent = signedOut;
   try {
     await auth('logout?scope=local', {}, token);
   } catch {
-    status.textContent = 'Signed out of Amuslate. The account service could not confirm sign-out.';
+    status.textContent = signedOut + ' The account service could not confirm sign-out.';
   }
 }
 byId('logout').onclick = () => task(logoutAccount);
@@ -860,8 +861,9 @@ export async function endBetaSession() {
     status.textContent = 'Wait for the current action to finish, then sign out again.';
     return false;
   }
-  await task(logoutAccount);
-  return true;
+  let complete = false;
+  await task(async () => { await logoutAccount(); complete = true; });
+  return complete;
 }
 async function leaveMatch(kind) {
   const { match_id: id, version } = match;
