@@ -397,7 +397,9 @@ function paintBoard(snapshot) {
   byId('end-match').hidden = snapshot.can_cancel !== true;
   byId('watch-label').hidden = snapshot.status !== 'active';
   if (snapshot.status !== 'active') stopWatching();
-  if (beta && snapshot.seats.some(s=>s.is_ai)) byId('disc-seats').textContent += ' · Bot is AI controlled';
+  if (beta && snapshot.seats.some(s=>s.is_ai)) {
+    byId('disc-seats').textContent += ' · Bot is AI controlled';
+  }
 }
 
 function stopWatching() {
@@ -641,17 +643,24 @@ credentials.onsubmit = event => {
           byId('beta-admin').scrollIntoView();
         } else status.textContent = 'Administration is restricted to the site owner.';
       } else {
+        let game = null;
         let activity = first ? 'account' : 'return_visit';
         try {
           const key = 'amuslate-visited/' + session.accountId;
           if (!first && !sessionStorage.getItem(key)) activity = 'welcome';
           sessionStorage.setItem(key,'yes');
-          if (sessionStorage.getItem('amuslate-browsed')) {
+          const local = sessionStorage.getItem('amuslate-local-return');
+          if (!first && local && /^[a-zA-Z0-9_-]{1,100}$/.test(local)) {
+            game = local;
+            activity = 'after_game';
+            sessionStorage.removeItem('amuslate-local-return');
+            sessionStorage.removeItem('amuslate-browsed');
+          } else if (!first && sessionStorage.getItem('amuslate-browsed')) {
             activity = 'browse';
             sessionStorage.removeItem('amuslate-browsed');
           }
         } catch {}
-        await beta.ask(activity);
+        await beta.ask(activity,game);
       }
     }
   });
@@ -867,6 +876,7 @@ try {
     credentials.querySelector('[value="signup"]').hidden = Boolean(config.inviteOnly);
     byId('beta-feedback').hidden = !config.inviteOnly;
     if (config.inviteOnly) {
+      document.body.classList.add('beta-online');
       byId('beta-bot').hidden = false;
       byId('alert-heading').parentElement.hidden = true;
       byId('opponent-label').textContent = 'Beta name (for example, Beta User 2)';
@@ -882,3 +892,11 @@ try {
 } catch {
   status.textContent = 'Account services are unavailable. Local games are available.';
 }
+
+// Never restore a previous visitor's dashboard from the back-forward cache.
+window.addEventListener('pageshow',event=>{
+  if (event.persisted && config?.inviteOnly) {
+    signOut();
+    status.textContent = 'Sign in with your invited beta account.';
+  }
+});

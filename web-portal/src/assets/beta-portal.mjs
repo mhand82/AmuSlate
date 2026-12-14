@@ -95,6 +95,7 @@ function editor(container, q, save) {
   const activity = field(form,'Show after','select',q?.activity ?? 'after_game',triggers);
   const game = field(form,'Game ID (blank for all)','input',q?.game);
   game.placeholder = 'connect_four';
+  game.parentElement.append(el('small','Use connect_four for online matches or the library filename without .html for local games.'));
   game.maxLength = 100;
   const active = field(form,'Status','select',q?.active===false?'off':'on',{on:'Active',off:'Retired'});
   const note = el('p');
@@ -165,7 +166,11 @@ export function betaPortal(client, run, accepted, safe) {
       stat.append(el('strong',value),label);
       summary.append(stat);
     }
-    panel.replaceChildren(el('h2','Beta administration'),summary,tabs,body);
+    panel.replaceChildren(button('Close administration',()=>{
+      panel.hidden=true;
+      panel.replaceChildren();
+      nav.focus();
+    }),el('h2','Beta administration'),summary,tabs,body);
     const exportCsv = () => run(async ()=>{
       const csv = accepted(await client.exportFeedback());
       const link = el('a');
@@ -193,6 +198,20 @@ export function betaPortal(client, run, accepted, safe) {
         body.append(form);
       } else if (view==='Testers') {
         body.append(el('p','Private roster · invitations are issued separately from a trusted terminal.'));
+        const reserve = el('form',null,'beta-editor');
+        const email = field(reserve,'Tester email','input');
+        Object.assign(email,{type:'email',required:true,maxLength:254,autocomplete:'off'});
+        reserve.append(el('p','Reserving a number does not send an invitation or grant site access.'),
+          el('button','Reserve tester number','primary'));
+        reserve.onsubmit = e => {
+          e.preventDefault();
+          run(async()=>{
+            const label = accepted(await client.reserveTester(email.value.trim()));
+            await refresh();
+            id('online-status').textContent = label + ' is reserved. No invitation was sent.';
+          });
+        };
+        body.append(reserve);
         for (const r of data.roster ?? []) {
           const card = el('article');
           card.append(el('strong',r.label),el('p',r.address),el('small',r.number===-1?'AI controlled':r.account_id?'Activated':'Reserved'));

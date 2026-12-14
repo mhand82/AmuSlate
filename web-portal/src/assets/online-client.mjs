@@ -305,6 +305,7 @@ export class AmuslateOnlineClient {
     return this.#rpc("accept_match_invitation", { p_match_id: matchId });
   }
 
+  reserveTester(email) { return this.#rpc('reserve_beta_tester', { p_email: email }); }
   activateBeta() { return this.#rpc('activate_beta_identity', {}); }
   nextQuestion(activity, game) {
     return this.#rpc('next_beta_question', { p_activity: activity, p_game: game });

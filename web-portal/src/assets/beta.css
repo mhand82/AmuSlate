@@ -27,3 +27,18 @@ dialog.beta-panel { width:min(30rem,94vw); max-height:90dvh; overflow:auto }
 .beta-counts div { padding:.6rem .2rem }
 .beta-counts strong { display:block; font-size:1.65rem }
 @media(max-width:640px){.masthead-inner{flex-wrap:wrap}.masthead nav{gap:.75rem}#member input:not([type=checkbox],[type=radio]){width:100%}}
+.beta-online { --paper:#f5f5f5; --card:#fff; --ink:#191919; --muted:#454545; --accent:#333; --line:#999 }
+.beta-online .portal-intro { max-width:64rem }
+.beta-online .sheet { margin-top:1.2rem }
+.beta-online #credentials { max-width:32rem }
+.beta-online :is(#credentials,#member) :is(input:not([type=radio],[type=checkbox]),select,textarea) { display:block; max-width:100%; width:100%; min-height:44px; margin:.4rem 0; font:inherit; padding:.55rem; color:#111; border:1px solid #777; background:#fff }
+.beta-online #member button:not(.button,.primary,[aria-pressed=true],#online-board button) { color:#191919; background:#fff; font:600 .95rem var(--sans); border:1px solid; padding:.55rem .85rem; margin:.25rem .3rem .25rem 0; cursor:pointer }
+.beta-online #member :is(summary,button) { cursor:pointer }
+.beta-online #member :is(#lobbies,#match-list) { padding:0; list-style:none }
+.beta-online #member #match-list button { text-align:left; width:100% }
+.beta-online #member #invite-form { margin-top:1rem }
+.beta-online #member #arena { padding-block:1rem }
+.beta-online #member #online-board button { min-width:0; cursor:pointer }
+.beta-online #member #online-board button:disabled { cursor:default }
+.beta-online #beta-feedback[open] summary { border-bottom:1px solid }
+.beta-online #beta-account { margin-top:1.5rem }

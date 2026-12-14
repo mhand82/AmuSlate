@@ -37,9 +37,13 @@ def exercise(browser, width):
         if method=="token":
             owner = args["email"]=="owner@example.invalid"
         answers = {
+            "verify":dict(access_token=token,user=dict(email="tester@example.invalid")), "user":True,
             "token":dict(access_token=token,user=dict(id=uid)), "logout":True,
             "activate_beta_identity":"Amuslate Admin" if owner else "Beta User 1",
-            "get_my_account":dict(account_id=uid),"get_my_recovery_controls":[],
+            "get_my_account":dict(account_id=uid) if owner else None,
+            "register_player_account":dict(account_id=uid),"reserve_beta_tester":"Beta User 5",
+            "find_player_by_username":dict(account_id="10000000-0000-4000-8000-000000000002",is_ai=True),
+            "create_match":dict(action_id=args.get("p_action_id"),match_id=uid),"get_my_recovery_controls":[],
             "get_my_catalog_controls":[] if owner else None,"list_my_connect_four_lobbies":[],
             "list_authoritative_matches":[board],"get_authoritative_match":board,"read_my_match_messages":[],
             "next_beta_question":None if owner else question,
@@ -50,7 +54,7 @@ def exercise(browser, width):
                   submitted_at="2026-01-01",comment="<img src=x onerror=alert(1)>",reviewed=args.get("p_reviewed",False))]),
             "save_beta_question":question,"export_beta_feedback":"Identity,Email"
         }
-        if method not in answers or (method in ("manage_beta_feedback","export_beta_feedback","save_beta_question") and not owner):
+        if method not in answers or (method in ("manage_beta_feedback","export_beta_feedback","save_beta_question","reserve_beta_tester") and not owner):
             errors.append(method)
             route.fulfill(status=403,json={})
             return
@@ -66,6 +70,11 @@ def exercise(browser, width):
     def fits():
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
     try:
+        page.goto(origin+"beta-invite.html#invite="+"x"*48)
+        find("#beta-invite-form input").fill("demo-only-1234")
+        assert "#" not in page.url
+        find("#beta-invite-form button").click()
+        expect(find("#beta-invite-status")).to_contain_text("account is ready")
         page.goto(origin+"admin.html")
         expect(find(".admin-nav")).to_be_hidden()
         assert "private@example.invalid" not in page.content()
@@ -79,6 +88,13 @@ def exercise(browser, width):
         find("dialog .primary").click()
         expect(find("dialog")).to_have_count(0)
         assert calls[-1][1]["p_answer"]==["4"] and calls[-1][1]["p_comment"]=="Good"
+        page.once("dialog", lambda dialog: dialog.accept())
+        find("#beta-bot").click()
+        expect(find("dialog")).to_be_visible()
+        page.get_by_text("Skip",exact=True).click()
+        expect(find("dialog")).to_have_count(0)
+        assert calls[-1][1]["p_decision"]=="skip"
+        assert any(k=="create_match" for k,a in calls)
         find("#match-list button").click()
         expect(find("#online-board button")).to_have_count(7)
         expect(find("dialog")).to_have_count(0)
@@ -117,6 +133,9 @@ def exercise(browser, width):
         page.get_by_text("Testers",exact=True).click()
         expect(find("#beta-admin")).to_contain_text("private@example.invalid")
         fits()
+        find('#beta-admin input[type=email]').fill("new@example.invalid")
+        page.get_by_text("Reserve tester number",exact=True).click()
+        expect(find("#online-status")).to_contain_text("Beta User 5 is reserved")
         with page.expect_download() as download:
             page.get_by_text("Export CSV",exact=True).click()
         assert download.value.path().read_text()=="Identity,Email"
