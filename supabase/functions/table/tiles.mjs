@@ -204,6 +204,9 @@ function wordGame(s, v, add) {
     "H8 H CAT",
   );
 }
+function rackPips(rack) {
+  return sum(rack.map((x) => (x === "*" ? 30 : +x.slice(1))));
+}
 export function tilesGame(s, v, add) {
   const { game_slug: g, turn: t, score, deck, pile, melds } = s;
   v.info = "Scores " + score.join(" / ");
@@ -248,6 +251,18 @@ export function tilesGame(s, v, add) {
       });
     return;
   }
+  const finished = s.winner !== null && s.forfeit == null;
+  if (g === "phase10") {
+    // The last round ends before the usual redeal banks the laid phases.
+    const phasesDone = score.map((n, i) => n + Number(s.laid[i]));
+    v.info = "Phases completed " + phasesDone.join(" / ");
+  }
+  if (g === "mahjong") v.info = "Mahjong";
+  if (g === "rummikub") {
+    v.info = finished
+      ? "Rack points " + s.hands.map(rackPips).join(" / ") + " · Lowest wins"
+      : "Rummikub";
+  }
   v.info += " · Stock " + deck.length;
   if (g === "scrabble") return wordGame(s, v, add);
   const h = s.hands[t],
@@ -256,8 +271,13 @@ export function tilesGame(s, v, add) {
     mah = g === "mahjong";
   const stay = () => (s.turn = t);
   v.detail = "Table " + melds.map((m) => m.a.join(" ")).join(" / ");
-  if (phase)
-    v.detail += " · " + phases[score[v.seat]] + " · S set, R run, C color";
+  if (phase && !finished)
+    v.detail +=
+      " · Phase " +
+      (score[v.seat] + 1) +
+      " · " +
+      phases[score[v.seat]] +
+      " · S set, R run, C color";
   if (g === "rummikub")
     v.detail += s.open[v.seat]
       ? " · Extend or rearrange groups"
@@ -281,13 +301,7 @@ export function tilesGame(s, v, add) {
     else if (mah || phase) add("End round", () => (s.winner = -1));
     else if (!s.played)
       add("Pass", () => {
-        if (s.pass)
-          result(
-            s,
-            ...s.hands.map(
-              (a) => -sum(a.map((x) => (x === "*" ? 30 : +x.slice(1)))),
-            ),
-          );
+        if (s.pass) result(s, ...s.hands.map((a) => -rackPips(a)));
         s.pass = true;
       });
     if (phase && last && last !== "Skip")

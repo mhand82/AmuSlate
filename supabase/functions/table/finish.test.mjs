@@ -137,3 +137,29 @@ test("follow suit, validate exchanges and reject incomplete phases", () => {
   phase.hands[0] = ["R1", "B1", "Y1"];
   assert.throws(() => play(phase, "Lay phase", "R1 B1 Y1"));
 });
+
+test("both seats see the tenth laid phase even without a final redeal", () => {
+  const s = start("phase10");
+  s.score = [9, 9];
+  s.laid = [true, false];
+  s.drawn = true;
+  s.hands[0] = ["R1"];
+  const end = play(s, "Discard R1");
+  assert.equal(end.winner, 0);
+  for (const seat of [0, 1])
+    assert.match(project(end, seat).info, /Phases completed 10 \/ 9/);
+});
+
+test("blocked Rummikub shows the winning pip totals only after play", () => {
+  const s = start("rummikub");
+  s.deck = [];
+  s.hands = [
+    ["R10", "G13", "*"],
+    ["B12", "R9", "G10", "*"],
+  ];
+  assert.doesNotMatch(project(s, 0).info, /Rack points/);
+  const end = sequence(s, "Pass", "Pass");
+  assert.equal(end.winner, 0);
+  for (const seat of [0, 1])
+    assert.match(project(end, seat).info, /Rack points 53 \/ 61/);
+});
