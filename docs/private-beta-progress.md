@@ -98,6 +98,8 @@ Preview d19d406a serves 0908642. Replaced the archived Chess outline with a soli
 
 - **Online matches card — implemented and tested.** Preview 8810229a serves 6147883. Verified “Play with friends and family, one turn at a time.” on both the local and hosted homepages. The destination remains matches.html.
 
+- **Homepage headline — implemented and tested.** Preview e1e997cb serves 9e011bc. Changed the heading and page title to Game Night Everyday. Removed the website preview label, browser companion label and visible console caption. Verified the local layout and hosted headings. Console artwork remains visible.
+
 ## Remaining release gates
 
 Use [the invitation draft](beta-tester-invitation.md) individually. Generate the first private link when its recipient is available and confirm email PIN delivery, redemption and sign-in before distributing the remaining three. Verify the flow on actual mobile devices. The owner distributes all invitations.
