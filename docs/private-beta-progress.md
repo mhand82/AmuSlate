@@ -92,6 +92,8 @@ Preview d19d406a serves 0908642. Replaced the archived Chess outline with a soli
 
 - **Game library scrolling — implemented and tested.** Preview fa9ddf25 serves db21f54. All games shows the full 29-game catalog grouped under Grid & strategy (9), Cards, tiles & dice (15) and Daily puzzles (5). Each filter shows every matching entry. Favorites keeps the same headings and hides empty groups. The previous page index is ignored. Verified the category counts and no horizontal overflow in Chrome. Automated browser tests cover more than six favorites on phone and desktop. Console navigation, console tour and game exports are unchanged.
 
+- **Homepage introduction — implemented and tested.** Preview 3e3bb71d serves bdaba03. Kept “Make room for play.” and updated the opening paragraph to describe friends playing across a distance on their own schedules. Verified the copy fits the live page in Chrome. Console content is unchanged.
+
 ## Remaining release gates
 
 Use [the invitation draft](beta-tester-invitation.md) individually. Generate the first private link when its recipient is available and confirm email PIN delivery, redemption and sign-in before distributing the remaining three. Verify the flow on actual mobile devices. The owner distributes all invitations.
