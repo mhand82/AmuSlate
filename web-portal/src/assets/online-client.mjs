@@ -305,6 +305,15 @@ export class AmuslateOnlineClient {
     return this.#rpc("accept_match_invitation", { p_match_id: matchId });
   }
 
+  activateBeta() { return this.#rpc('activate_beta_identity', {}); }
+  nextQuestion(activity, game) {
+    return this.#rpc('next_beta_question', { p_activity: activity, p_game: game });
+  }
+  answerQuestion(payload) { return this.#rpc('answer_beta_question', payload); }
+  feedbackDashboard(options) { return this.#rpc('manage_beta_feedback', options); }
+  saveQuestion(payload) { return this.#rpc('save_beta_question', payload); }
+  exportFeedback() { return this.#rpc('export_beta_feedback', {}); }
+
   register({ firstName, lastName, username, preference = "username" }) {
     return this.#rpc("register_player_account", {
       p_first_name: firstName, p_last_name: lastName, p_username: username, p_display_preference: preference,

@@ -1,3 +1,4 @@
+import { betaPortal } from './beta-portal.mjs';
 import { AmuslateOnlineClient, IndexedDbMatchOutbox } from './online-client.mjs';
 import { createSessionFetch } from './session-fetch.mjs';
 
@@ -12,6 +13,7 @@ let watchTimer, watching = false, taskGeneration = 0;
 let composerMatchId;
 let config, session, client, match, registered = false, busy = false;
 
+let beta, resumed = false;
 function clearMatch(retainComposer = false) {
   if (!retainComposer) {
     stopWatching();
@@ -31,6 +33,10 @@ function clearMatch(retainComposer = false) {
 }
 
 function signOut() {
+  beta?.reset();
+  beta = null;
+  resumed = false;
+  byId('beta-account').hidden = true;
   nextLobbyPage = null;
   byId('older-lobbies').hidden = true;
   nextMatchPage = null;
@@ -238,7 +244,7 @@ async function appendMatchPage() {
     const button = document.createElement('button');
     button.id = 'match-' + row.match_id;
     button.textContent = matchLabel(row);
-    button.onclick = () => task(() => reconnect(row.match_id), true);
+    button.onclick = () => task(async () => { await reconnect(row.match_id); resumed = true; }, true);
     item.append(button);
     matchList.append(item);
   }
@@ -391,6 +397,7 @@ function paintBoard(snapshot) {
   byId('end-match').hidden = snapshot.can_cancel !== true;
   byId('watch-label').hidden = snapshot.status !== 'active';
   if (snapshot.status !== 'active') stopWatching();
+  if (beta && snapshot.seats.some(s=>s.is_ai)) byId('disc-seats').textContent += ' · Bot is AI controlled';
 }
 
 function stopWatching() {
@@ -502,6 +509,7 @@ async function loadCatalog() {
   const availability = await client.catalogControls();
   const games = availability.status === 'retry' ? null : accepted(availability);
   byId('owner-catalog').hidden = !Array.isArray(games);
+  beta?.owner(Array.isArray(games));
   for (const game of games ?? []) {
     const button = document.createElement('button');
     button.textContent = (game.active ? 'Close ' : 'Open ') + game.title + ' to new matches';
@@ -598,11 +606,54 @@ credentials.onsubmit = event => {
     credentials.hidden = true;
     byId('member').hidden = false;
     profile.hidden = true;
-    await loadProfile();
-    await loadAlertPreferences();
+    let first = false;
+    if (config.inviteOnly) {
+      byId('member').hidden = true;
+      try {
+        const label = accepted(await client.activateBeta());
+        if (!label) throw Error('An invitation is required.');
+        first = !accepted(await client.account());
+        if (first) accepted(await client.register({firstName:'Beta',lastName:'Player',username:'BetaPlayer'}));
+        registered = true;
+        beta = betaPortal(client, task, accepted, () => !document.hidden && byId('arena').hidden &&
+          !byId('beta-feedback').open && byId('beta-admin').hidden);
+        byId('beta-account').hidden = false;
+        byId('beta-identity').textContent = label;
+        byId('member').hidden = false;
+      } catch (error) {
+        signOut();
+        throw error;
+      }
+    } else {
+      await loadProfile();
+      await loadAlertPreferences();
+    }
     await loadOwnerControls();
     await list();
-    if (config.inviteOnly) await loadBetaInbox();
+    if (beta) {
+      const target = location.hash;
+      if (target === '#beta-feedback') {
+        byId('beta-feedback').open = true;
+        byId('beta-feedback').scrollIntoView();
+      } else if (target === '#beta-admin') {
+        if (!byId('owner-catalog').hidden) {
+          await beta.refresh();
+          byId('beta-admin').scrollIntoView();
+        } else status.textContent = 'Administration is restricted to the site owner.';
+      } else {
+        let activity = first ? 'account' : 'return_visit';
+        try {
+          const key = 'amuslate-visited/' + session.accountId;
+          if (!first && !sessionStorage.getItem(key)) activity = 'welcome';
+          sessionStorage.setItem(key,'yes');
+          if (sessionStorage.getItem('amuslate-browsed')) {
+            activity = 'browse';
+            sessionStorage.removeItem('amuslate-browsed');
+          }
+        } catch {}
+        await beta.ask(activity);
+      }
+    }
   });
 };
 byId('beta-feedback-form').onsubmit = event => {
@@ -709,7 +760,8 @@ byId('invite-form').onsubmit = event => {
   const input = event.currentTarget.elements.opponent;
   task(async () => {
     const opponent = accepted(await client.findUsername(input.value.trim()));
-    if (!opponent) throw new Error('No player found with that username.');
+    if (beta && opponent?.is_ai && !confirm('Play Connect Four with Beta Test Bot, an AI-controlled player?')) return;
+    if (!opponent) throw new Error(beta ? 'No activated player found with that beta name.' : 'No player found with that username.');
     // Keep an ambiguous invitation bound to the same recipient and action across reloads.
     const key = 'amuslate-invite/' + session.accountId + '/' + opponent.account_id;
     const actionId = sessionStorage.getItem(key) ?? crypto.randomUUID();
@@ -721,6 +773,10 @@ byId('invite-form').onsubmit = event => {
     sessionStorage.removeItem(key);
     input.value = '';
     await list();
+    if (beta) {
+      status.textContent = opponent.is_ai ? 'Beta Test Bot is AI controlled. Refresh in 30 seconds to start.' : 'Invitation sent.';
+      await beta.ask('invite');
+    }
   });
 };
 profile.onsubmit = event => {
@@ -756,7 +812,19 @@ async function leaveMatch(kind) {
 }
 byId('quit-match').onclick = () => task(() => leaveMatch('quit'));
 byId('end-match').onclick = () => task(() => leaveMatch('cancel'));
-byId('resume').onclick = () => task(() => reconnect(previousMatch()), true);
+byId('resume').onclick = () => task(async () => { await reconnect(previousMatch()); resumed = true; }, true);
+byId('back-to-matches').onclick = () => task(async () => {
+  const activity = match?.status === 'completed' ? 'after_game' : resumed ? 'resume' : null;
+  resumed = false;
+  await list();
+  if (activity) await beta?.ask(activity,'connect_four');
+  return byId('refresh');
+});
+byId('beta-bot').onclick = () => {
+  const form = byId('invite-form');
+  form.elements.opponent.value = 'Beta Test Bot';
+  form.requestSubmit();
+};
 byId('pair-form').onsubmit = event => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -798,6 +866,14 @@ try {
       getSession: () => session, fetch: fetchWithSession, outbox: await IndexedDbMatchOutbox.open() });
     credentials.querySelector('[value="signup"]').hidden = Boolean(config.inviteOnly);
     byId('beta-feedback').hidden = !config.inviteOnly;
+    if (config.inviteOnly) {
+      byId('beta-bot').hidden = false;
+      byId('alert-heading').parentElement.hidden = true;
+      byId('opponent-label').textContent = 'Beta name (for example, Beta User 2)';
+      byId('quick-replies').lastElementChild.hidden = true;
+      byId('send-message').elements.body.readOnly = true;
+      byId('message-limit').textContent = 'Choose a quick reply to keep your identity private.';
+    }
     credentials.hidden = false;
     status.textContent = config.inviteOnly ? 'Sign in with your invited beta account.' : 'Sign in to open your matches.';
   } else {

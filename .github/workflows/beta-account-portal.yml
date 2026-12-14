@@ -1,0 +1,32 @@
+name: Beta account portal
+on:
+  push:
+    branches: [preview/amuslate-beta-admin, preview/amuslate-beta]
+    paths: ['web-portal/**', '.github/workflows/beta-account-portal.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  portal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build isolated invite-only site
+        env:
+          AMUSLATE_PREVIEW_AUTH_ORIGIN: https://accounts.invalid
+          AMUSLATE_PREVIEW_PUBLISHABLE_KEY: sb_publishable_fixture
+          AMUSLATE_PREVIEW_INVITE_ONLY: '1'
+        run: node web-portal/build.mjs
+      - name: Test desktop and mobile accounts with fixture responses
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+          python web-portal/test/integration/beta_portal.py
+      - name: Check shared client and session behavior
+        run: node --test web-portal/test/online-client.test.mjs
