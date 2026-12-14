@@ -8,7 +8,7 @@ on:
       deployment:
         description: Cloudflare Pages deployment prefix
         required: true
-        default: 'b9443d3d'
+        default: '4ddd413d'
 permissions: {}
 jobs:
   verify:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - name: Verify anonymous requests stop at Cloudflare Access
         env:
-          DEPLOYMENT: ${{ inputs.deployment || 'b9443d3d' }}
+          DEPLOYMENT: ${{ inputs.deployment || '4ddd413d' }}
         run: |
           python - <<'PY'
           import http.client, os, re, urllib.parse
