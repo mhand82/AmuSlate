@@ -67,6 +67,10 @@ Preview c3ca4e63 serves ad6b610. Verified the library link opens My account at /
 
 The staging email provider and shared invitation form now require at least eight characters for players and the owner. Verified the saved setting and the live form on preview 326f3278 (15dd0ba) with a synthetic invitation. Browser tests on both layouts reject seven characters before verification and accept eight with simulated Auth responses. No real invitation was redeemed.
 
+## Game library cleanup
+
+Preview 9305aa21 serves e818b5b. Removed the practice board, practice profile editor, jump link and practice script from the library page. All 29 games remain in the catalog. Checked the footer and started standalone Tic-Tac-Toe from page two on the protected beta. Browser tests cover the library at phone and desktop widths.
+
 ## Remaining release gates
 
 Owner invitation and activation, actual owner dashboard verification, real-device checks and private tester links remain separate. The rehearsal used confirmed disposable accounts, not hosted invitation redemption. No invitations sent.
