@@ -79,11 +79,11 @@ Preview 2abc36c7 serves 17699f7. All 29 library entries have decorative SVG artw
 
 ## Chess icon revision
 
-Preview d19d406a serves 0908642. Replaced the archived Chess outline with a solid knight and verified its display on the live library. The final library uses 12 archived designs for 13 entries and 16 new designs. Both open Amuslate account sessions were signed out during verification.
+Preview d19d406a serves 0908642. Replaced the archived Chess outline with a solid knight and verified its display on the live library. The final library uses 12 archived designs for 13 entries and 16 new designs. The owner confirmed a fresh sign-in. Staging Auth confirmed a recent sign-in and active session for the sole assigned owner. The visible browser tabs were separate from that session. All four code checks and the anonymous Access workflow passed. Batch 2 implementation and automated checks are complete.
 
 ## Remaining release gates
 
-Confirm owner dashboard access in a fresh website session, complete real-device checks and verify tester onboarding before distributing private tester links. The prior disposable-account rehearsal did not exercise a real tester invitation. No tester invitations were sent.
+Confirm the dashboard renders in the owner’s active browser session, complete real-device checks and verify tester onboarding before distributing private tester links. The prior disposable-account rehearsal did not exercise a real tester invitation. No tester invitations were sent.
 
 ## Future add-ons
 
