@@ -56,7 +56,15 @@ try {
   for (const path of gamePaths) {
     if (!/^assets\/games\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.html$/.test(path)) throw new Error('Invalid game path: ' + path);
     const target = new URL(path, staging);
-    await writeFile(target, gameDisplay(adaptGameHaptics(await readFile(target, 'utf8'), path), path));
+    const html = gameDisplay(adaptGameHaptics(await readFile(target, 'utf8'), path), path);
+    // A copied HTML export can still render its setup screen without its rules.
+    for (const [, ref] of html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)=["']([^"']+)["']/gi)) {
+      const asset = new URL(ref, target);
+      if (!asset.href.startsWith(staging.href)) throw new Error('Unexpected game dependency: ' + ref);
+      const file = await readFile(asset).catch(() => null);
+      if (!file?.length) throw new Error('Missing dependency for ' + path + ': ' + ref);
+    }
+    await writeFile(target, html);
   }
   await writeFile(new URL('assets/preview-services.json', staging), JSON.stringify(services));
   await rename(staging, output);

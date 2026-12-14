@@ -624,6 +624,7 @@ credentials.onsubmit = event => {
         byId('member').hidden = false;
       } catch (error) {
         signOut();
+        await auth('logout?scope=local', {}, data.access_token).catch(() => {});
         throw error;
       }
     } else {
@@ -800,7 +801,8 @@ profile.onsubmit = event => {
       result.status === 'retry' ? 'Player profile reloaded. Review your saved settings.' : 'Profile saved.';
   });
 };
-byId('logout').onclick = () => task(async () => {
+async function logoutAccount() {
+  if (!session) return;
   const token = session.accessToken;
   signOut();
   status.textContent = 'Signed out of this page.';
@@ -809,7 +811,17 @@ byId('logout').onclick = () => task(async () => {
   } catch {
     status.textContent = 'Signed out of this page. The account service could not confirm sign-out.';
   }
-});
+}
+byId('logout').onclick = () => task(logoutAccount);
+
+export async function endBetaSession() {
+  if (busy) {
+    status.textContent = 'Wait for the current action to finish, then sign out again.';
+    return false;
+  }
+  await task(logoutAccount);
+  return true;
+}
 async function leaveMatch(kind) {
   const { match_id: id, version } = match;
   const question = kind === 'quit' ? 'Leave this match and give up your seat?' : 'End this match for both players?';
@@ -877,6 +889,16 @@ try {
     byId('beta-feedback').hidden = !config.inviteOnly;
     if (config.inviteOnly) {
       document.body.classList.add('beta-online');
+      if ('BroadcastChannel' in window) {
+        const channel = new BroadcastChannel('amuslate-beta-exit');
+        channel.onmessage = event => {
+          if (event.data !== 'sign-out') return;
+          if (busy) {
+            signOut();
+            location.reload();
+          } else void endBetaSession();
+        };
+      }
       byId('beta-bot').hidden = false;
       byId('alert-heading').parentElement.hidden = true;
       byId('opponent-label').textContent = 'Beta name (for example, Beta User 2)';

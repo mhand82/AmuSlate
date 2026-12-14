@@ -166,6 +166,26 @@ def exercise(browser, width):
         find("#logout").click()
         expect(find(".admin-nav")).to_be_hidden()
         assert "private@example.invalid" not in page.content()
+        page.route("**/cdn-cgi/access/logout", lambda route: route.fulfill(status=200, content_type="text/plain", body="Signed out"))
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        find("#beta-signout").click()
+        expect(find("#beta-signout")).to_be_visible()
+        page.once("dialog", lambda dialog: dialog.accept())
+        find("#beta-signout").click()
+        expect(page).to_have_url(origin+"cdn-cgi/access/logout")
+        page.goto(origin+"assets/games/group-1/games/chess_game.html")
+        if width == 390:
+            find("#m-2p").click()
+        page.get_by_role("button", name="START MATCH", exact=True).click()
+        find('[data-square="e2"]').click()
+        find('[data-square="e4"]').click()
+        expect(find('[data-square="e4"]')).to_have_attribute("aria-label","e4, white pawn")
+        if width == 390:
+            expect(find("#turnText")).to_have_text("BLACK TO MOVE")
+            find('[data-square="e7"]').click()
+            find('[data-square="e5"]').click()
+            expect(find('[data-square="e5"]')).to_have_attribute("aria-label","e5, black pawn")
+        expect(find("#turnText")).to_have_text("WHITE TO MOVE")
         assert not errors, errors
     finally:
         print(width, [k for k,a in calls], errors, find("#online-status").all_text_contents())
