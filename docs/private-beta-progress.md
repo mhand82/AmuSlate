@@ -1,6 +1,6 @@
 # Amuslate private beta register
 
-## 2026-12-13 • Batch 1 staging checkpoint
+## 2026-12-13 • Batch 1 backend complete
 
 - Staging baseline was one profile, one device, five check-ins, zero matches, seven confirmed accounts, no site owner, and an empty games catalog. Production and the website branch are outside this work.
 - Applied preview_beta_questionnaire on staging after rollback testing. Verified 24 questions, no prompt residue. Roster reservations are trusted data and must never be committed.
@@ -12,7 +12,9 @@
 - Applied preview_beta_bot_player after creating a confirmed, ordinary user without email delivery. Only explicit invitations are accepted. Tested acceptance, one move, AI label, catalog denial and feedback denial. Fixed pending-lobby labels. Applied preview_beta_csv and tested spreadsheet quoting, owner checks, multiple selection and review.
 - After applying migrations, reran rollback tests. Original data checksums matched again excluding the new bot. Zero matches, reports, prompt records, human alert preferences or site owners remained. SQL tests exercise database calls with simulated JWT subjects. Real invitation links, browser sessions and cross-device persistence still require rehearsal.
 - Security advisor flagged callable authenticated definer functions and leaked-password protection. No anonymous public RPC grants. Private RLS tables intentionally deny direct access. Review RPCs and password protection again before release.
-- GitHub returned no workflows for 9d4985e and bb2b612. No CI pass inferred.
+- The dedicated [backend CI workflow](../.github/workflows/beta-backend.yml) rebuilds the schema on hosted-runner PostgreSQL 16 with pg_cron, fixture Auth and the pinned base migrations. [Initial suite passed](https://github.com/mhand82/AmuSlate/actions/runs/49186160121). [Three-session persistence test passed](https://github.com/mhand82/AmuSlate/actions/runs/49186236750) with a committed human move, bot reply and idempotent retry under the authenticated role.
+- Staging rollback tests covered six question types, malformed answers, targeting, retirement, stale edits, owner-only editing, recovery consent, stale recovery versions, a check-in replay after opt-out and conflicting check-in retries. No live console credentials were used. CI fixtures in supabase/beta/ci are for disposable databases only.
+- Backend completion excludes browser integration and invitation redemption, which are Batch 2 and 3 gates. Public signups and anonymous sign-ins remain disabled as verified in the staging dashboard.
 - Batch 2 and Batch 3 pending. Audit artifact 16705200775 was retrieved by the GitHub connector for successful run 49182672651. Evidence still needs inspection. No release approval.
 
 ## Execution notes
