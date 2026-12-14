@@ -23,13 +23,35 @@ function field(parent, title, tag = 'input', value = '', values) {
   parent.append(label);
   return input;
 }
-function presentQuestion(q, send, done) {
+function presentQuestion(q, send, done, suggest) {
   const dialog = el('dialog',null,'beta-panel');
   dialog.setAttribute('aria-labelledby','beta-question');
   const form = el('form');
   const title = el('h2',q.prompt);
   title.id = 'beta-question';
-  form.append(el('small',q.game || 'Amuslate beta'),title,el('p',q.notice));
+  const guide = el('section');
+  const task = suggest();
+  if (task) {
+    const message = el('small','Already tried it?');
+    message.setAttribute('role','status');
+    const mark = button('Mark done',async()=>{
+      if (form.inert) return;
+      form.inert=true;
+      message.textContent='Saving…';
+      try {
+        await task.mark();
+        mark.remove();
+        const next=suggest();
+        message.textContent=next?'Saved. Next up — '+next.label:'Saved. Check your rating in My account.';
+      } catch {
+        message.textContent='Save unconfirmed. Try Mark done again.';
+      } finally { form.inert=false; }
+    });
+    guide.append(el('strong','Round 1 checklist'),el('p',task.label),message,mark);
+    form.append(guide,el('hr'));
+  }
+  form.append(el('small',q.game || 'Optional feedback'),title,
+    el('small','The owner can see answers, skips and deferrals. Skip leaves your checklist unchanged.'));
   const controls = el('div',null,'beta-choices');
   const items = q.kind==='rating' ? ['1','2','3','4','5'] : q.kind==='yes_no' ? ['Yes','No'] : q.choices;
   if (q.kind==='multiple') form.append(el('p','Choose all that apply.'));
@@ -119,7 +141,7 @@ function editor(container, q, save) {
 }
 
 export function betaPortal(client, run, accepted, safe) {
-  let alive = true, modal, pending = false;
+  let alive = true, modal, pending = false, loadingChecklist;
   const panel = id('beta-admin');
   const nav = document.querySelector('.admin-nav');
   const identity = id('beta-identity');
@@ -140,11 +162,12 @@ export function betaPortal(client, run, accepted, safe) {
     pending = true;
     try {
       const result = await client.nextQuestion(activity,game);
+      await loadingChecklist;
       if (!alive || !safe() || result.status!=='accepted' || !result.data) return;
       modal = presentQuestion(result.data, async payload => {
         const receipt = await client.answerQuestion(payload);
         if (receipt.status!=='accepted' || receipt.data!==payload.p_token) throw Error();
-      },()=>{modal=null;});
+      },()=>{modal=null;},()=>checklist.suggest?.(activity,game));
     } finally { pending=false; }
   }
   async function refresh(params={}) {
@@ -186,20 +209,34 @@ export function betaPortal(client, run, accepted, safe) {
     function render() {
       body.replaceChildren();
       tabs.replaceChildren();
-      for (const name of ['Questions','Results','Inbox','Testers','Round 1','Frequency']) {
+      for (const name of ['Questions','Results','Inbox','Testers','Round 1','Prompt history','Frequency']) {
         const tab = button(name,()=>{view=name;render();});
         tab.setAttribute('aria-pressed',String(name===view));
         tabs.append(tab);
       }
       tabs.append(button('Refresh',()=>run(()=>refresh())));
       if (view==='Round 1') return void ownerProgress(body,client);
+      if (view==='Prompt history') {
+        const rows=data.responses.filter(r=>r.decision==='skip'||r.decision==='later')
+          .sort((a,b)=>Date.parse(b.responded)-Date.parse(a.responded));
+        const skipped=rows.filter(r=>r.decision==='skip').length;
+        body.append(el('p',skipped+' skipped · '+(rows.length-skipped)+' deferred'));
+        for (const row of rows) {
+          const card=el('article');
+          card.append(el('strong',row.label+' · '+(row.decision==='skip'?'Skipped':'Not Now')),
+            el('p',history.get(row.id+'/'+row.revision)?.prompt ?? 'Question '+row.id),
+            el('small',[row.game,new Date(row.responded).toLocaleString()].filter(Boolean).join(' · ')));
+          body.append(card);
+        }
+        return;
+      }
       tabs.append(button('Export CSV',exportCsv));
       if (view==='Frequency') {
         const form = el('form',null,'beta-editor');
         const daily = field(form,'Daily limit per tester (UTC)','input',data.limits.daily);
         const interval = field(form,'Minutes between automatic prompts','input',data.limits.minutes);
-        for (const [input,max] of [[daily,25],[interval,10080]]) Object.assign(input,{type:'number',min:0,max,required:true});
-        form.append(el('p','Set the daily limit to zero to pause automatic questions.'),el('button','Save frequency','primary'));
+        for (const [input,min,max] of [[daily,-1,25],[interval,0,10080]]) Object.assign(input,{type:'number',min,max,required:true});
+        form.append(el('p','Daily limit −1 allows unlimited prompts. Zero pauses prompts. Set minutes to 0 for no wait between activities.'),el('button','Save frequency','primary'));
         form.onsubmit = e => {e.preventDefault();run(()=>refresh({p_daily:+daily.value,p_minutes:+interval.value}));};
         body.append(form);
       } else if (view==='Testers') {
@@ -272,7 +309,7 @@ export function betaPortal(client, run, accepted, safe) {
   }
   function owner(allowed) {
     if (!alive) return;
-    if (!allowed && !checklist.hasChildNodes()) void testerChecklist(checklist,client);
+    if (!allowed && !checklist.hasChildNodes()) loadingChecklist=testerChecklist(checklist,client);
     checklist.hidden = allowed;
     nav.hidden = !allowed;
     if (!allowed) { panel.replaceChildren(); panel.hidden = true; return; }

@@ -57,7 +57,10 @@ def exercise(browser, width):
             "list_authoritative_matches":[board],"get_authoritative_match":board,"read_my_match_messages":[],
             "next_beta_question":None if owner else question,
             "answer_beta_question":uid, "submit_beta_feedback":args.get("p_request_id"),
-            "manage_beta_feedback":dict(questions=[question],responses=[],limits=dict(daily=args.get('p_daily',3),minutes=args.get('p_minutes',30)),
+            "manage_beta_feedback":dict(questions=[question],responses=[
+                dict(label="Beta User 1",decision=a["p_decision"],id=1,revision=1,responded="2026-01-01")
+                for k,a in calls if k=="answer_beta_question" and a["p_decision"] in ("skip","later")
+            ],limits=dict(daily=args.get('p_daily',-1),minutes=args.get('p_minutes',0)),
                 roster=[dict(number=1,label="Beta User 1",address="private@example.invalid")],
                 voluntary=[dict(id=2,label="Beta User 1",address="private@example.invalid",category="Gameplay",
                   submitted_at="2026-01-01",comment="<img src=x onerror=alert(1)>",reviewed=args.get("p_reviewed",False))]),
@@ -126,6 +129,9 @@ def exercise(browser, width):
         expect(find(".admin-nav")).to_be_hidden()
         expect(find("#profile")).to_be_hidden()
         expect(find("dialog")).to_be_visible()
+        page.get_by_text("Mark done",exact=True).click()
+        expect(find("dialog section")).to_contain_text("Saved. Next up")
+        assert progress=={"c6":"done"}
         find('dialog input[value="4"]').check()
         find("dialog textarea").fill("Good")
         find("dialog .primary").click()
@@ -137,7 +143,7 @@ def exercise(browser, width):
         find(".round-one > summary").click()
         expect(find(".round-one input")).to_have_count(5)
         first = find(".round-one input").first
-        first.check()
+        expect(first).to_be_checked()
         expect(find(".round-one > summary")).to_contain_text("1/5")
         first.uncheck()
         expect(find(".round-one > summary")).to_contain_text("0/5")
@@ -245,7 +251,12 @@ def exercise(browser, width):
         expect(find("#beta-admin img")).to_have_count(0)
         page.get_by_text("Mark reviewed",exact=True).click()
         expect(page.get_by_text("Mark unreviewed",exact=True)).to_be_visible()
+        page.get_by_text("Prompt history",exact=True).click()
+        expect(find("#beta-admin")).to_contain_text("Beta User 1 · Skipped")
+        expect(find("#beta-admin")).to_contain_text("Beta User 1 · Not Now")
         page.get_by_text("Frequency",exact=True).click()
+        expect(find('#beta-admin input[type=number]').first).to_have_value("-1")
+        expect(find('#beta-admin input[type=number]').last).to_have_value("0")
         find('#beta-admin input[type=number]').first.fill("2")
         find('#beta-admin input[type=number]').last.fill("60")
         page.get_by_text("Save frequency",exact=True).click()

@@ -57,6 +57,7 @@ function render(root, answers, label, client) {
   meter.max = check;
   meter.setAttribute('aria-label','Checks completed');
   const counters = [];
+  const tasks = new Map();
   function update() {
     let done=0, rated=false;
     for (const {heading,section} of counters) {
@@ -68,7 +69,7 @@ function render(root, answers, label, client) {
     summary.textContent = (client?'Round 1 checklist':'Progress')+' · '+done+'/'+check+' tasks · '+(rated?'Rating saved':'Rating pending')+(rated && done===check?' · Complete':'');
   }
   if (client) {
-    add(root,'p','Your part is five tasks and one rating. Tick each box yourself after trying the task. Wait for Saved before leaving. Report problems in Beta Feedback. Pop-ups and comments are optional.');
+    add(root,'p','Try five tasks and give one rating. Tick a box here or choose Mark done in a prompt. Wait for Saved before leaving. Use Beta Feedback for problems.');
     add(root,'p','The site owner can see your progress and responses. Leave out passwords, PINs and invitation links.');
   }
   for (const section of sections) {
@@ -120,6 +121,7 @@ function render(root, answers, label, client) {
           answers[key]=next;
           update();
           status.textContent='Saved';
+          return true;
         } catch {
           status.textContent='Save unconfirmed. Retry before leaving.';
           retry.hidden=false;
@@ -129,6 +131,7 @@ function render(root, answers, label, client) {
         }
       }
       retry.onclick=persist;
+      if (section.type==='c') tasks.set(key,{key,label,input,persist});
       if (save) {
         save.onclick=persist;
         input.oninput=()=>{ status.textContent='Unsaved changes'; };
@@ -136,6 +139,20 @@ function render(root, answers, label, client) {
     }
   }
   update();
+  if (client) return (activity,game)=>{
+    const preferred = {
+      account:['c6','c11'], welcome:['c6','c11'], return_visit:['c7','c32'],
+      browse:['c9','c12'], invite:['c23','c24'], resume:['c31','c26','c25'],
+      after_game:game==='connect_four'?['c28','c33']:['c18','c15','c17']
+    }[activity] ?? [];
+    const open = [...tasks.values()].filter(t=>!answers[t.key] && !t.input.disabled);
+    const item = preferred.map(k=>open.find(t=>t.key===k)).find(Boolean) ?? open[0];
+    if (!item) return null;
+    return {label:item.label, async mark(){
+      item.input.checked=true;
+        if (!await item.persist()) throw Error('Save unconfirmed');
+    }};
+  };
 }
 
 export async function testerChecklist(root,client) {
@@ -144,7 +161,7 @@ export async function testerChecklist(root,client) {
     const result=await client.roundOne({});
     if (result.status!=='accepted' || !result.data) throw Error();
     root.replaceChildren();
-    render(add(root,'details'),result.data,document.getElementById('beta-identity').textContent.trim(),client);
+    root.suggest=render(add(root,'details'),result.data,document.getElementById('beta-identity').textContent.trim(),client);
   } catch {
     root.textContent='Checklist unavailable. ';
     const retry=add(root,'button','Reload checklist');

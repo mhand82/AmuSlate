@@ -12,6 +12,8 @@ begin
   if has_function_privilege('anon','public.next_beta_question(text,text)','execute') or
     has_table_privilege('authenticated','private.beta_prompts','select') then raise exception 'grant leak'; end if;
   begin perform public.manage_beta_feedback(); raise exception 'owner leak'; exception when insufficient_privilege then null; end;
+  if not exists(select from private.beta_limits where daily=-1 and minutes=0) then raise exception 'expected unlimited prompts'; end if;
+  update private.beta_limits set daily=3,minutes=30;
   t:=(public.next_beta_question('welcome')->>'token')::uuid;
   if t is null or public.next_beta_question('welcome') is not null then raise exception 'cooldown'; end if;
   perform public.answer_beta_question(t,'submit',array['4'],'test');
@@ -30,5 +32,16 @@ begin
   perform public.answer_beta_question((public.next_beta_question('welcome')->>'token')::uuid,'later');
   perform public.answer_beta_question((public.next_beta_question('welcome')->>'token')::uuid,'skip');
   if public.next_beta_question('browse') is not null then raise exception 'cap'; end if;
+  perform set_config('request.jwt.claim.sub',b::text,true);
+  perform public.manage_beta_feedback(p_daily=>-1,p_minutes=>0);
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  for i in 1..5 loop
+    t:=(public.next_beta_question('return_visit')->>'token')::uuid;
+    if t is null then raise exception 'unexpected limit'; end if;
+    perform public.answer_beta_question(t,'skip');
+    perform public.answer_beta_question(t,'skip');
+  end loop;
+  if (select count(*) from private.beta_prompts where actor=a and decision='skip')<>6 then raise exception 'skip history'; end if;
+  if public.beta_round1()<>'{}'::jsonb then raise exception 'skip completed a task'; end if;
 end $test$;
 rollback;
