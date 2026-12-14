@@ -81,6 +81,10 @@ def exercise(browser, width):
         assert "#" not in page.url
         find("#beta-invite-form button").click()
         expect(find("#beta-invite-status")).to_contain_text("account is ready")
+        page.goto(origin+"player.html")
+        expect(find('#practice-table, #profile-form, a[href="#practice-table"]')).to_have_count(0)
+        expect(find('#library a[href$="/tictactoe_v1.html"]')).to_be_visible()
+        fits()
         page.goto(origin+"admin.html")
         expect(find(".admin-nav")).to_be_hidden()
         assert "private@example.invalid" not in page.content()
