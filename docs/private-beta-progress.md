@@ -15,7 +15,6 @@
 - The dedicated [backend CI workflow](../.github/workflows/beta-backend.yml) rebuilds the schema on hosted-runner PostgreSQL 16 with pg_cron, fixture Auth and the pinned base migrations. [Initial suite passed](https://github.com/mhand82/AmuSlate/actions/runs/49186160121). [Three-session persistence test passed](https://github.com/mhand82/AmuSlate/actions/runs/49186236750) with a committed human move, bot reply and idempotent retry under the authenticated role.
 - Staging rollback tests covered six question types, malformed answers, targeting, retirement, stale edits, owner-only editing, recovery consent, stale recovery versions, a check-in replay after opt-out and conflicting check-in retries. No live console credentials were used. CI fixtures in supabase/beta/ci are for disposable databases only.
 - Backend completion excludes browser integration and invitation redemption, which are Batch 2 and 3 gates. Public signups and anonymous sign-ins remain disabled as verified in the staging dashboard.
-- Batch 2 and Batch 3 pending. Audit artifact 16705200775 was retrieved by the GitHub connector for successful run 49182672651. Evidence still needs inspection. No release approval.
 
 ## Execution notes
 
@@ -23,6 +22,18 @@ Apply numbered files individually as atomic migrations on the matching staging b
 
 Tests in supabase/beta/tests are rollback fixtures for the pre-invitation baseline, with bot enrolled, no matches, no owner, original question revisions and default frequency. Run each separately with stop-on-error. Do not run these fixtures against live testers or production.
 
-## Next release gates
+## Batch 2 · Website and administration
 
-Inspect the audit ZIP contents, repair the 29-game website and four known regressions, integrate safe prompts and the owner dashboard, and verify the account build and both Cloudflare gates. Generate the owner's invitation only from a trusted environment. Verify activation and rehearse with disposable accounts before preparing any tester links. No invitations sent. Physical console and real-device haptics deferred.
+Isolated branch `preview/amuslate-beta-admin`, based on `bc6d00e`. No edits to game exports, player pages, the game display adapter or the build script. Merge with game repairs only at integration time.
+
+- Invite-only sign-in activates the reserved identity. First login uses a private placeholder profile. Normal profile inputs remain available outside beta mode. Invitations accept beta labels and the bot requires explicit consent. Back to matches leaves the online seat intact.
+- Beta Feedback is available from site navigation. Only the signed-in matches page asks automatic questions. The library records the selected game's filename in tab storage and offers the associated question on a later sign-in. This identifies a launch, not proof of completion. No prompt code runs inside a game export. Online prompts wait for return to the match list. Tokens stay in memory.
+- Administration appears after a positive owner catalog check. The dashboard supports versioned questions, targeting, retirement, daily limits and intervals, results, response review, CSV downloads and tester reservations. Direct admin navigation shows a sign-in link only. Reservations do not issue accounts, send invites or change Cloudflare Access.
+- Applied `preview_beta_reserve_tester` to staging. Tested denial, idempotency and numbering in rollback. Six original reservations remain and number 5 is still available. [Backend workflow passed](https://github.com/mhand82/AmuSlate/actions/runs/49187681809).
+- Local offline and invite-only builds succeeded using a separate source snapshot. The latter used staging public configuration and passed a client credential scan. [Chromium checks](https://github.com/mhand82/AmuSlate/actions/runs/49187681784) used synthetic Auth and RPC responses at 390 and 1280 CSS pixels. [Expanded browser coverage](https://github.com/mhand82/AmuSlate/actions/runs/49187806320) passed for all six question formats and frequency controls. Real invitation redemption and owner sign-in remain untested.
+
+## Integration and deployment gates
+
+1. Combine the website changes with the separately audited game repairs on the beta branch. Rerun the browser, backend, game and build suites on that combined commit.
+2. Build fresh from that revision with staging public configuration and invite-only mode. Do not deploy the fixture build or separate local snapshot. Verify both Cloudflare Access applications and denial on the root and individual deployment URLs.
+3. Use the trusted invitation script for the owner, then assign site ownership after activation. Rehearse the actual hosted flows before generating tester links. No invitations have been issued here. Physical hardware and device haptics remain deferred.
