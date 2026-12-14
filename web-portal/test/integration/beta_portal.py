@@ -71,7 +71,13 @@ def exercise(browser, width):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
     try:
         page.goto(origin+"beta-invite.html#invite="+"x"*48)
-        find("#beta-invite-form input").fill("demo-only-1234")
+        password = find("#beta-invite-form input")
+        expect(password).to_have_attribute("minlength","8")
+        password.fill("Test123")
+        find("#beta-invite-form button").click()
+        assert password.evaluate("input => input.validity.tooShort")
+        assert not any(name=="verify" for name, args in calls)
+        password.fill("Test1234")
         assert "#" not in page.url
         find("#beta-invite-form button").click()
         expect(find("#beta-invite-status")).to_contain_text("account is ready")
