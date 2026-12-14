@@ -305,6 +305,9 @@ export class AmuslateOnlineClient {
     return this.#rpc("accept_match_invitation", { p_match_id: matchId });
   }
 
+  round1Invitations(action='list', tester) {
+    return this.#rpc('round1_invitations', {p_action:action,p_number:tester?.number,p_address:tester?.address});
+  }
   reserveTester(email) { return this.#rpc('reserve_beta_tester', { p_email: email }); }
   roundOne(payload) { return this.#rpc('beta_round1', payload); }
   roundOneProgress() { return this.#rpc('beta_round1_progress', {}); }

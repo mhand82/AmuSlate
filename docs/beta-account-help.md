@@ -2,7 +2,11 @@
 
 ## New tester invitations
 
-On the owner’s Windows computer, open Generate-Invites.cmd. Enter a tester number (1 through 4) or ALL for all four. The tool uses the private local roster. Each new tester invitation expires 48 hours after generation. Generating a replacement invalidates the previous unused invitation. Give each person only their own link in the invitation template. No email is sent automatically.
+Sign in as the site owner and open **Admin → Testers**. Find the registered Round 1 address and choose **Generate invitation**. Check the first name, then select **Open email app** to review and send the draft from your personal account. Alternatively, use **Copy invitation email** or **Copy activation link**. Manual delivery requires no Cloudflare Email Sending recipient verification. The recipient still needs Cloudflare Access permission and the site PIN.
+
+Copy the link before refreshing or leaving Testers. Only its digest is stored. **Regenerate invitation** invalidates the previous link and starts a new 48-hour window. **Revoke invitation** cancels the outstanding link. Refresh for updates from other sessions or the terminal.
+
+As an alternative, on the owner’s Windows computer, open Generate-Invites.cmd. Enter a tester number (1 through 4) or ALL for all four. The tool uses the private local roster. Each new tester invitation expires 48 hours after generation. Generating a replacement invalidates the previous unused invitation. Give each person only their own link in the invitation template. No email is sent automatically.
 
 If activation was interrupted, have the tester try signing in with the password they chose. If the account exists, use the password reset procedure. Only issue a replacement invitation for an unactivated account.
 

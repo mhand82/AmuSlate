@@ -140,6 +140,92 @@ function editor(container, q, save) {
   prompt.focus();
 }
 
+function invitationControls(card, tester, client, accepted) {
+  const controls = el('div');
+  const note = el('p','Checking invitation…');
+  note.setAttribute('role','status');
+  card.append(controls,note);
+
+  async function change(action) {
+    if (controls.inert) return;
+    if (['regenerate','revoke'].includes(action) &&
+        !confirm((action==='revoke'?'Revoke':'Replace')+' the invitation for '+tester.address+'? The previous link will stop working.')) return;
+    controls.inert=true;
+    note.textContent='Updating invitation…';
+    try {
+      const data=accepted(await client.round1Invitations(action,tester));
+      if (card.isConnected) display(data);
+    } catch {
+      controls.replaceChildren();
+      note.textContent='Could not confirm invitation status. Refresh before trying again.';
+    } finally { controls.inert=false; }
+  }
+
+  function display({testers,token}) {
+    const row=testers.find(r=>r.number===tester.number && r.address===tester.address);
+    if (!row) throw Error('Roster changed');
+    const {status,expires,address}=row;
+    const date=expires && new Date(expires);
+    controls.replaceChildren(el('p',status+(date?' · '+(status==='Pending'?'Expires ':'Original expiry ')+date.toLocaleString():'')));
+    note.textContent='';
+    if (status==='Activated') return;
+    if (status!=='Pending') {
+      controls.append(button('Generate invitation',()=>change('generate')));
+      return;
+    }
+    if (/^v2_[0-9a-f]{64}$/.test(token)) {
+      const link=location.origin+'/beta-invite.html#invite='+token;
+      const subject='Your Amuslate Round 1 invitation';
+      const first=address.split('@')[0].split(/[.+_-]/)[0];
+      const name=field(controls,'First name for email','input',first.charAt(0).toUpperCase()+first.slice(1));
+      name.maxLength=60;
+      const message=()=>[
+        'Hi '+(name.value.trim() || tester.label)+',',
+        'Thanks for helping me test Amuslate! Your single-use invitation expires 48 hours after generation ('+date.toUTCString()+').',
+        'First open '+location.origin+'/ and request a Cloudflare Access PIN using '+address+'. Enter the PIN and keep that browser open.',
+        'Then open this private link in the same browser and profile, choose a password of at least eight characters and select Accept invitation:',
+        link,
+        'Sign in under My account and open your Round 1 checklist for five short tasks and a rating. Please keep your link and PIN private. If you need help, reply to this email.',
+        'Thanks!\r\nThe Amuslate team'
+      ].join('\r\n\r\n');
+      const valid=()=>{
+        if (date.getTime()>Date.now()) return true;
+        note.textContent='Invitation expired. Refresh to update the status.';
+        return false;
+      };
+      async function copy(value) {
+        if (!valid()) return;
+        try {
+          await navigator.clipboard.writeText(value);
+          note.textContent='Copied. Share only with '+address+'.';
+        } catch {
+          const fallback=el('textarea');
+          fallback.readOnly=true;
+          fallback.value=value;
+          note.replaceChildren('Clipboard unavailable. Copy the selected text manually.',fallback);
+          fallback.select();
+        }
+      }
+      const compose=el('a','Open email app','button');
+      function personalize() {
+        compose.href='mailto:'+encodeURIComponent(address).replace('%40','@')+
+          '?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(message());
+      }
+      name.oninput=personalize;
+      personalize();
+      compose.onclick=valid;
+      controls.append(button('Copy activation link',()=>copy(link)),
+        button('Copy invitation email',()=>copy('Subject: '+subject+'\r\n\r\n'+message())),compose);
+      note.textContent='Copy or open the email before leaving this tab. Refreshing clears the private link.';
+    } else {
+      note.textContent='Regenerate to get a new link. The previous link will stop working.';
+    }
+    controls.append(button('Regenerate invitation',()=>change('regenerate')),
+      button('Revoke invitation',()=>change('revoke')));
+  }
+  return display;
+}
+
 export function betaPortal(client, run, accepted, safe) {
   let alive = true, modal, pending = false, loadingChecklist;
   const panel = id('beta-admin');
@@ -258,7 +344,8 @@ export function betaPortal(client, run, accepted, safe) {
         form.onsubmit = e => {e.preventDefault();run(()=>refresh({p_daily:+daily.value,p_minutes:+interval.value}));};
         body.append(form);
       } else if (view==='Testers') {
-        body.append(el('p','Private roster · invitations are issued separately from a trusted terminal.'));
+        body.append(el('h3','Round 1 invitations'),el('p','Links last 48 hours. Send from your own email app. Cloudflare Access still applies.'));
+        const cards=[];
         const reserve = el('form',null,'beta-editor');
         const email = field(reserve,'Tester email','input');
         Object.assign(email,{type:'email',required:true,maxLength:254,autocomplete:'off'});
@@ -272,12 +359,22 @@ export function betaPortal(client, run, accepted, safe) {
             id('online-status').textContent = label + ' is reserved. No invitation was sent.';
           });
         };
-        body.append(reserve);
+
         for (const r of data.roster ?? []) {
           const card = el('article');
-          card.append(el('strong',r.label),el('p',r.address),el('small',r.number===-1?'AI controlled':r.account_id?'Activated':'Reserved'));
+          card.append(el('strong',r.label),el('p',r.address));
+          if (r.number>=1 && r.number<=4) cards.push(invitationControls(card,r,client,accepted));
+          else card.append(el('small',r.number===-1?'AI controlled':r.account_id?'Activated':'Reserved'));
           body.append(card);
         }
+        body.append(reserve);
+        client.round1Invitations().then(result=>{
+          if (!reserve.isConnected) return;
+          const state=accepted(result);
+          for (const display of cards) display(state);
+        }).catch(()=>{
+          if (reserve.isConnected) reserve.before(el('p','Invitations unavailable. Refresh to retry.'));
+        });
       } else if (view==='Inbox') {
         const review = (r,voluntary) => run(()=>refresh({[voluntary?'p_report':'p_token']:voluntary?r.id:r.token,p_reviewed:!r.reviewed}));
         if (!reports.length) body.append(el('p','No feedback yet.'));
