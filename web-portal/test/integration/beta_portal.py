@@ -1,11 +1,12 @@
 """Browser contract tests. Only synthetic accounts, no hosted requests."""
 import base64
+import re
 import json
 import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 from playwright.sync_api import sync_playwright, expect
 
 root = Path(__file__).resolve().parents[2] / "dist"
@@ -21,6 +22,7 @@ board = dict(game_id="connect_four", engine_id="connect_four", rules_version=1, 
 
 def exercise(browser, width):
     context = browser.new_context(viewport={"width":width,"height":820})
+    context.grant_permissions(["clipboard-read","clipboard-write"],origin=origin)
     page = context.new_page()
     page.set_default_timeout(5500)
     errors, calls = [], []
@@ -57,6 +59,17 @@ def exercise(browser, width):
             owner = args["email"]=="owner@example.invalid"
         if method=="beta_round1" and args:
             progress[args["p_item"]] = args["p_value"]
+        if method=="round1_invitations":
+            assert owner
+            action=args["p_action"]
+            if action!="list":
+                assert args["p_number"]==1 and args["p_address"]=="private@example.invalid"
+            status={"list":"Not issued","revoke":"Revoked"}.get(action,"Pending")
+            secret="v2_"+("a" if action=="generate" else "b")*64 if status=="Pending" else None
+            route.fulfill(json=dict(token=secret,testers=[dict(number=1,address="private@example.invalid",
+                status=status,expires="2099-01-01T12:00:00Z" if secret else None)]),
+                headers={"Access-Control-Allow-Origin":"*"})
+            return
         answers = {
             "beta_reset_inbox":[] if args.get("p_close") else [dict(id=uid,label="Beta User 1",address="private@example.invalid",requested="2026-01-01")],
             "beta_lobby_overview":dict(players=["Beta User 1","Beta User 2","Beta Test Bot","someone@example.invalid"],
@@ -364,6 +377,28 @@ def exercise(browser, width):
         assert any(k=="manage_beta_feedback" and a=={"p_daily":2,"p_minutes":60} for k,a in calls)
         page.get_by_text("Testers",exact=True).click()
         expect(find("#beta-admin")).to_contain_text("private@example.invalid")
+        page.get_by_text("Generate invitation",exact=True).click()
+        expect(find("#beta-admin")).to_contain_text("Pending · Expires")
+        page.get_by_label("First name for email").fill("Caleb")
+        page.get_by_text("Copy activation link",exact=True).click()
+        expect(find("#beta-admin")).to_contain_text("Copied.")
+        link=origin+"beta-invite.html#invite=v2_"+"a"*64
+        assert page.evaluate("navigator.clipboard.readText()")==link
+        mail=urlsplit(page.get_by_text("Open email app",exact=True).get_attribute("href"))
+        assert mail.scheme=="mailto" and mail.path=="private@example.invalid"
+        query=parse_qs(mail.query)
+        assert "Round 1" in query["subject"][0] and "Hi Caleb," in query["body"][0] and link in query["body"][0]
+        page.get_by_text("Copy invitation email",exact=True).click()
+        page.wait_for_function("async () => (await navigator.clipboard.readText()).includes('Hi Caleb,')")
+        assert link in page.evaluate("navigator.clipboard.readText()")
+        fits()
+        for action in ("Regenerate","Revoke"):
+            page.once("dialog", lambda dialog: dialog.accept())
+            page.get_by_text(action+" invitation",exact=True).click()
+            if action=="Regenerate":
+                expect(page.get_by_text("Open email app",exact=True)).to_have_attribute("href",re.compile("b{64}"))
+        expect(find("#beta-admin")).to_contain_text("Revoked")
+        expect(page.get_by_text("Open email app",exact=True)).to_have_count(0)
         fits()
         find('#beta-admin input[type=email]').fill("new@example.invalid")
         page.get_by_text("Reserve tester number",exact=True).click()
