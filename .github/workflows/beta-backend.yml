@@ -1,7 +1,7 @@
 name: Beta backend contracts
 on:
   push:
-    branches: [preview/amuslate-beta, preview/amuslate-beta-admin]
+    branches: [development/multiplayer-beta, preview/amuslate-beta, preview/amuslate-beta-admin]
     paths:
       - 'supabase/beta/**'
       - '.github/workflows/beta-backend.yml'
