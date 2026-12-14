@@ -1,3 +1,4 @@
+import {testerChecklist, ownerProgress} from './round1.mjs';
 const el = (tag, text, cls) => {
   const node = document.createElement(tag);
   if (text != null) node.textContent = text;
@@ -122,9 +123,12 @@ export function betaPortal(client, run, accepted, safe) {
   const panel = id('beta-admin');
   const nav = document.querySelector('.admin-nav');
   const identity = id('beta-identity');
+  const checklist = el('div');
+  identity.parentElement.after(checklist);
   let view = 'Questions';
   function reset() {
     alive = false;
+    checklist.remove();
     modal?.close();
     panel.replaceChildren();
     panel.hidden = nav.hidden = true;
@@ -182,12 +186,14 @@ export function betaPortal(client, run, accepted, safe) {
     function render() {
       body.replaceChildren();
       tabs.replaceChildren();
-      for (const name of ['Questions','Results','Inbox','Testers','Frequency']) {
+      for (const name of ['Questions','Results','Inbox','Testers','Round 1','Frequency']) {
         const tab = button(name,()=>{view=name;render();});
         tab.setAttribute('aria-pressed',String(name===view));
         tabs.append(tab);
       }
-      tabs.append(button('Refresh',()=>run(()=>refresh())),button('Export CSV',exportCsv));
+      tabs.append(button('Refresh',()=>run(()=>refresh())));
+      if (view==='Round 1') return void ownerProgress(body,client);
+      tabs.append(button('Export CSV',exportCsv));
       if (view==='Frequency') {
         const form = el('form',null,'beta-editor');
         const daily = field(form,'Daily limit per tester (UTC)','input',data.limits.daily);
@@ -265,6 +271,9 @@ export function betaPortal(client, run, accepted, safe) {
     render();
   }
   function owner(allowed) {
+    if (!alive) return;
+    if (!allowed && !checklist.hasChildNodes()) void testerChecklist(checklist,client);
+    checklist.hidden = allowed;
     nav.hidden = !allowed;
     if (!allowed) { panel.replaceChildren(); panel.hidden = true; return; }
     nav.href = '#beta-admin';

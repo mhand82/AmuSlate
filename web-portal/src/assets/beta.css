@@ -49,3 +49,16 @@ dialog.beta-panel { width:min(30rem,94vw); max-height:90dvh; overflow:auto }
 #account-details dd { margin:0 0 .75rem; overflow-wrap:anywhere }
 #account-details a { display:inline-block; padding-block:.7rem }
 #account-help { max-width:52ch }
+.round-one { margin:1rem 0; padding:.8rem 1rem; border:1px solid; text-align:left; overflow-wrap:anywhere }
+.round-one progress { display:block; width:100%; height:.7rem; accent-color:#191919 }
+.round-one summary { font-weight:700; padding:.75rem 0; cursor:pointer }
+.round-one details { border-top:1px solid #bbb }
+.round-one details > div { padding:.45rem 0; border-top:1px dotted #ccc }
+.round-one details label { display:block; font:inherit; cursor:pointer; padding:.35rem 0 }
+.round-one details label:has(input) { display:flex; align-items:center; gap:.7rem }
+.round-one details input[type=checkbox] { flex:none; width:1.35rem; height:1.35rem; margin:0; accent-color:#191919 }
+.round-one :is(select,textarea) { display:block; font:inherit; margin-top:.4rem; padding:.5rem; max-width:100% }
+.round-one textarea { width:100%; min-height:6rem }
+.round-one small:empty { display:none }
+.round-one small { display:block; font-size:.9rem }
+.round-one p { white-space:pre-wrap }

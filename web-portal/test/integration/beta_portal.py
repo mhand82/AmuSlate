@@ -25,6 +25,7 @@ def exercise(browser, width):
     errors, calls = [], []
     page.on("pageerror", lambda err: errors.append(str(err)))
     owner = False
+    progress = {}
     question = dict(id=1,revision=1,kind="rating",choices=[],activity="welcome",active=True,
                     prompt="How easy was navigation?",token=uid,notice="Private from other testers.",
                     responses=1,shown=1,average=4,percentages={"4":100})
@@ -36,7 +37,11 @@ def exercise(browser, width):
         calls.append((method,args))
         if method=="token":
             owner = args["email"]=="owner@example.invalid"
+        if method=="beta_round1" and args:
+            progress[args["p_item"]] = args["p_value"]
         answers = {
+            "beta_round1":progress,
+            "beta_round1_progress":[dict(label="Beta User 1",active=True,answers=progress)],
             "verify":dict(access_token=token,user=dict(email="tester@example.invalid")), "user":True,
             "token":dict(access_token=token,user=dict(id=uid,email=args.get("email"))), "logout":True,
             "activate_beta_identity":"Amuslate Admin" if owner else "Beta User 1",
@@ -116,6 +121,22 @@ def exercise(browser, width):
         expect(find("#account-email")).to_have_text("tester@example.invalid")
         expect(find("#account-type")).to_have_text("Beta player")
         expect(find("#account-dashboard")).to_be_hidden()
+        find(".round-one > summary").click()
+        find(".round-one details summary").first.click()
+        first = find(".round-one input").first
+        first.check()
+        expect(find(".round-one > summary")).to_contain_text("1/41")
+        first.uncheck()
+        expect(find(".round-one > summary")).to_contain_text("0/41")
+        first.check()
+        find(".round-one details summary").nth(6).click()
+        find(".round-one select").first.select_option("5")
+        find(".round-one details summary").last.click()
+        find(".round-one textarea").first.fill("Round one response")
+        find(".round-one button").filter(has_text="Save answer").first.click()
+        expect(find(".round-one > summary")).to_contain_text("2/18")
+        fits()
+        find(".round-one > summary").click()
         expect(find("#online-games")).to_be_hidden()
         fits()
         find("#matches-link").click()
@@ -164,6 +185,7 @@ def exercise(browser, width):
         page.goto(origin+"matches.html#beta-admin")
         login("tester")
         expect(find("#online-status")).to_contain_text("restricted")
+        expect(find(".round-one > summary")).to_contain_text("1/41 checks · 2/18")
         expect(find("#beta-admin")).to_be_hidden()
         find("#logout").click()
         find("#account-link").click()
@@ -173,6 +195,13 @@ def exercise(browser, width):
         expect(find("dialog")).to_have_count(0)
         find("#account-dashboard").click()
         expect(find("#beta-admin")).to_be_visible()
+        page.get_by_text("Round 1",exact=True).click()
+        expect(find("#beta-admin .round-one > summary")).to_contain_text("1/41 checks · 2/18")
+        find("#beta-admin .round-one > summary").click()
+        find("#beta-admin .round-one details summary").last.click()
+        expect(find("#beta-admin .round-one")).to_contain_text("Round one response")
+        fits()
+        page.get_by_text("Questions",exact=True).click()
         fits()
         page.get_by_text("Edit",exact=True).click()
         find(".beta-editor textarea").first.fill("Revised")
