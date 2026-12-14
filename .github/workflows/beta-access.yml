@@ -51,6 +51,15 @@ jobs:
         run: |
           python - <<'PY'
           from http.client import HTTPSConnection
+          import socket
+          api = "eiqhoyihkovotqythwmp.supabase.co"
+          print("Account hostname resolves",bool(socket.getaddrinfo(api,443)),flush=True)
+          check = HTTPSConnection(api,timeout=20)
+          check.request("POST","/functions/v1/beta-access",'{"action":"dispatch","ticket":"'+'0'*64+'"}',{"Content-Type":"application/json","X-Mailer-Key":"invalid-test-only"})
+          response=check.getresponse()
+          print("Invalid mailer credentials",response.status,flush=True)
+          assert response.status==403
+          check.close()
           conn = HTTPSConnection("amuslate-beta-reset.mhand82.workers.dev", timeout=25)
           conn.request("POST","/dispatch","0"*64,{"Content-Type":"text/plain"})
           result = conn.getresponse()
