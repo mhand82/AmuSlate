@@ -84,6 +84,14 @@ def exercise(browser, width):
         page.goto(origin+"player.html")
         expect(find('#practice-table, #profile-form, a[href="#practice-table"]')).to_have_count(0)
         expect(find(".console-shelf a")).to_have_count(29)
+        expect(find(".console-shelf .game-icon")).to_have_count(29)
+        for index in range(5):
+            page.wait_for_function("""() => [...document.querySelectorAll('.console-shelf li:not([hidden]) svg')]
+                .every(icon => icon.getBBox().width > 0 && icon.getBBox().height > 0)""",timeout=5000)
+            fits()
+            if index < 4:
+                find("#library-next").click()
+        page.get_by_role("button",name="All games",exact=True).click()
         game = find('#library a[href$="/tictactoe_v1.html"]')
         while not game.is_visible() and find("#library-next").is_enabled():
             find("#library-next").click()
