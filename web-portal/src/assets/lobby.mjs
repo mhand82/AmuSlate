@@ -10,7 +10,7 @@ const labels = {
 };
 const namePattern = /^(?:Beta User [1-9]\d*|Amuslate Admin)$/;
 
-export function createLobby(client, isBusy, onExpired) {
+export function createLobby(client, isBusy, onExpired, tables) {
   const form = byId('invite-form');
   const picker = form.elements.player;
   const game = form.elements.game;
@@ -70,9 +70,14 @@ export function createLobby(client, isBusy, onExpired) {
       if (players.includes(prior)) picker.value = prior;
     }
     picker.disabled = !players.length;
-    game.disabled = !data.games.includes('connect_four');
+    const available = await tables?.refresh(data.updates);
+    if (!alive || request !== serial) return;
+    game.options[0].disabled = !data.games.includes('connect_four');
+    if (game.selectedOptions[0]?.disabled && available) game.selectedIndex = 1;
+    game.disabled = game.options[0].disabled && !available;
     send.disabled = picker.disabled || game.disabled;
     const message = game.disabled ? 'Online invitations are currently unavailable.' :
+      available && players.length ? 'Choose a player and game.' :
       players.length ? 'Connect Four is the first game available online.' :
         'No other players have activated their accounts yet. Check again with Refresh matches.';
     if (status.textContent !== message) status.textContent = message;

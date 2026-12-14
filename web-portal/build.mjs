@@ -31,7 +31,7 @@ if (origin || key) {
   if (url.protocol !== 'https:' || url.origin !== origin || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key ?? '')) {
     throw new Error('Expected a bare HTTPS origin and a publishable preview key');
   }
-  services = { origin, key, ...(inviteOnly && { inviteOnly }) };
+  services = { origin, key, ...(inviteOnly && { inviteOnly, ...(process.env.AMUSLATE_PREVIEW_TABLES === '1' && { tables: true }) }) };
 }
 
 // Stage beside dist so that a successful rename publishes the complete build.

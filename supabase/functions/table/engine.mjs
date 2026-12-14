@@ -29,7 +29,7 @@ export const titles = {
   yahtzee: "Yahtzee",
 };
 export function start(game_slug) {
-  check(Object.hasOwn(titles, game_slug));
+  check(typeof game_slug === "string" && Object.hasOwn(titles, game_slug));
   return {
     game_slug,
     rules_version: 1,

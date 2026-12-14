@@ -1,5 +1,6 @@
 import { authRequest, browserSession } from './browser-session.mjs';
-let remembered;
+import { createTables } from './tables.mjs';
+let remembered, tables;
 import { createLobby } from './lobby.mjs';
 import { betaPortal } from './beta-portal.mjs';
 import { AmuslateOnlineClient, IndexedDbMatchOutbox } from './online-client.mjs';
@@ -52,6 +53,8 @@ function showAccountView() {
 
 function signOut(expired = true) {
   if (expired && session?.loginId) void remembered.clear(session).catch(() => {});
+  tables?.stop();
+  tables = null;
   lobby?.stop();
   lobby = null;
   byId('account-email').textContent = '';
@@ -646,10 +649,11 @@ async function openAccount(grant) {
           !byId('beta-feedback').open && byId('beta-admin').hidden);
         byId('beta-account').hidden = false;
         byId('beta-identity').textContent = label;
+        if (config.tables) tables = createTables(config, grant, remembered.fetch, () => busy);
         lobby = createLobby(client, () => busy, () => {
           signOut();
           status.textContent = 'Sign in again to check match updates.';
-        });
+        }, tables);
         if (!restored) await remembered.save(grant).catch(() => false);
         byId('account-email').textContent = grant.email || 'Unavailable';
         byId('account-help').hidden = true;
@@ -800,8 +804,12 @@ byId('send-message').onsubmit = event => {
 byId('invite-form').onsubmit = event => {
   event.preventDefault();
   const form = event.currentTarget;
-  if (beta && (form.elements.game.disabled || form.elements.game.value !== 'connect_four' ||
+  if (beta && (form.elements.game.disabled ||
       form.elements.player.disabled || !form.elements.player.value)) return;
+  if (beta && form.elements.game.value !== 'connect_four') {
+    void tables?.invite(form.elements.game.value, form.elements.player.value);
+    return;
+  }
   sendInvitation(beta ? form.elements.player.value : form.elements.opponent.value.trim(), false);
 };
 function sendInvitation(name, bot) {

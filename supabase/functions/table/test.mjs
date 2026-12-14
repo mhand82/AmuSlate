@@ -1,32 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { PGlite } from "@electric-sql/pglite";
+
+import { db, one, two, third, rpc } from "./fixture.mjs";
 import { serve } from "./service.mjs";
 import { start, move, project, titles } from "./engine.mjs";
-const db = new PGlite();
-const [one, two, third] = Array.from({ length: 3 }, () => crypto.randomUUID());
-await db.exec(`create schema auth; create schema private;create role anon;create role authenticated;create role service_role;
-create table auth.users(id uuid primary key);create table private.beta_roster(account_id uuid,number int,label text);
-create table private.account_details(account_id uuid);create table public.games(id text,is_active boolean);`);
-for (let [i, id] of [one, two, third].entries()) {
-  await db.exec(
-    `insert into auth.users values('${id}');insert into private.beta_roster values('${id}',${i},'Player ${i}');insert into private.account_details values('${id}')`,
-  );
-}
-await db.exec(
-  await readFile(
-    new URL("../../beta/12_online_tables.sql", import.meta.url),
-    "utf8",
-  ),
-);
-const rpc = async (actor, req) =>
-  (
-    await db.query("select public.online_table_rpc($1,$2) as r", [
-      actor,
-      JSON.stringify(req),
-    ])
-  ).rows[0].r;
 test("private RPC and daily exclusions", async () => {
   assert.equal(
     (
@@ -53,7 +30,7 @@ for (const game_slug in titles)
     const run = (actor, action, version, command) =>
       serve(
         actor,
-        { id, action, game_slug, version, command, player: "Player 1" },
+        { id, action, game_slug, version, command, player: "Beta User 2" },
         rpc,
       );
     await run(one, "invite");

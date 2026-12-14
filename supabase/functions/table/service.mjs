@@ -18,6 +18,7 @@ export async function serve(
   let row = await call("read");
   let { seat, status, state } = row;
   check(state.rules_version === 1);
+  if (action === "read") check(status === "active" || status === "completed");
   if (action === "read")
     return {
       id,
