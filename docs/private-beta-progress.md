@@ -24,7 +24,7 @@ Tests in supabase/beta/tests are rollback fixtures for the pre-invitation baseli
 
 ## Batch 2 · Website and administration
 
-Isolated branch `preview/amuslate-beta-admin`, based on `bc6d00e`. No edits to game exports, player pages, the game display adapter or the build script. Merge with game repairs only at integration time.
+Source branch `preview/amuslate-beta-admin`, based on `bc6d00e`. No edits to game exports, player pages, the game display adapter or the build script. Merge with game repairs only at integration time.
 
 - Invite-only sign-in activates the reserved identity. First login uses a private placeholder profile. Normal profile inputs remain available outside beta mode. Invitations accept beta labels and the bot requires explicit consent. Back to matches leaves the online seat intact.
 - Beta Feedback is available from site navigation. Only the signed-in matches page asks automatic questions. The library records the selected game's filename in tab storage and offers the associated question on a later sign-in. This identifies a launch, not proof of completion. No prompt code runs inside a game export. Online prompts wait for return to the match list. Tokens stay in memory.
@@ -32,8 +32,16 @@ Isolated branch `preview/amuslate-beta-admin`, based on `bc6d00e`. No edits to g
 - Applied `preview_beta_reserve_tester` to staging. Tested denial, idempotency and numbering in rollback. Six original reservations remain and number 5 is still available. [Backend workflow passed](https://github.com/mhand82/AmuSlate/actions/runs/49187681809).
 - Local offline and invite-only builds succeeded using a separate source snapshot. The latter used staging public configuration and passed a client credential scan. [Chromium checks](https://github.com/mhand82/AmuSlate/actions/runs/49187681784) used synthetic Auth and RPC responses at 390 and 1280 CSS pixels. [Expanded browser coverage](https://github.com/mhand82/AmuSlate/actions/runs/49187806320) passed for all six question formats and frequency controls. Real invitation redemption and owner sign-in remain untested.
 
-## Integration and deployment gates
+## Batch 2 · Integrated beta
 
-1. Combine the website changes with the separately audited game repairs on the beta branch. Rerun the browser, backend, game and build suites on that combined commit.
-2. Build fresh from that revision with staging public configuration and invite-only mode. Do not deploy the fixture build or separate local snapshot. Verify both Cloudflare Access applications and denial on the root and individual deployment URLs.
-3. Use the trusted invitation script for the owner, then assign site ownership after activation. Rehearse the actual hosted flows before generating tester links. No invitations have been issued here. Physical hardware and device haptics remain deferred.
+Merged the portal and game repairs into `preview/amuslate-beta` at [f960bbf](https://github.com/mhand82/AmuSlate/commit/f960bbf90cb08ca6eb1419aa31d4d721b9fe8ce6). Both parents are retained. Local checks passed for all four build tests, the invite-only staging configuration, credential scan and 29 adapted game pages.
+
+The first shared browser run exposed missing identity and questionnaire functions in its disposable database. [af7b98b](https://github.com/mhand82/AmuSlate/commit/af7b98b7b9074633f1d09e752db5ce65c2f059f8) updated the test bootstrap and invitation test. Chromium redeemed an isolated GoTrue invitation, rejected reuse, checked the numbered identity and submitted structured and voluntary feedback. The test retained the legacy contact privacy and lost-response checks and verified owner inbox access.
+
+- [Browser and console match contract](https://github.com/mhand82/AmuSlate/actions/runs/49189340062) passed, including the four previous game regressions.
+- [Website build](https://github.com/mhand82/AmuSlate/actions/runs/49189340080), [account portal](https://github.com/mhand82/AmuSlate/actions/runs/49189340043) and [145-case visual audit](https://github.com/mhand82/AmuSlate/actions/runs/49189340055) passed on af7b98b. The audit checks opening play and navigation. See [game findings](batch2-game-defects.md) for coverage limits.
+- [Backend contracts](https://github.com/mhand82/AmuSlate/actions/runs/49188890786) passed on the merge. The follow-up changed only web integration tests and did not trigger the backend workflow.
+
+## Remaining release gates
+
+Deploy the combined build to the approved preview project, verify the deployed revision and both Cloudflare Access gates, then perform the hosted invitation and two-account rehearsal before distributing tester links. No hosted invitations or deployments were made during integration. Physical hardware and haptics remain deferred.
