@@ -59,6 +59,10 @@ Deployed cfb355a to preview 19b62ed9. Chrome on the beta alias showed the correc
 
 The header offers Sign out of beta and warns about organization-wide Access logout. Verified cancellation on the hosted library and tested acceptance with a simulated logout endpoint. Rejected enrollment now attempts to revoke the newly issued session. No owner activation or invitation.
 
+## 2026-12-13 • Member navigation
+
+Preview c3ca4e63 serves ad6b610. Verified the library link opens My account at /matches#account in Chrome. Account and match views share the current page session. The private account view shows the authenticated email, beta name, account type and console settings. Only verified owners see Admin and Open admin dashboard. Chromium tests at 390px and 1280px used synthetic users to check both roles, direct access denial and logout cleanup. Live owner activation remains pending.
+
 ## Remaining release gates
 
 Owner invitation and activation, actual owner dashboard verification, real-device checks and private tester links remain separate. The rehearsal used confirmed disposable accounts, not hosted invitation redemption. No invitations sent.
