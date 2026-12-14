@@ -1,0 +1,6 @@
+{
+  "imports": {
+    "an-array-of-english-words": "npm:an-array-of-english-words@2.0.0",
+    "chess.js": "npm:chess.js@1.4.0"
+  }
+}

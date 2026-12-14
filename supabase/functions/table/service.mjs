@@ -1,0 +1,44 @@
+import { check } from "./common.mjs";
+import { start, move, project, titles } from "./engine.mjs";
+// The transport supplies actor, never the request body. Only projections leave this boundary.
+export async function serve(
+  actor,
+  { action, id, version, game_slug, player, command, input },
+  rpc,
+) {
+  check(actor);
+  const call = (op, data = {}) => rpc(actor, { op, id, ...data });
+  if (action === "list")
+    return { titles, rows: await rpc(actor, { op: "list" }) };
+  check(typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id));
+  if (action === "invite") {
+    check(typeof player === "string" && player.length <= 80);
+    return call("invite", { state: start(game_slug), player });
+  }
+  let row = await call("read");
+  let { seat, status, state } = row;
+  check(state.rules_version === 1);
+  if (action === "read")
+    return {
+      id,
+      status,
+      version: row.version,
+      ...project(state, seat, status === "active"),
+    };
+  check(version === row.version);
+  if (status === "pending") {
+    check(action === "cancel" || (action === "accept" && seat === 1));
+    status = action === "accept" ? "active" : "cancelled";
+  } else {
+    check(status === "active");
+    if (action === "forfeit") {
+      state.winner = 1 - seat;
+      state.forfeit = seat;
+    } else {
+      check(action === "move");
+      state = move(state, seat, command, input);
+    }
+    if (state.winner !== null) status = "completed";
+  }
+  return call("commit", { version, action, status, state, command, input });
+}
