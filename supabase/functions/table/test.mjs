@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { db, one, two, third, rpc } from "./fixture.mjs";
 import { serve } from "./service.mjs";
-import { start, move, project, titles } from "./engine.mjs";
+import { start, titles } from "./engine.mjs";
 test("private RPC and daily exclusions", async () => {
   assert.equal(
     (
@@ -35,10 +35,14 @@ for (const game_slug in titles)
       );
     await run(one, "invite");
     await run(one, "invite");
+    await assert.rejects(run(one, "read"));
+    await assert.rejects(run(two, "read"));
     await assert.rejects(run(one, "accept", 0));
     await assert.rejects(run(third, "read"));
     await assert.rejects(run(one, "move", 0, "Roll"));
     await run(two, "accept", 0);
+    await assert.rejects(run(third, "read"));
+    await assert.rejects(run(third, "forfeit", 1));
     const a = await run(one, "read"),
       b = await run(two, "read");
     assert.equal(b.actions.length, 0);

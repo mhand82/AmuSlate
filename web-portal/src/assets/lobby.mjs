@@ -84,7 +84,7 @@ export function createLobby(client, isBusy, onExpired, tables) {
     display(data.updates);
   }
   function poll() {
-    if (alive && !document.hidden && !pending && !isBusy()) void refresh();
+    if (alive && (!document.hidden || tables?.allowBackgroundAlerts()) && !pending && !isBusy()) void refresh();
   }
   const timer = setInterval(poll, 20000);
   document.addEventListener('visibilitychange',poll);

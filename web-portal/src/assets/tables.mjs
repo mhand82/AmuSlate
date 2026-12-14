@@ -28,6 +28,8 @@ export function drawTable(root, row, title, play) {
     grid = el("div", "", "table-grid");
   const actions = el("div", "", "table-actions");
   const { width, cells = [], seat, game_slug: g } = row;
+  frame.dataset.game = g;
+  frame.dataset.version = row.version;
   side.append(
     el("strong", title),
     el("div", (seat ? "Second" : "First") + " · " + outcome(row)),
@@ -58,9 +60,18 @@ export function drawTable(root, row, title, play) {
         const a = targets.find((x) => x.id.endsWith(choice));
         if (a) return fire(a);
       }
-      const first = row.actions.find((a) => a.cells[0] === i);
+      if (g === "mahjong_match" && selected !== undefined) {
+        const reversed = row.actions.find(
+          (a) => a.cells[0] === i && a.cells[1] === selected,
+        );
+        if (reversed) return fire(reversed);
+      }
+      const first = row.actions.find(
+        (a) =>
+          a.cells[0] === i || (g === "mahjong_match" && a.cells.includes(i)),
+      );
       if (first?.cells.length === 1) return fire(first);
-      selected = selected === i ? undefined : first?.cells[0];
+      selected = selected === i || !first ? undefined : i;
       paint();
     };
     function paint() {
@@ -68,7 +79,13 @@ export function drawTable(root, row, title, play) {
         b.classList.toggle("picked", i === selected);
         b.classList.toggle(
           "target",
-          row.actions.some((a) => a.cells[0] === selected && a.cells[1] === i),
+          row.actions.some(
+            (a) =>
+              (a.cells[0] === selected && a.cells[1] === i) ||
+              (g === "mahjong_match" &&
+                a.cells[1] === selected &&
+                a.cells[0] === i),
+          ),
         );
       }
     }
@@ -98,7 +115,7 @@ export function drawTable(root, row, title, play) {
       const field = el("input");
       field.placeholder = a.hint;
       field.setAttribute("aria-label", a.id);
-      field.maxLength = 160;
+      field.maxLength = 512;
       actions.append(
         field,
         button(a.id, () => play(a.id, field.value.trim())),
@@ -165,13 +182,12 @@ export function createTables(config, session, transport, isBusy) {
   arena.append(
     screen,
     button("Close board", close),
-    toggle,
     button("Forfeit", () => {
       if (snapshot?.status === "active" && confirm("Forfeit this match?"))
         send(snapshot, "forfeit");
     }),
   );
-  root.append(label, notice, arena, list);
+  root.append(label, toggle, notice, arena, list);
   document.getElementById("lobbies").before(root);
   haptic.bind(toggle);
   async function call(data) {
@@ -201,9 +217,9 @@ export function createTables(config, session, transport, isBusy) {
         new Notification("Amuslate", { body: notice.textContent, tag: key });
     } catch {}
   }
-  async function open(row) {
+  async function open(row, token) {
     const data = await call({ action: "read", id: row.id });
-    if (!alive || current !== row.id) return;
+    if (!alive || token !== serial || current !== row.id) return;
     snapshot = data;
     try {
       sessionStorage.setItem(scope + "open", row.id);
@@ -234,6 +250,7 @@ export function createTables(config, session, transport, isBusy) {
       for (const row of data.rows) {
         const item = el("div"),
           name = titles[row.game_slug];
+        item.dataset.match = row.id;
         item.append(
           el(
             "strong",
@@ -265,7 +282,7 @@ export function createTables(config, session, transport, isBusy) {
       }
       const row = data.rows.find((x) => x.id === current);
       if (!row) close();
-      else if (snapshot?.version !== row.version) await open(row);
+      else if (snapshot?.version !== row.version) await open(row, token);
       return true;
     } catch {
       if (alive)
@@ -283,7 +300,11 @@ export function createTables(config, session, transport, isBusy) {
     try {
       await call({ action, id: row.id, version: row.version, ...extra });
       if (!alive) return;
-      if (action === "accept") current = row.id;
+      if (action === "accept") {
+        current = row.id;
+        snapshot = null;
+      }
+      if (action === "move") seen.add(row.id + "/" + (row.version + 1));
       notice.textContent = action === "invite" ? "Invitation sent." : "Saved.";
       haptic.effect(14);
       if (action === "invite") {
@@ -310,6 +331,7 @@ export function createTables(config, session, transport, isBusy) {
   window.addEventListener("online", reconnect);
   return {
     refresh,
+    allowBackgroundAlerts: () => alerts.checked,
     invite(game_slug, player) {
       const key = scope + game_slug + "/" + player;
       let id = crypto.randomUUID();

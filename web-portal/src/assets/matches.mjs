@@ -402,6 +402,7 @@ function paintBoard(snapshot) {
     button.disabled = snapshot.status !== 'active' || snapshot.active_seat !== snapshot.your_seat || discs.length === 6;
     button.onclick = () => task(async () => {
       const move = await client.submit({ matchId: id, kind: 'move', expectedVersion: snapshot.version, column });
+      if (tables) window.AmuslateHaptics.effect(move.status === 'accepted' ? 14 : 47);
       if (move.status !== 'accepted') {
         for (const target of byId('online-board').children) target.disabled = true;
         await acceptedMatchCommand(id, move);

@@ -133,6 +133,11 @@ export function cards(s, v, add) {
         s.bet[t]++;
         s.acted = true;
       });
+    if (due && (s.raises || 0) < 3)
+      add("Raise 1", () => {
+        s.bet[t] += due + 1;
+        s.raises = (s.raises || 0) + 1;
+      });
     add(due ? "Call" : "Check", () => {
       s.bet[t] += due;
       if (!s.acted) {
@@ -145,6 +150,7 @@ export function cards(s, v, add) {
         return;
       }
       pile.push(...deck.splice(0, pile.length ? 1 : 3));
+      s.raises = 0;
       s.turn = 1;
       s.acted = false;
     });
@@ -195,7 +201,7 @@ export function cards(s, v, add) {
     for (let x of new Set(h)) {
       const wild = x === "Wild" || x === "+4";
       if (
-        (!wild && x[0] !== s.color && x[1] !== top[1]) ||
+        (!wild && x[0] !== s.color && (top === "+4" || x[1] !== top[1])) ||
         (x === "+4" && h.some((y) => y[0] === s.color))
       )
         continue;

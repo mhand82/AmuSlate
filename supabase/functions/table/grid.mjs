@@ -21,7 +21,9 @@ export function gridStart(g) {
     b.forEach((_, i) => {
       if ((i + Math.floor(i / 8)) % 2) b[i] = i < 24 ? 2 : i >= 40 ? 1 : 0;
     });
-  return { b, n, history: [], score: [0, 0] };
+  const history =
+    g === "chess" ? [new Chess().fen().split(" ").slice(0, 4).join(" ")] : [];
+  return { b, n, history, score: [0, 0] };
 }
 const dirs = [
   [1, 0],
@@ -225,7 +227,10 @@ export function grid(s, v, add) {
       }
       s.pass = true;
     });
-    v.info += " · Area scoring +6.5 for white" + (s.pass ? " · Passed" : "");
+    v.info +=
+      s.winner !== null
+        ? " · Area " + s.score.join(" / ")
+        : " · Area scoring +6.5 for white" + (s.pass ? " · Passed" : "");
     return;
   }
   v.cells = b.map((x) => ["", "X", "O"][x]);

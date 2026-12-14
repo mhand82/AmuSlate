@@ -1,12 +1,4 @@
-import {
-  check,
-  range,
-  shuffle,
-  sum,
-  counts,
-  remove,
-  result,
-} from "./common.mjs";
+import { check, range, shuffle, sum, remove, result } from "./common.mjs";
 import words from "an-array-of-english-words" with { type: "json" };
 const lexicon = new Set(words);
 const suits = (colors, n) =>
@@ -137,6 +129,21 @@ function wordGame(s, v, add) {
     s.passes = (s.passes || 0) + 1;
     if (s.passes >= 6) end();
   });
+  if (deck.length >= 7)
+    add(
+      "Exchange",
+      (input) => {
+        check(/^[A-Z?]{1,7}$/.test(input));
+        for (const x of input) remove(h, x);
+        h.push(...deck.splice(0, input.length));
+        deck.push(...input);
+        shuffle(deck);
+        s.passes = (s.passes || 0) + 1;
+        if (s.passes >= 6) end();
+      },
+      [],
+      "Tiles to exchange, e.g. AE",
+    );
   add(
     "Play word",
     (input) => {
@@ -251,6 +258,10 @@ export function tilesGame(s, v, add) {
   v.detail = "Table " + melds.map((m) => m.a.join(" ")).join(" / ");
   if (phase)
     v.detail += " · " + phases[score[v.seat]] + " · S set, R run, C color";
+  if (g === "rummikub")
+    v.detail += s.open[v.seat]
+      ? " · Extend or rearrange groups"
+      : " · Open with 30 points in sets or runs. Jokers score zero.";
   if (mah) v.detail += " · Four groups and a pair · Honors H cannot run";
   if (mah || phase) v.info += " · Discard " + (last || "–");
   if (!s.drawn) {
@@ -303,8 +314,8 @@ export function tilesGame(s, v, add) {
     s.pass = false;
     if (!phase) s.played = true;
     if (h.length) return;
-    if (!phase || score[t] === 9) {
-      s.winner = t;
+    if (!phase || score[t] === 9 || (score[1 - t] === 9 && s.laid[1 - t])) {
+      s.winner = !phase || score[t] === 9 ? t : 1 - t;
       return;
     }
     score.forEach((x, i) => {
@@ -348,6 +359,32 @@ export function tilesGame(s, v, add) {
         [],
         "R10 B10 G10 / R1 R2 R3",
       );
+    if (!phase && s.open[t] && melds.length) {
+      // The replacement must conserve every tile already on the table.
+      add(
+        "Rearrange",
+        (input) => {
+          const old = melds.flatMap((m) => m.a);
+          const before = h.length;
+          const groups = input
+            .trim()
+            .split(/\s*\/\s*/)
+            .map((text) => {
+              const a = text.split(/\s+/);
+              for (const x of a) remove(old.includes(x) ? old : h, x);
+              const type = matches(a, "S", false) ? "S" : "R";
+              check(a.length >= 3 && matches(a, type, false));
+              return { a, type };
+            });
+          check(!old.length && h.length < before);
+          s.melds = groups;
+          stay();
+          out();
+        },
+        [],
+        "All groups separated by /",
+      );
+    }
     if (phase ? s.laid[t] : s.open[t])
       melds.forEach(({ a, type }, i) => {
         for (const x of new Set(h))

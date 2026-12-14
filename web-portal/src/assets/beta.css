@@ -32,7 +32,7 @@ dialog.beta-panel { width:min(30rem,94vw); max-height:90dvh; overflow:auto }
 .beta-online .sheet { margin-top:1.2rem }
 .beta-online #credentials { max-width:32rem }
 .beta-online :is(#credentials,#member) :is(input:not([type=radio],[type=checkbox]),select,textarea) { display:block; max-width:100%; width:100%; min-height:44px; margin:.4rem 0; font:inherit; padding:.55rem; color:#111; border:1px solid #777; background:#fff }
-.beta-online #member button:not(.button,.primary,[aria-pressed=true],#online-board button) { color:#191919; background:#fff; font:600 .95rem var(--sans); border:1px solid; padding:.55rem .85rem; margin:.25rem .3rem .25rem 0; cursor:pointer }
+.beta-online #member button:not(.table-cell,.button,.primary,[aria-pressed=true],#online-board button) { color:#191919; background:#fff; font:600 .95rem var(--sans); border:1px solid; padding:.55rem .85rem; margin:.25rem .3rem .25rem 0; cursor:pointer }
 .beta-online #member :is(summary,button) { cursor:pointer }
 .beta-online #member :is(#lobbies,#match-list) { padding:0; list-style:none }
 .beta-online #member #match-list button { text-align:left; width:100% }
@@ -82,7 +82,7 @@ dialog.beta-panel { width:min(30rem,94vw); max-height:90dvh; overflow:auto }
 .table-side { flex:1; min-width:0; padding:2cqw; overflow:auto; font:500 clamp(12px,2.4cqw,20px)/1.35 var(--sans) }
 .table-side strong { font-weight:800 }
 .table-side p { font:inherit; margin:1.4cqw 0 }
-.table-grid { width:59%; display:grid; grid-template-columns:repeat(var(--cols),1fr); grid-template-rows:repeat(var(--rows),1fr); border-right:1px solid }
+.table-grid { width:59%; display:grid; grid-template-columns:repeat(var(--cols),minmax(0,1fr)); grid-template-rows:repeat(var(--rows),minmax(0,1fr)); border-right:1px solid }
 .beta-online #member .table-frame .table-grid button.table-cell {
  display:grid; place-content:center; margin:0; padding:0; border:1px solid #888; border-radius:0; background:white;
  color:#111; opacity:1; min-width:0; min-height:0; font:600 min(4.8cqw,calc(40cqw / var(--cols))) / 1 var(--sans); overflow:hidden

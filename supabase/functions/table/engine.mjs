@@ -75,7 +75,7 @@ function options(s, seat, active) {
 export const project = (s, seat, active = true) =>
   options(s, seat, active).view;
 export function move(original, seat, id, input = "") {
-  check(typeof input === "string" && input.length <= 160);
+  check(typeof input === "string" && input.length <= 512);
   const s = structuredClone(original);
   const fn = options(s, seat, true).moves.get(id);
   check(fn);

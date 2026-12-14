@@ -101,3 +101,39 @@ for (const game in titles)
     assert.deepEqual(project(s, s.turn).actions, []);
     assert.throws(() => play(s, "Roll"));
   });
+
+test("a joker or an existing table never supplies an extra rack tile", () => {
+  const s = start("rummikub");
+  s.open[0] = true;
+  s.melds = [{ type: "R", a: ["R1", "R2", "R3"] }];
+  s.hands[0] = ["R4"];
+  assert.throws(() => play(s, "Rearrange", "R2 R3 R4"));
+  assert.throws(() => play(s, "Rearrange", "R1 R2 R3 R4 R5"));
+  assert.equal(play(s, "Rearrange", "R1 R2 R3 R4").winner, 0);
+});
+test("draw four cannot be matched by an unrelated four", () => {
+  const s = start("uno");
+  s.pile = ["+4"];
+  s.color = "B";
+  s.hands[0] = ["G4", "B7"];
+  assert.throws(() => play(s, "G4"));
+  assert.equal(play(s, "B7").turn, 1);
+});
+test("chess counts the starting position in repetition", () => {
+  const cycle = ["g1f3", "g8f6", "f3g1", "f6g8"];
+  assert.equal(sequence(start("chess"), ...cycle, ...cycle).winner, -1);
+});
+test("follow suit, validate exchanges and reject incomplete phases", () => {
+  const s = start("hearts");
+  s.table = ["K♣"];
+  s.hands[0] = ["A♣", "J♦"];
+  assert.throws(() => play(s, "J♦"));
+  const word = start("scrabble");
+  word.hands[0] = ["Z", "A", "F", "X", "T", "U", "B"];
+  assert.throws(() => play(word, "Exchange", "ZZ"));
+  assert.equal(play(word, "Exchange", "ZX").hands[0].length, 7);
+  const phase = start("phase10");
+  phase.drawn = true;
+  phase.hands[0] = ["R1", "B1", "Y1"];
+  assert.throws(() => play(phase, "Lay phase", "R1 B1 Y1"));
+});
