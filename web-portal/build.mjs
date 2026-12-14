@@ -9,7 +9,7 @@ const output = new URL('./dist/', import.meta.url);
 const read = (path) => readFile(new URL(path, source), 'utf8');
 const inviteOnly = process.env.AMUSLATE_PREVIEW_INVITE_ONLY === '1';
 const pages = [
-  { file: 'index.html', title: 'Make room for play', description: 'Meet Amuslate, a portable E-ink tabletop game console, and explore its browser companion.' },
+  { file: 'index.html', title: 'Game Night Everyday', description: 'Explore 29 games and play online with friends and family, one turn at a time.' },
   { file: 'player.html', title: 'Game library', description: 'Browse and play the 29 local Amuslate games.' },
   { file: 'matches.html', title: 'Online matches', description: 'Open a shared Amuslate match and manage your player profile.' },
   { file: 'admin.html', title: 'Catalog administration', description: 'Open the Amuslate site owner’s catalog controls.' },
