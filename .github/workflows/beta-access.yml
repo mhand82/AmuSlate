@@ -36,4 +36,14 @@ jobs:
                       and (dest.hostname or "").endswith(".cloudflareaccess.com")
                       and dest.path.startswith("/cdn-cgi/access/login/"))), "Missing Access challenge"
                   conn.close()
+                  if subdomain == "amuslate-beta." and path == "/beta-invite.html":
+                      assert dest.hostname and dest.hostname.endswith(".cloudflareaccess.com")
+                      gate = http.client.HTTPSConnection(dest.hostname, timeout=12)
+                      gate.request("GET", dest.path + "?" + dest.query)
+                      page = gate.getresponse()
+                      html = page.read().decode("utf-8", errors="replace").lower()
+                      gate.close()
+                      print("Invitation gate HTTP", page.status, "email field", bool(re.search(r'<input[^>]+(?:name|type)=["\x27]email',html)))
+                      assert page.status == 200 and re.search(r'<input[^>]+(?:name|type)=["\x27]email',html), "Email PIN input missing"
+                      assert "beta-invite-form" not in html
           PY
