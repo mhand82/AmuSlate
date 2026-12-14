@@ -85,17 +85,18 @@ def exercise(browser, width):
         expect(find('#practice-table, #profile-form, a[href="#practice-table"]')).to_have_count(0)
         expect(find(".console-shelf a")).to_have_count(29)
         expect(find(".console-shelf .game-icon")).to_have_count(29)
-        for index in range(5):
-            page.wait_for_function("""() => [...document.querySelectorAll('.console-shelf li:not([hidden]) svg')]
-                .every(icon => icon.getBBox().width > 0 && icon.getBBox().height > 0)""",timeout=5000)
-            fits()
-            if index < 4:
-                find("#library-next").click()
+        expect(find(".console-shelf li:visible")).to_have_count(29)
+        page.wait_for_function("""() => [...document.querySelectorAll('.console-shelf svg')]
+            .every(icon => icon.getBBox().width > 0 && icon.getBBox().height > 0)""",timeout=5000)
+        fits()
+        for index in [0,1,2,3,4,5,9,28]:
+            find(".favorite-game").nth(index).click()
+        page.get_by_role("button",name="Favorites",exact=True).click()
+        expect(find(".console-shelf li:visible")).to_have_count(8)
+        expect(find(".library-group:visible")).to_have_count(3)
         page.get_by_role("button",name="All games",exact=True).click()
-        game = find('#library a[href$="/tictactoe_v1.html"]')
-        while not game.is_visible() and find("#library-next").is_enabled():
-            find("#library-next").click()
-        expect(game).to_be_visible()
+        expect(find(".console-shelf li:visible")).to_have_count(29)
+        expect(find('#library a[href$="/tictactoe_v1.html"]')).to_be_visible()
         fits()
         page.goto(origin+"admin.html")
         expect(find(".admin-nav")).to_be_hidden()

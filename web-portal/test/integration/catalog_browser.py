@@ -154,10 +154,13 @@ def main():
         page.goto(root + "/player.html")
         links = page.locator(".game-shelf a").evaluate_all("(links) => links.map(link => link.href)")
         assert len(links) == len(set(links)) == 29
-        expect(page.locator(".console-shelf li:visible")).to_have_count(6)
-        page.get_by_role("button", name="Next", exact=True).click()
-        expect(page.locator("#library-count")).to_have_text("Page 2 of 5")
-        page.get_by_role("button", name="Daily puzzles", exact=True).click()
+        expect(page.locator(".console-shelf li:visible")).to_have_count(29)
+        expect(page.locator(".library-group h2:visible")).to_have_text(["Grid & strategy","Cards, tiles & dice","Daily puzzles"])
+        expect(page.locator("#library-next,#library-prev,.library-pager")).to_have_count(0)
+        for category, total in [("Grid & strategy",9),("Cards, tiles & dice",15),("Daily puzzles",5)]:
+            page.get_by_role("button", name=category, exact=True).click()
+            expect(page.locator(".library-group h2:visible")).to_have_text(category)
+            expect(page.locator(".console-shelf li:visible")).to_have_count(total)
         expect(page.locator(".console-shelf li:visible")).to_have_count(5)
         page.get_by_role("button", name="Sudoku favorite on this browser").click()
         page.get_by_role("button", name="Favorites", exact=True).click()
@@ -165,7 +168,8 @@ def main():
         page.reload()
         expect(page.get_by_role("link", name="Sudoku", exact=True)).to_be_visible()
         page.get_by_role("button", name="Sudoku favorite on this browser").click()
-        expect(page.locator("#library-count")).to_have_text("No favorites yet")
+        expect(page.locator(".empty-shelf")).to_contain_text("No favorites yet")
+        expect(page.locator(".library-group:visible")).to_have_count(0)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.set_viewport_size({"width":320,"height":700})
         for link in links:
