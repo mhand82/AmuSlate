@@ -1,0 +1,60 @@
+name: Beta game visual audit
+on:
+  push:
+    branches: ['preview/amuslate-beta']
+    paths: ['.github/workflows/beta-game-audit.yml', 'web-portal/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node web-portal/build.mjs
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Capture game screens and geometry
+        run: |
+          mkdir -p audit
+          python - <<'PY'
+          import re,json
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          root=Path('web-portal/dist').resolve()
+          paths=sorted(set(re.findall(r'href="(assets/games/[^"]+\.html)"',(root/'player.html').read_text())))
+          assert len(paths)==29, len(paths)
+          report=[]
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              for i,path in enumerate(paths):
+                  for w,h in [(1280,800),(768,1024),(390,844),(844,390),(320,700)]:
+                      page=browser.new_page(viewport={'width':w,'height':h})
+                      errors=[]
+                      page.on('pageerror',lambda e: errors.append(str(e)))
+                      entry={'game':path,'viewport':[w,h],'errors':errors}
+                      try:
+                          page.goto((root/path).as_uri(),wait_until='load',timeout=15000)
+                          page.screenshot(path=f'audit/{i:02}-{Path(path).stem}-{w}x{h}-initial.png')
+                          start=page.get_by_role('button',name=re.compile(r'^START (MATCH|GAME)$',re.I))
+                          if start.count() and start.first.is_visible():
+                              start.first.click(timeout=2000)
+                          page.screenshot(path=f'audit/{i:02}-{Path(path).stem}-{w}x{h}-play.png')
+                          entry['geometry']=page.evaluate("""() => ({document:[document.documentElement.scrollWidth,document.documentElement.scrollHeight], candidates:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>100&&r.height>100&&getComputedStyle(e).display!=='none'}).slice(0,20).map(e=>{const r=e.getBoundingClientRect();return {tag:e.tagName,id:e.id,cls:String(e.className),width:r.width,height:r.height,ratio:r.width/r.height,scroll:[e.scrollWidth,e.scrollHeight],client:[e.clientWidth,e.clientHeight]}}),quitLabels:[...document.querySelectorAll('button')].map(e=>e.textContent.trim()).filter(t=>/quit|menu|setup/i.test(t))})""")
+                      except Exception as e:
+                          entry['error']=str(e)
+                      finally:
+                          report.append(entry)
+                          page.close()
+              browser.close()
+          Path('audit/report.json').write_text(json.dumps(report,indent=2))
+          print(f'Captured {len(report)} game/viewport cases')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: beta-game-visual-audit
+          path: audit/
