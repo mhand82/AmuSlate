@@ -1,0 +1,179 @@
+"""Browser contract tests. Only synthetic accounts, no hosted requests."""
+import base64
+import json
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+from playwright.sync_api import sync_playwright, expect
+
+root = Path(__file__).resolve().parents[2] / "dist"
+server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(root)))
+threading.Thread(target=server.serve_forever, daemon=True).start()
+origin = f"http://127.0.0.1:{server.server_port}/"
+uid = "10000000-0000-4000-8000-000000000001"
+token = "x." + base64.urlsafe_b64encode(json.dumps({"sub": uid}).encode()).decode().rstrip("=") + ".x"
+board = dict(game_id="connect_four", engine_id="connect_four", rules_version=1, version=3,
+             match_id=uid, status="active", active_seat=0, your_seat=0, public_state={"board":[0]*42},
+             seats=[dict(seat_index=0, display_name="Beta User 1", status="active"),
+                    dict(seat_index=1, display_name="Beta Test Bot", status="active", is_ai=True)])
+
+def exercise(browser, width):
+    page = browser.new_page(viewport={"width":width,"height":820})
+    page.set_default_timeout(5500)
+    errors, calls = [], []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    owner = False
+    question = dict(id=1,revision=1,kind="rating",choices=[],activity="welcome",active=True,
+                    prompt="How easy was navigation?",token=uid,notice="Private from other testers.",
+                    responses=1,shown=1,average=4,percentages={"4":100})
+    def api(route):
+        nonlocal owner
+        req = route.request
+        method = urlsplit(req.url).path.split("/")[-1]
+        args = req.post_data_json or {}
+        calls.append((method,args))
+        if method=="token":
+            owner = args["email"]=="owner@example.invalid"
+        answers = {
+            "verify":dict(access_token=token,user=dict(email="tester@example.invalid")), "user":True,
+            "token":dict(access_token=token,user=dict(id=uid)), "logout":True,
+            "activate_beta_identity":"Amuslate Admin" if owner else "Beta User 1",
+            "get_my_account":dict(account_id=uid) if owner else None,
+            "register_player_account":dict(account_id=uid),"reserve_beta_tester":"Beta User 5",
+            "find_player_by_username":dict(account_id="10000000-0000-4000-8000-000000000002",is_ai=True),
+            "create_match":dict(action_id=args.get("p_action_id"),match_id=uid),"get_my_recovery_controls":[],
+            "get_my_catalog_controls":[] if owner else None,"list_my_connect_four_lobbies":[],
+            "list_authoritative_matches":[board],"get_authoritative_match":board,"read_my_match_messages":[],
+            "next_beta_question":None if owner else question,
+            "answer_beta_question":uid, "submit_beta_feedback":args.get("p_request_id"),
+            "manage_beta_feedback":dict(questions=[question],responses=[],limits=dict(daily=args.get('p_daily',3),minutes=args.get('p_minutes',30)),
+                roster=[dict(number=1,label="Beta User 1",address="private@example.invalid")],
+                voluntary=[dict(id=2,label="Beta User 1",address="private@example.invalid",category="Gameplay",
+                  submitted_at="2026-01-01",comment="<img src=x onerror=alert(1)>",reviewed=args.get("p_reviewed",False))]),
+            "save_beta_question":question,"export_beta_feedback":"Identity,Email"
+        }
+        if method not in answers or (method in ("manage_beta_feedback","export_beta_feedback","save_beta_question","reserve_beta_tester") and not owner):
+            errors.append(method)
+            route.fulfill(status=403,json={})
+            return
+        route.fulfill(status=200,body=json.dumps(answers[method]),content_type="application/json",
+                      headers={"Access-Control-Allow-Origin":"*"})
+    page.route("https://accounts.invalid/**",api)
+    find = page.locator
+    def login(user):
+        find("#credentials [name=email]").fill(user+"@example.invalid")
+        find("#credentials [name=password]").fill("fixture-only")
+        find("#credentials [value=login]").click()
+        expect(find("#member")).to_be_visible()
+    def fits():
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    try:
+        page.goto(origin+"beta-invite.html#invite="+"x"*48)
+        find("#beta-invite-form input").fill("demo-only-1234")
+        assert "#" not in page.url
+        find("#beta-invite-form button").click()
+        expect(find("#beta-invite-status")).to_contain_text("account is ready")
+        page.goto(origin+"admin.html")
+        expect(find(".admin-nav")).to_be_hidden()
+        assert "private@example.invalid" not in page.content()
+        page.goto(origin+"matches.html")
+        login("tester")
+        expect(find(".admin-nav")).to_be_hidden()
+        expect(find("#profile")).to_be_hidden()
+        expect(find("dialog")).to_be_visible()
+        find('dialog input[value="4"]').check()
+        find("dialog textarea").fill("Good")
+        find("dialog .primary").click()
+        expect(find("dialog")).to_have_count(0)
+        assert calls[-1][1]["p_answer"]==["4"] and calls[-1][1]["p_comment"]=="Good"
+        page.once("dialog", lambda dialog: dialog.accept())
+        find("#beta-bot").click()
+        expect(find("dialog")).to_be_visible()
+        page.get_by_text("Skip",exact=True).click()
+        expect(find("dialog")).to_have_count(0)
+        assert calls[-1][1]["p_decision"]=="skip"
+        assert any(k=="create_match" for k,a in calls)
+        find("#match-list button").click()
+        expect(find("#online-board button")).to_have_count(7)
+        expect(find("dialog")).to_have_count(0)
+        fits()
+        find("#back-to-matches").click()
+        expect(find("dialog")).to_be_visible()
+        page.get_by_text("Not Now",exact=True).click()
+        expect(find("dialog")).to_have_count(0)
+        assert calls[-1][1]["p_decision"]=="later"
+        assert not any("quit" in name or "cancel" in name for name,args in calls)
+        for kind, choices, expected in [
+            ("yes_no",[],["Yes"]), ("ab",["Left","Right"],["Right"]),
+            ("single",["A","B"],["B"]), ("multiple",["X","Y"],["X","Y"]), ("written",[],[])
+        ]:
+            question.update(kind=kind,choices=choices)
+            find("#match-list button").click()
+            expect(find("#online-board button")).to_have_count(7)
+            expect(find("dialog")).to_have_count(0)
+            find("#back-to-matches").click()
+            expect(find("dialog")).to_be_visible()
+            for value in expected:
+                find(f'dialog input[value="{value}"]').check()
+            find("dialog textarea").fill("A comment")
+            find("dialog .primary").click()
+            expect(find("dialog")).to_have_count(0)
+            assert calls[-1][1]["p_answer"]==expected
+            assert calls[-1][1]["p_comment"]=="A comment"
+        question.update(kind="rating",choices=[])
+        find("#beta-link").click()
+        find("#beta-feedback select").select_option(label="Gameplay")
+        find("#beta-feedback textarea").fill("A report")
+        find("#beta-feedback button").click()
+        expect(find("#beta-feedback-status")).to_contain_text("Thank you")
+        find("#logout").click()
+        page.goto(origin+"matches.html#beta-admin")
+        login("tester")
+        expect(find("#online-status")).to_contain_text("restricted")
+        expect(find("#beta-admin")).to_be_hidden()
+        find("#logout").click()
+        login("owner")
+        expect(find("#beta-admin")).to_be_visible()
+        fits()
+        page.get_by_text("Edit",exact=True).click()
+        find(".beta-editor textarea").first.fill("Revised")
+        find(".beta-editor .primary").click()
+        expect(find(".beta-editor")).to_have_count(0)
+        assert any(k=="save_beta_question" and a["p_revision"]==1 for k,a in calls)
+        page.get_by_text("Results",exact=True).click()
+        expect(find("#beta-admin")).to_contain_text("Average 4")
+        page.get_by_text("Inbox",exact=True).click()
+        expect(find("#beta-admin img")).to_have_count(0)
+        page.get_by_text("Mark reviewed",exact=True).click()
+        expect(page.get_by_text("Mark unreviewed",exact=True)).to_be_visible()
+        page.get_by_text("Frequency",exact=True).click()
+        find('#beta-admin input[type=number]').first.fill("2")
+        find('#beta-admin input[type=number]').last.fill("60")
+        page.get_by_text("Save frequency",exact=True).click()
+        expect(find("#member")).not_to_have_attribute("inert","")
+        assert any(k=="manage_beta_feedback" and a=={"p_daily":2,"p_minutes":60} for k,a in calls)
+        page.get_by_text("Testers",exact=True).click()
+        expect(find("#beta-admin")).to_contain_text("private@example.invalid")
+        fits()
+        find('#beta-admin input[type=email]').fill("new@example.invalid")
+        page.get_by_text("Reserve tester number",exact=True).click()
+        expect(find("#online-status")).to_contain_text("Beta User 5 is reserved")
+        with page.expect_download() as download:
+            page.get_by_text("Export CSV",exact=True).click()
+        assert download.value.path().read_text()=="Identity,Email"
+        find("#logout").click()
+        expect(find(".admin-nav")).to_be_hidden()
+        assert "private@example.invalid" not in page.content()
+        assert not errors, errors
+    finally:
+        print(width, [k for k,a in calls], errors, find("#online-status").all_text_contents())
+        page.close()
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch()
+    for width in (390,1280):
+        exercise(browser,width)
+    browser.close()
+server.shutdown()

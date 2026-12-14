@@ -8,6 +8,8 @@
   <meta name="description" content="{{description}}">
   <title>{{title}} | Amuslate</title>
   <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/beta.css">
+  <script type="module" src="assets/beta-nav.mjs"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -17,7 +19,8 @@
       <nav aria-label="Main navigation">
         <a href="player.html"{{playerCurrent}}>Game library</a>
         <a href="matches.html"{{matchesCurrent}}>Online matches</a>
-        <a class="admin-nav" href="admin.html"{{adminCurrent}}>Administration</a>
+        <a id="beta-link" hidden href="matches.html#beta-feedback">Beta Feedback</a>
+        <a hidden class="admin-nav" href="admin.html"{{adminCurrent}}>Administration</a>
       </nav>
     </div>
   </header>

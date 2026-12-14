@@ -9,11 +9,15 @@
     <button class="button secondary-button" value="signup">Create account</button>
   </form>
   <div id="member" hidden>
+    <div id="beta-account" hidden>
+      <strong id="beta-identity"></strong>
+      <p>Only your beta name appears at the table. Email and text notifications are off.</p>
+    </div>
     <button id="logout" class="button secondary-button">Sign out</button>
     <details id="beta-feedback" class="sheet" hidden>
-      <summary>Leave beta feedback</summary>
+      <summary>Beta Feedback</summary>
       <form id="beta-feedback-form">
-        <p>Your feedback goes to the Amuslate site owner.</p>
+        <p>The administrator can identify your responses. Other testers cannot see them.</p>
         <label><span id="feedback-category-label">Category</span>
           <select name="category" aria-labelledby="feedback-category-label" required>
           <option value="">Choose a category</option>
@@ -26,7 +30,7 @@
         </select></label>
         <label>Game (optional) <input name="game" maxlength="100"></label>
         <label>Comments <textarea name="comment" rows="5" maxlength="2000" required></textarea></label>
-        <label><input name="followUp" type="checkbox"> Share my account email with the owner for follow-up</label>
+        <label><input name="followUp" type="checkbox"> The owner may contact me about this report</label>
         <button class="button">Send feedback</button>
         <p id="beta-feedback-status" role="status"></p>
       </form>
@@ -42,9 +46,10 @@
       <button id="refresh" class="button secondary-button">Refresh matches</button>
       <button id="resume" class="button secondary-button" hidden>Reconnect previous match</button>
       <form id="invite-form">
-        <label>Opponent’s username <input name="opponent" autocomplete="off" required></label>
+        <label><span id="opponent-label">Opponent’s username</span> <input name="opponent" autocomplete="off" required></label>
         <button class="button">Invite to Connect Four</button>
       </form>
+      <button type="button" id="beta-bot" hidden>Play Beta Test Bot (AI)</button>
       <p id="lobby-warning" hidden>Refresh matches to check for pending invitations.</p>
       <ul id="lobbies" aria-label="Pending matches"></ul>
       <button id="older-lobbies" class="button secondary-button" hidden>Load older invitations</button>
@@ -52,6 +57,7 @@
       <button id="older-matches" class="button secondary-button" hidden>Load older matches</button>
       <article id="arena" hidden>
         <h3>Connect Four</h3>
+        <button type="button" id="back-to-matches">Back to matches</button>
         <p id="turn-info" aria-live="polite" aria-atomic="true"></p>
         <p id="disc-seats"></p>
         <div aria-describedby="disc-seats" id="online-board" role="group" aria-label="Drop a disc"></div>
@@ -99,6 +105,7 @@
         </form>
       </details>
     </section>
+    <section class="sheet beta-panel" id="beta-admin" hidden></section>
     <section class="sheet" id="owner-catalog" hidden>
       <h2>Catalog administration</h2>
       <p>Choose the games available for new online matches.</p>
