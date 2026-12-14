@@ -83,7 +83,11 @@ def exercise(browser, width):
         expect(find("#beta-invite-status")).to_contain_text("account is ready")
         page.goto(origin+"player.html")
         expect(find('#practice-table, #profile-form, a[href="#practice-table"]')).to_have_count(0)
-        expect(find('#library a[href$="/tictactoe_v1.html"]')).to_be_visible()
+        expect(find(".console-shelf a")).to_have_count(29)
+        game = find('#library a[href$="/tictactoe_v1.html"]')
+        while not game.is_visible() and find("#library-next").is_enabled():
+            find("#library-next").click()
+        expect(game).to_be_visible()
         fits()
         page.goto(origin+"admin.html")
         expect(find(".admin-nav")).to_be_hidden()
