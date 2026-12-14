@@ -30,3 +30,7 @@ psql -Xq -v ON_ERROR_STOP=1 -f ../../supabase/review-drafts/preview_owner_contro
 psql -Xq -v ON_ERROR_STOP=1 -f ../../supabase/review-drafts/preview_match_conflicts.sql
 psql -Xq -v ON_ERROR_STOP=1 -f ../../supabase/review-drafts/preview_match_list.sql
 psql -Xq -v ON_ERROR_STOP=1 -f ../../supabase/review-drafts/preview_beta_feedback.sql
+# Install the portal RPCs before PostgREST builds its schema cache.
+for migration in 01_questionnaire 05_csv 06_reserve; do
+  psql -Xq -1 -v ON_ERROR_STOP=1 -f "../../supabase/beta/$migration.sql"
+done

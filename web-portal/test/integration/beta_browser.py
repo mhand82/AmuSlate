@@ -51,6 +51,8 @@ def main():
     }), {"Content-Type": "application/json"})
     assert code == 422 and json.loads(response)["error_code"] == "signup_disabled", (code, response)
 
+    sql("insert into private.beta_roster(number,address) values "
+        "(0,'one@example.test'),(1,'beta-tester@example.test')")
     sql("update private.preview_site_owner set account_id="
         "(select id from auth.users where email='one@example.test')")
     with (TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1", 0), AuthProxy) as auth_proxy,
@@ -119,8 +121,10 @@ def main():
         expect(reused.get_by_role("status")).to_contain_text("expired or was used")
         reused.close()
 
+        owner_page = context.new_page()
+
         def login(page, address, secret):
-            page.goto(url + "/matches.html")
+            page.goto(url + "/matches.html" + ("#beta-admin" if page == owner_page else ""))
             expect(page.get_by_role("status")).to_have_text("Sign in with your invited beta account.")
             expect(page.get_by_role("button", name="Create account")).to_have_count(0)
             page.get_by_label("Email", exact=True).fill(address)
@@ -129,6 +133,13 @@ def main():
             expect(page.get_by_role("button", name="Sign out")).to_be_visible()
 
         login(tester, email, password)
+        expect(tester.locator("#beta-identity")).to_have_text("Beta User 1")
+        expect(tester.locator(".admin-nav")).to_be_hidden()
+        tester.locator('dialog input[value="4"]').check()
+        tester.locator("dialog textarea").fill("Account setup was simple.")
+        tester.locator("dialog .primary").click()
+        expect(tester.locator("dialog")).to_have_count(0)
+        rpc("manage_beta_feedback", {}, grants[email], status=403, code="42501")
         tester.locator("#beta-feedback summary").click()
         tester.get_by_role("combobox", name="Category", exact=True).select_option("Gameplay")
         tester.get_by_label("Game (optional)").fill("Connect Four")
@@ -145,20 +156,28 @@ def main():
 
         tester.get_by_role("combobox", name="Category", exact=True).select_option("Website design")
         tester.get_by_role("textbox", name="Comments", exact=True).fill("Follow-up is fine.")
-        tester.get_by_label("Share my account email", exact=False).check()
+        tester.get_by_label("The owner may contact me", exact=False).check()
         send.click()
         expect(tester.get_by_role("status").filter(has_text="Feedback sent. Thank you!")).to_be_visible()
         tester.get_by_role("button", name="Sign out").click()
         expect(tester.locator("#beta-feedback-form")).to_be_hidden()
         expect(tester.locator("#beta-feedback-status")).to_be_empty()
 
-        owner = context.new_page()
+        owner = owner_page
         login(owner, "one@example.test", "fixture-password")
-        inbox = owner.locator("#beta-inbox")
+        expect(owner.locator("#beta-identity")).to_have_text("Amuslate Admin")
+        # The legacy inbox still redacts contact details unless opted in.
+        code, reports = request("/rpc/list_beta_feedback", {}, grants["one@example.test"])
+        assert code == 200 and len(reports) == 2
+        assert reports[0]["contact"] == email and reports[1]["contact"] is None
+        owner.get_by_role("button", name="Inbox", exact=True).click()
+        inbox = owner.locator("#beta-admin")
         expect(inbox).to_be_visible()
-        expect(inbox.get_by_role("listitem")).to_have_count(2)
-        expect(inbox.get_by_role("listitem").filter(has_text="The game opened")).not_to_contain_text(email)
-        expect(inbox.get_by_role("listitem").filter(has_text="Follow-up is fine.")).to_contain_text(email)
+        expect(inbox.locator("article")).to_have_count(3)
+        expect(inbox).to_contain_text("Account setup was simple.")
+        expect(inbox).to_contain_text("The game opened")
+        expect(inbox).to_contain_text("Follow-up is fine.")
+        expect(inbox.locator("article").filter(has_text="Follow-up requested")).to_have_count(1)
         assert owner.evaluate("document.documentElement.scrollWidth") == 320
         browser.close()
         auth_proxy.shutdown()
