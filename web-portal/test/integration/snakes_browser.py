@@ -26,10 +26,10 @@ def main():
         for width in (320,390):
             page.set_viewport_size({"width":width,"height":700})
             rect = roll.bounding_box()
-            # Gameplay uses uniformly scaled native controls, not reflow.
+            # Check the scaled roll control in the stacked portrait layout.
             assert roll.evaluate("""b => {
                 const r = b.getBoundingClientRect();
-                const scale = document.getElementById('amuslate-viewport').getBoundingClientRect().width / 800;
+                const scale = document.getElementById('amuslate-viewport').getBoundingClientRect().width / 688;
                 return b.offsetHeight >= 36 && Math.abs(r.height - b.offsetHeight * scale) < 1
                     && b.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2));
             }""")

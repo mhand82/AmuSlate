@@ -23,7 +23,7 @@ def main():
         assert call.evaluate("""b => {
             const canvas = document.getElementById('amuslate-viewport');
             const rect = b.getBoundingClientRect();
-            const scale = canvas.getBoundingClientRect().width / 800;
+            const scale = canvas.getBoundingClientRect().width / 688;
             return b.offsetHeight >= 36 && Math.abs(rect.height - b.offsetHeight * scale) < 1
                 && b.contains(document.elementFromPoint(rect.x + rect.width/2, rect.y + rect.height/2));
         }""")

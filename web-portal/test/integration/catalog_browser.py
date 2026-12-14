@@ -96,27 +96,35 @@ def assert_console_fit(page, link):
     for width, height in ((320, 568), (390, 844), (568, 320), (844, 390), (800, 480), (1280, 800)):
         page.set_viewport_size({"width": width, "height": height})
         assert page.locator('link[href$="/phone.css"],link[href="dice-phone.css"]').count() == 0, link
-        page.wait_for_function("""() => {
+        # Portrait stacks controls. Check the expected logical size independently
+        # of the rendered box and retain the native landscape contract.
+        stacked = width < 800 and height > width
+        if not stacked:
+            logical = [800, 480]
+        elif '/group-1/games/' in link:
+            logical = [480, 840]
+        else:
+            logical = [688, 1240 if link.endswith('/yahtzee_v1.html') else 810]
+        page.wait_for_function("""([w,h]) => {
             const outer = document.querySelector('#amuslate-viewport,#viewport-wrap');
             const screen = document.querySelector('#screen') || outer;
-            if (!outer || !screen || outer.offsetWidth !== 800 || outer.offsetHeight !== 480
-                || screen.offsetWidth !== 800 || screen.offsetHeight !== 480) return false;
+            if (!outer || !screen || outer.offsetWidth !== w || outer.offsetHeight !== h
+                || screen.offsetWidth !== w || screen.offsetHeight !== h) return false;
             const rect = screen.getBoundingClientRect();
             const wrap = outer.getBoundingClientRect();
-            return rect.width > 0 && Math.abs(rect.width / rect.height - 5/3) < 0.005
+            const compact = innerWidth < 800 || innerHeight < 480;
+            const side = compact && innerWidth >= innerHeight * 5/3 + 100;
+            const availableWidth = innerWidth - (side ? 100 : 0);
+            const availableHeight = innerHeight - (compact && !side ? 46 : 0);
+            const fit = Math.min(availableWidth / w, availableHeight / h, 2);
+            return Math.abs(rect.width - w*fit) < 1 && Math.abs(rect.height - h*fit) < 1
+                && Math.abs(rect.width/w - rect.height/h) < .002
                 && Math.abs(wrap.width - rect.width) < 1 && Math.abs(wrap.height - rect.height) < 1
                 && rect.left >= -1 && rect.top >= -1
-                && rect.right <= innerWidth + 1 && rect.bottom <= innerHeight + 1
-                && Math.abs(rect.left + rect.right - innerWidth) < 2
-                && Math.abs(rect.top + rect.bottom - innerHeight) < 2;
-        }""", timeout=3000)
-        # A visible canvas must have the same scale in both axes.
-        geometry = page.evaluate("""() => {
-            const outer = document.querySelector('#amuslate-viewport,#viewport-wrap');
-            const rect = outer.getBoundingClientRect();
-            return [rect.width / 800, rect.height / 480];
-        }""")
-        assert abs(geometry[0] - geometry[1]) < .002, (link, width, height, geometry)
+                && rect.right <= availableWidth + 1 && rect.bottom <= availableHeight + 1
+                && Math.abs(rect.left + rect.right - availableWidth) < 2
+                && Math.abs(rect.top + rect.bottom - availableHeight) < 2;
+        }""", arg=logical, timeout=3000)
         if link.endswith("/dots_and_boxes_v1.html"):
             # The inner grid must stay at native logical dimensions even after
             # a move triggers a redraw at a different physical viewport size.

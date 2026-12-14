@@ -26,7 +26,9 @@ function fit() {
     const narrow = innerWidth < 800 && innerHeight > innerWidth;
     const strategy = body.dataset.game === 'strategy';
     const width = narrow ? (strategy ? 480 : 688) : 800;
-    const height = narrow ? (strategy ? 840 : 810) : 480;
+    const scorecard = !!document.querySelector('.score-cols');
+    const height = narrow ? (strategy ? 840 : scorecard ? 1240 : 810) : 480;
+    body.style.setProperty('--stack-height', height + 'px');
     body.classList.toggle('stack', narrow);
     const compact = innerWidth < 800 || innerHeight < 480;
     const side = compact && innerWidth >= innerHeight * 5 / 3 + 100;
@@ -73,13 +75,13 @@ const styles = `
 .rail-btn, .main-body .btn { font-size:12px }
 #game-zoom { display:none }
 body:not(:has(.modal-backdrop:is(.active,.open))) {
-  overflow:auto; align-items:safe center; justify-content:safe center;
+  overflow:hidden; align-items:center; justify-content:center;
 }
 body:not(:has(.modal-backdrop:is(.active,.open))) :is(#viewport-wrap,#amuslate-viewport) {
-  transform:none!important; zoom:var(--fit);
+  transform:scale(var(--fit))!important;
 }
 body.stack:not(:has(.modal-backdrop:is(.active,.open))) :is(#viewport-wrap,#amuslate-viewport,#screen) {
-  width:688px; height:810px;
+  width:688px; height:var(--stack-height);
 }
 body.stack[data-game=strategy]:not(:has(.modal-backdrop:is(.active,.open))) #viewport-wrap {
   width:480px; height:840px;
@@ -96,6 +98,21 @@ body.stack[data-game=strategy]:not(:has(.modal-backdrop:is(.active,.open))) #vie
   order:2; width:100%; height:324px; display:grid; grid-template-columns:repeat(3,1fr);
   grid-auto-rows:1fr; gap:6px; padding:6px; border-top:2px solid;
 }
+.stack .main-body .workspace:has(.score-cols) { height:866px }
+.stack .sc-table { font-size:20px }
+.stack button.sc-row { height:96px; align-items:center }
+.stack .dice-tray { height:118px }
+.stack .die-btn { width:92px; height:96px; font-size:30px }
+.stack #roll-btn { min-height:78px }
+.stack .lower-tray { height:252px; flex:none }
+.stack .ctrl-box { width:310px }
+.stack .workspace .act-grid .btn, .stack .workspace #roll-snl,
+.stack .workspace .bid-controls .btn,
+.stack .workspace .par-layout .btn { min-height:96px; min-width:96px; font-size:17px; padding:3px }
+.stack #dom-hand { display:grid!important; grid-template-columns:repeat(4,1fr); gap:4px!important }
+.stack #dom-hand .dom-tile { width:100%; height:96px }
+.stack #dom-hand .dom-half { font-size:20px }
+.stack .dom-tray { height:280px!important }
 .stack .rail-group { display:contents }
 .stack .rail-btn { font-size:23px; min-height:0 }
 .stack .rail-sub { font-size:18px }
@@ -113,8 +130,9 @@ body.stack[data-game=strategy]:not(:has(.modal-backdrop:is(.active,.open))) #vie
     color:white; background:#161616; border:2px solid white; padding:0 12px;
     font:bold 14px system-ui; height:44px; cursor:pointer;
   }
+  body.detail:not(:has(.modal-backdrop:is(.active,.open))) { overflow:auto; align-items:safe center; justify-content:safe center }
   body.detail:not(:has(.modal-backdrop:is(.active,.open))) :is(#viewport-wrap,#amuslate-viewport) {
-    zoom:var(--detail); margin:0 100px 48px 0;
+    transform:none!important; zoom:var(--detail); margin:0 100px 48px 0;
   }
 }
 `;
