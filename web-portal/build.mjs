@@ -40,7 +40,14 @@ const staging = pathToFileURL(stagingPath + '/');
 try {
   const layout = await read('layout.html');
   for (const page of pages) {
-    const content = await read(`pages/${page.file}`);
+    let content = await read(`pages/${page.file}`);
+    // Use the same page sources for navigation inside an in-memory sign-in.
+    if (page.file === 'matches.html') {
+      for (const view of pages.filter(p => ['index.html','about.html','player.html'].includes(p.file))) {
+        const body = (await read(`pages/${view.file}`)).replace('<script type="module" src="assets/library.mjs"></script>', '');
+        content += `<template data-route="${view.file}" data-title="${view.title}">${body}</template>`;
+      }
+    }
     const html = layout.replace(/\{\{(\w+)\}\}/g, (_, key) => {
       if (key === 'content') return content;
       if (key === 'aboutCurrent') return page.file === 'about.html' ? ' aria-current="page"' : '';

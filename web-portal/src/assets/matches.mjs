@@ -33,7 +33,9 @@ function clearMatch(retainComposer = false) {
   byId('disc-seats').textContent = '';
 }
 
+const onlinePage = byId('matches-title').closest('section');
 function showAccountView() {
+  if (onlinePage.hidden) return;
   const account = location.hash === '#account';
   document.body.classList.toggle('account-view', account);
   byId('matches-title').textContent = account ? 'My account' : 'Online matches';
@@ -433,12 +435,12 @@ async function checkOpponentTurn() {
   const current = match;
   const generation = taskGeneration;
   const watch = byId('watch-turn');
-  if (watching || busy || document.hidden || !watch.checked || current?.status !== 'active' ||
+  if (watching || busy || document.hidden || onlinePage.hidden || !watch.checked || current?.status !== 'active' ||
       current.active_seat === current.your_seat) return;
   watching = true;
   try {
     const result = await client.snapshot(current.match_id);
-    if (document.hidden || !watch.checked || generation !== taskGeneration || match !== current) return;
+    if (document.hidden || onlinePage.hidden || !watch.checked || generation !== taskGeneration || match !== current) return;
     if (result.status === 'retry') {
       status.textContent = 'Opponent update unavailable. Checking again while you wait.';
       return;
@@ -643,7 +645,7 @@ credentials.onsubmit = event => {
         first = !accepted(await client.account());
         if (first) accepted(await client.register({firstName:'Beta',lastName:'Player',username:'BetaPlayer'}));
         registered = true;
-        beta = betaPortal(client, task, accepted, () => !document.hidden && byId('arena').hidden &&
+        beta = betaPortal(client, task, accepted, () => !document.hidden && !onlinePage.hidden && byId('arena').hidden &&
           !byId('beta-feedback').open && byId('beta-admin').hidden);
         byId('beta-account').hidden = false;
         byId('beta-identity').textContent = label;
@@ -926,6 +928,7 @@ try {
     byId('beta-feedback').hidden = !config.inviteOnly;
     if (config.inviteOnly) {
       document.body.classList.add('beta-online');
+      installNavigation();
       byId('matches-link').href = '#online';
       byId('account-link').href = '#account';
       showAccountView();
@@ -989,3 +992,70 @@ window.addEventListener('pageshow',event=>{
     status.textContent = 'Sign in with your invited beta account.';
   }
 });
+
+// Keep the session, badge poller and open board in one document. No auth
+// material goes into history, URLs, or persistent browser storage.
+function installNavigation() {
+  const routes = new Map();
+  const matches = location.pathname;
+  const main = byId('main');
+  for (const template of main.querySelectorAll('template[data-route]')) {
+    const file = template.dataset.route;
+    const path = new URL(file === 'index.html' ? './' : file, location.href).pathname;
+    routes.set(path, { template, file });
+  }
+  function render() {
+    const route = routes.get(location.pathname);
+    for (const entry of routes.values()) if (entry.view) entry.view.hidden = entry !== route;
+    onlinePage.hidden = Boolean(route);
+    document.body.classList.toggle('beta-online', !route);
+    document.querySelectorAll('.masthead [aria-current]').forEach(link => link.removeAttribute('aria-current'));
+    if (route) {
+      document.body.classList.remove('account-view');
+      if (!route.view) {
+        route.view = document.createElement('div');
+        route.view.append(route.template.content.cloneNode(true));
+        main.append(route.view);
+        if (route.file === 'player.html') {
+          import('./library.mjs').catch(() => { /* Unfiltered games are still playable. */ });
+        }
+      }
+      if (route.file === 'player.html') {
+        try { sessionStorage.setItem('amuslate-browsed','yes'); } catch {}
+      }
+      document.title = route.template.dataset.title + ' | Amuslate';
+      const href = route.file === 'index.html' ? './' : route.file;
+      document.querySelector('.masthead a[href="' + href + '"]')?.setAttribute('aria-current','page');
+    } else {
+      showAccountView();
+    }
+    main.focus({preventScroll:true});
+    window.scrollTo(0,0);
+    if (!busy) void lobby?.refresh();
+  }
+  document.addEventListener('click', event => {
+    if (!lobby || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey ||
+        event.shiftKey || event.altKey) return;
+    const link = event.target.closest('a[href]');
+    if (!link || link.target || link.hasAttribute('download')) return;
+    const url = new URL(link.href);
+    if (url.origin !== location.origin || url.search) return;
+    const href = link.getAttribute('href');
+    const destination = routes.has(url.pathname) && !url.hash ? url.pathname :
+      ['#online','#account','#beta-admin','matches.html','matches.html#beta-feedback'].includes(href)
+        ? matches + (url.hash || '#online') : null;
+    if (!destination) return;
+    event.preventDefault();
+    if (destination !== location.pathname + location.hash) history.pushState(null,'',destination);
+    render();
+    if (url.hash === '#beta-feedback') {
+      byId('beta-feedback').open = true;
+      byId('beta-feedback').scrollIntoView();
+      byId('beta-feedback').querySelector('select').focus();
+    }
+  },true);
+  window.addEventListener('popstate', () => {
+    if (!lobby && (onlinePage.hidden || routes.has(location.pathname))) location.reload();
+    else render();
+  });
+}
