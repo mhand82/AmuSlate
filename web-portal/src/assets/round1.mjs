@@ -1,53 +1,56 @@
-const groups = [
-  ['Registration and login', [
-    'Receive your invitation email','Enter the verification PIN','Accept your invitation',
-    'Create a password','Sign in','Check your assigned beta name','Sign out and back in'
-  ]],
-  ['Website and navigation', [
-    'Explore the homepage','Browse the game library','Find account settings','Find online matches',
-    'Check text and buttons for readability','Check for overlapping or cut-off content',
-    'Try a phone and computer if available'
-  ]],
-  ['Gameplay', [
-    'Launch a game','Try learning the game without help','Test the controls','Finish a game',
-    'Check the winner or result','Start another game','Try three different games if available'
-  ]],
-  ['Online multiplayer', [
-    'Play the Beta Test Bot','Invite another tester','Accept an invitation',
-    'Compare boards with your opponent','Check that turns alternate','Test quick replies','Finish an online match'
-  ]],
-  ['Saving and recovery', [
-    'Refresh during an online game','Close and reopen the browser','Resume an unfinished match',
-    'Sign out and return to a match','Check completed results','Resume on another device if available'
-  ]],
-  ['Bugs and performance', [
-    'Check loading times','Check for unresponsive buttons','Check for incorrect game behavior',
-    'Watch for freezes or crashes','Check for confusing instructions','Look for spelling or visual errors',
-    'Send a report or general comments through Beta Feedback'
-  ]],
-  ['Ratings', [
-    'Registration experience','Ease of navigation','Website appearance','Game enjoyment',
-    'Game controls','Online multiplayer','Speed and responsiveness','Overall experience'
-  ],'r'],
-  ['Final questions', [
-    'What was your first impression of Amuslate?','What was your favorite game?',
-    'What was your least favorite game, and why?','What was the most frustrating part of testing?',
-    'Was anything difficult to understand?','What feature do you wish Amuslate had?',
-    'What would you change first?','Would you use Amuslate again voluntarily?',
-    'Would you recommend Amuslate to someone else?','Would you like to participate in Round 2?'
-  ],'q']
+// Stable answer keys keep each assignment aligned with the original Round 1 records.
+const assignments = [
+  ['Getting around', [
+    ['c6','Check your assigned beta name in My account.'],
+    ['c8','Explore the homepage. Can you tell where to start?'],
+    ['c9','Find the game library and browse the games.'],
+    ['c12','Check whether the text and buttons are easy to read.'],
+    ['c7','Sign out, sign back in and return to this checklist.']
+  ], ['r2','Ease of navigation'], ['q1','What was your first impression of Amuslate?']],
+  ['Playing a game', [
+    ['c15','Launch a short game from the library.'],
+    ['c16','Try to learn the game from the instructions on screen.'],
+    ['c17','Try the controls. Does each tap or click do what you expect?'],
+    ['c18','Finish a game and check the result.'],
+    ['c20','Start another game and check that the board resets.']
+  ], ['r4','Game enjoyment'], ['q5','Was anything difficult to understand?']],
+  ['Online play', [
+    ['c11','Find Online matches.'],
+    ['c23','Invite another tester to Connect Four. If nobody is ready, play the Beta Test Bot instead.'],
+    ['c26','Make a move and check that turns alternate.'],
+    ['c25','Compare boards with your partner. With the bot, check that both moves appear.'],
+    ['c28','Finish the match and check the result.']
+  ], ['r6','Online multiplayer'], ['q4','What, if anything, felt frustrating?']],
+  ['Returning to a match', [
+    ['c24','Accept a Connect Four invitation if available. Otherwise play the Beta Test Bot.'],
+    ['c29','After a few turns, remember your pieces and refresh the page.'],
+    ['c31','Reopen the match and check that your pieces are still there.'],
+    ['c32','Sign out and back in. Find the same match again.'],
+    ['c33','Finish the match and check that the result stays saved.']
+  ], ['r7','Speed and responsiveness'], ['q7','What would you change first?']]
 ];
-let check = 0;
-const sections = groups.map(([title,labels,type='c'])=>({
-  title,type,items:labels.map((label,i)=>({label,key:type+(type==='c'?++check:i+1)}))
-}));
+
+export function assignmentFor(label) {
+  const number = Number(/^Beta User ([1-9][0-9]*)$/.exec(label)?.[1]);
+  if (!Number.isSafeInteger(number)) throw Error('Unknown tester');
+  const [title,tasks,rating,question] = assignments[(number-1)%assignments.length];
+  const item = ([key,label])=>({key,label});
+  return [
+    {title,type:'c',items:tasks.map(item)},
+    {title:'Your rating',type:'r',items:[item(rating)]},
+    {title:'Optional comment',type:'q',items:[item(question)]}
+  ];
+}
+
 function add(parent, tag, text='') {
   const node = document.createElement(tag);
   node.textContent = text;
   parent.append(node);
   return node;
 }
-function render(root, answers, client) {
+function render(root, answers, label, client) {
+  const sections = assignmentFor(label);
+  const check = sections[0].items.length;
   root.classList.add('round-one');
   const summary = add(root,'summary');
   const meter = add(root,'progress');
@@ -55,22 +58,23 @@ function render(root, answers, client) {
   meter.setAttribute('aria-label','Checks completed');
   const counters = [];
   function update() {
-    let done=0, replies=0;
+    let done=0, rated=false;
     for (const {heading,section} of counters) {
       const n = section.items.filter(({key})=>answers[key]?.trim()).length;
-      heading.textContent = section.title+' · '+n+'/'+section.items.length;
-      if (section.type==='c') done+=n; else replies+=n;
+      heading.textContent = section.title + (section.type==='c'?' · '+n+'/'+section.items.length:n?' · Saved':'');
+      if (section.type==='c') done+=n; else if (section.type==='r') rated=!!n;
     }
     meter.value = done;
-    summary.textContent = (client?'Round 1 checklist':'Progress')+' · '+done+'/'+check+' checks · '+replies+'/18 responses';
+    summary.textContent = (client?'Round 1 checklist':'Progress')+' · '+done+'/'+check+' tasks · '+(rated?'Rating saved':'Rating pending')+(rated && done===check?' · Complete':'');
   }
   if (client) {
-    add(root,'p','Check each task after trying it, even if something went wrong. Report problems in Beta Feedback. Leave unavailable tasks unchecked.');
+    add(root,'p','Your part is five tasks and one rating. Tick each box yourself after trying the task. Wait for Saved before leaving. Report problems in Beta Feedback. Pop-ups and comments are optional.');
     add(root,'p','The site owner can see your progress and responses. Leave out passwords, PINs and invitation links.');
   }
   for (const section of sections) {
     const group = add(root,'details');
     const heading = add(group,'summary');
+    group.open = section.type!=='q';
     counters.push({heading,section});
     if (section.type==='r') add(group,'small','1 = poor · 5 = excellent');
     if (section.type==='q' && client) add(group,'small','Select Save answer after writing each response.');
@@ -140,7 +144,7 @@ export async function testerChecklist(root,client) {
     const result=await client.roundOne({});
     if (result.status!=='accepted' || !result.data) throw Error();
     root.replaceChildren();
-    render(add(root,'details'),result.data,client);
+    render(add(root,'details'),result.data,document.getElementById('beta-identity').textContent.trim(),client);
   } catch {
     root.textContent='Checklist unavailable. ';
     const retry=add(root,'button','Reload checklist');
@@ -160,7 +164,8 @@ export async function ownerProgress(body,client) {
       add(card,'h3',tester.label);
       add(card,'small',tester.updated?'Last saved '+new Date(tester.updated).toLocaleString():
         tester.active?'Not started':'Awaiting activation');
-      render(add(card,'details'),tester.answers);
+      add(card,'strong',assignmentFor(tester.label)[0].title);
+      render(add(card,'details'),tester.answers,tester.label);
     }
   } catch { mount.textContent='Could not load progress. Select Refresh to retry.'; }
 }
