@@ -96,6 +96,8 @@ Preview d19d406a serves 0908642. Replaced the archived Chess outline with a soli
 
 - **Game library card — implemented and tested.** Preview 90a08e95 serves e78e907. The homepage now links to Game library with “Browse all 29 games.” Verified the link and all 29 entries in a loopback-only local preview, then verified the hosted card. The local development server is outside the deployed bundle.
 
+- **Online matches card — implemented and tested.** Preview 8810229a serves 6147883. Verified “Play with friends and family, one turn at a time.” on both the local and hosted homepages. The destination remains matches.html.
+
 ## Remaining release gates
 
 Use [the invitation draft](beta-tester-invitation.md) individually. Generate the first private link when its recipient is available and confirm email PIN delivery, redemption and sign-in before distributing the remaining three. Verify the flow on actual mobile devices. The owner distributes all invitations.
