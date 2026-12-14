@@ -8,7 +8,7 @@ on:
       deployment:
         description: Cloudflare Pages deployment prefix
         required: true
-        default: 'e0d5c693'
+        default: '6d24bf68'
 permissions: {}
 jobs:
   verify:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - name: Verify anonymous requests stop at Cloudflare Access
         env:
-          DEPLOYMENT: ${{ inputs.deployment || 'e0d5c693' }}
+          DEPLOYMENT: ${{ inputs.deployment || '6d24bf68' }}
         run: |
           python - <<'PY'
           import http.client, os, re, urllib.parse
@@ -46,4 +46,14 @@ jobs:
                       print("Invitation gate HTTP", page.status, "email field", bool(re.search(r'<input[^>]+(?:name|type)=["\x27]email',html)))
                       assert page.status == 200 and re.search(r'<input[^>]+(?:name|type)=["\x27]email',html), "Email PIN input missing"
                       assert "beta-invite-form" not in html
+          PY
+      - name: Reject an invalid delivery ticket without sending email
+        run: |
+          python - <<'PY'
+          from http.client import HTTPSConnection
+          conn = HTTPSConnection("amuslate-beta-reset.mhand82.workers.dev", timeout=25)
+          conn.request("POST","/dispatch","0"*64,{"Content-Type":"text/plain"})
+          result = conn.getresponse()
+          assert result.status == 403 and result.read() == b"", result.status
+          conn.close()
           PY
