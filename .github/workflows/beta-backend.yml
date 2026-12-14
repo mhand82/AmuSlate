@@ -1,0 +1,35 @@
+name: Beta backend contracts
+on:
+  push:
+    branches: [preview/amuslate-beta]
+    paths:
+      - 'supabase/beta/**'
+      - '.github/workflows/beta-backend.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 3e16ece48ccccca4b2c559875830f4fb863ca531
+          path: reference
+          persist-credentials: false
+          sparse-checkout: supabase/migrations
+      - name: Start disposable PostgreSQL with pg_cron
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-16 postgresql-16-cron
+          sudo pg_createcluster 16 beta --port 55432 -- --auth-local=peer
+          sudo pg_conftool 16 beta set shared_preload_libraries pg_cron
+          sudo pg_conftool 16 beta set cron.database_name postgres
+          sudo pg_conftool 16 beta set cron.use_background_workers on
+          sudo pg_ctlcluster 16 beta start
+      - name: Install staging contracts and run isolated tests
+        run: bash supabase/beta/ci/check.sh
