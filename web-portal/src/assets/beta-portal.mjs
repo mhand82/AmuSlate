@@ -223,7 +223,7 @@ export function betaPortal(client, run, accepted, safe) {
           try {
             const rows=accepted(await client.resetInbox(close));
             if (!alive || !list.isConnected) return;
-            list.textContent=rows.length?'Open Generate-Invites.cmd and choose R1 through R4 for the matching tester. Verify the email shown there. Send the reset link only to that address, then close the request.':'No pending password resets.';
+            list.textContent=rows.length?'Automatic delivery is pending or unavailable. Refresh after a minute. If the request remains, check recipient verification or use Generate-Invites.cmd and choose R1 through R4. Send only to the registered address, then close the request.':'No pending password resets. Requests clear automatically when the email service accepts them.';
             for (const row of rows) {
               const card=el('article');
               card.append(el('strong',row.label),el('p',row.address),el('small',new Date(row.requested).toLocaleString()),

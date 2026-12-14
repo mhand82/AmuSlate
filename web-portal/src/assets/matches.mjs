@@ -958,7 +958,7 @@ try {
           });
           if(result.status!==202) throw Error();
           requestReset.hidden=true;
-          message.textContent='If you have a tester account, the administrator will see your request. Check your invited email later. If you need help, reply to your invitation.';
+          message.textContent='If you have a tester account, check your inbox and spam folder for a link from accounts@beta.amuslate.com. Wait five minutes before trying again. If it never arrives, reply to your invitation.';
         } catch { message.textContent='Could not confirm your request. Try again or reply to your invitation.'; }
         finally { requestReset.disabled=false; }
       };

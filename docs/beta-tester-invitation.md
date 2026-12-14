@@ -22,7 +22,7 @@ Your personal link is valid for 48 hours from the time I create it. Once you’v
 
 Please keep your link, PIN and password private. If the link expires or the PIN never arrives, reply to this email and I’ll help.
 
-If you forget your password later, choose **Forgot password?** on the [sign-in page](https://amuslate-beta.amuslate-preview.pages.dev/matches#account). Enter your invited email and select **Request reset**. I’ll review your request and send a separate, short-lived link to that address.
+If you forget your password, choose **Forgot password?** on the [sign-in page](https://amuslate-beta.amuslate-preview.pages.dev/matches#account). Enter your invited email and select **Request reset**. Check your inbox and spam folder for a one-time link from **accounts@beta.amuslate.com**. Automatic delivery requires one-time Cloudflare recipient verification. If the email doesn’t arrive, reply to this invitation and I’ll help.
 
 ## Find your five tasks
 

@@ -8,7 +8,9 @@ If activation was interrupted, have the tester try signing in with the password 
 
 ## Forgot password
 
-1. The tester opens My account, selects **Forgot password?**, enters their invited email and selects **Request reset**. Requests for a confirmed tester account appear in the owner dashboard under **Password resets**. Repeated requests share a single entry.
+Cloudflare Workers Free requires each recipient to verify their address once. When ready, add each reserved address under Cloudflare Email Routing → Destination addresses and ask each tester to complete verification. This step sends a separate verification email. The Cloudflare Access PIN and beta activation do not replace it.
+
+1. The tester opens My account, selects **Forgot password?**, enters their invited email and selects **Request reset**. Amuslate automatically emails a one-time link from accounts@beta.amuslate.com to verified, confirmed testers. Each account can request a link once every five minutes, up to three times per hour. The owner dashboard lists outstanding requests under **Password resets**. Refresh after a minute. Requests clear once Cloudflare accepts the email. If an entry remains, verify the destination and have the tester request again after the cooldown, or use the manual fallback below.
 2. Open Generate-Invites.cmd. For Beta User 1 enter **R1**, for Beta User 2 enter **R2**, and so on. Check that the number and address in the trusted tool match the dashboard before proceeding. Enter the staging service role key only in the masked local prompt.
 3. Send the generated reset link privately to the registered email shown in the trusted tool. Never forward a link to a different address or share the generator window. Reset links use Supabase’s existing short expiry. Ask the tester to open Amuslate, complete the Cloudflare email PIN if needed, then open the link in that same browser profile and choose a new password.
 4. Select **Close request** once the link is sent. This clears the queue entry. It does not cancel the link. If a link expires, repeat the reset process.

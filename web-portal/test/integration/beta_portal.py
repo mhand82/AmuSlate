@@ -158,7 +158,7 @@ def exercise(browser, width):
         find("#forgot-password").click()
         find("#reset-form input").fill("tester@example.invalid")
         find("#reset-form .primary").click()
-        expect(find("#reset-status")).to_contain_text("administrator will see")
+        expect(find("#reset-status")).to_contain_text("accounts@beta.amuslate.com")
         assert calls[-1][1]==dict(action="request",email="tester@example.invalid")
         fits()
         find("#reset-close").click()
