@@ -104,8 +104,12 @@ Preview d19d406a serves 0908642. Replaced the archived Chess outline with a soli
 
 - Private preview a7888cb2 serves website revision 5edef47 including the shorter Round 1 checklist and invitation changes from 2b0ba37. The home cards have equal dimensions. The console caption links to About, with space for future Q&A. Sign out of beta is in My account.
 - Staging migration 08 exposes other activated human beta names, supported online games and the signed-in player's match updates. The website offers Connect Four. Bot practice stays separate. No invitation was sent to a tester.
-- The badge counts matches with updates. While Online matches or My account is visible and signed in, the website checks every 20 seconds. Notices show the latest state per match. Viewing a board clears that version in the current session.
+- The badge counts matches with updates. The visible signed-in website checks every 20 seconds. Notices show the latest state per match. Viewing a board clears that version in the current session.
 - Tested invitations, acceptance and moves with rolled-back staging fixtures. The browser tests use simulated beta users. Remote console play awaits two consoles.
+
+## Website navigation and match count
+
+Preview 8c01dd3e serves fbe2271. Signed-in players can navigate Home, Game library, About, Online matches, My account, Beta Feedback and authorized Admin controls in one document. The same badge refreshes across these views, hides at zero and clears at sign-out. Reloading, opening a new tab or leaving for a standalone game ends the in-memory website session. No credentials are stored in history or browser storage. Desktop and mobile fixture tests cover navigation, a changed count, browser Back, account continuity and sign-out.
 
 ## Remaining release gates
 

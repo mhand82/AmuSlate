@@ -8,7 +8,7 @@ on:
       deployment:
         description: Cloudflare Pages deployment prefix
         required: true
-        default: 'c1578a18'
+        default: '8c01dd3e'
 permissions: {}
 jobs:
   verify:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - name: Verify anonymous requests stop at Cloudflare Access
         env:
-          DEPLOYMENT: ${{ inputs.deployment || 'c1578a18' }}
+          DEPLOYMENT: ${{ inputs.deployment || '8c01dd3e' }}
         run: |
           python - <<'PY'
           import http.client, os, re, urllib.parse
@@ -25,7 +25,7 @@ jobs:
           assert re.fullmatch("[0-9a-f]{8}",prefix)
           for subdomain in ("", "amuslate-beta.", prefix+"."):
               host = subdomain+"amuslate-preview.pages.dev"
-              for path in ("/","/player","/about","/about.html","/assets/lobby.mjs","/assets/game-icons.svg","/assets/round1.mjs","/matches","/matches.html","/admin.html","/beta-invite.html","/assets/preview-services.json","/revision.txt","/assets/games/group-1/games/chess_game.html","/assets/games/group-1/chess-rules.js"):
+              for path in ("/","/player","/about","/about.html","/assets/lobby.mjs","/assets/matches.mjs","/assets/beta-nav.mjs","/assets/game-icons.svg","/assets/round1.mjs","/matches","/matches.html","/admin.html","/beta-invite.html","/assets/preview-services.json","/revision.txt","/assets/games/group-1/games/chess_game.html","/assets/games/group-1/chess-rules.js"):
                   conn = http.client.HTTPSConnection(host, timeout=12)
                   conn.request("GET",path)
                   res = conn.getresponse()
