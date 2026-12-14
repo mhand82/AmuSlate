@@ -147,7 +147,6 @@ def exercise(browser, width):
         login("owner")
         expect(find(".admin-nav")).to_be_visible()
         expect(find("#account-type")).to_have_text("Site owner")
-        page.get_by_text("Skip",exact=True).click()
         expect(find("dialog")).to_have_count(0)
         find("#account-dashboard").click()
         expect(find("#beta-admin")).to_be_visible()
