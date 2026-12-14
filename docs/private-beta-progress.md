@@ -77,6 +77,10 @@ Assigned the single verified, activated Amuslate Admin roster account to private
 
 Preview 2abc36c7 serves 17699f7. All 29 library entries have decorative SVG artwork. The 13 matching designs from the archived Gemini OS menu cover 14 games including both Mahjong variants. The other 15 have new monochrome artwork. Verified library pagination, SVG rendering and mobile and desktop layouts. Original game exports and URLs are unchanged.
 
+## Chess icon revision
+
+Preview d19d406a serves 0908642. Replaced the archived Chess outline with a solid knight and verified its display on the live library. The final library uses 12 archived designs for 13 entries and 16 new designs. Both open Amuslate account sessions were signed out during verification.
+
 ## Remaining release gates
 
 Confirm owner dashboard access in a fresh website session, complete real-device checks and verify tester onboarding before distributing private tester links. The prior disposable-account rehearsal did not exercise a real tester invitation. No tester invitations were sent.
