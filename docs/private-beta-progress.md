@@ -94,6 +94,8 @@ Preview d19d406a serves 0908642. Replaced the archived Chess outline with a soli
 
 - **Homepage introduction — implemented and tested.** Preview 3e3bb71d serves bdaba03. Kept “Make room for play.” and updated the opening paragraph to describe friends playing across a distance on their own schedules. Verified the copy fits the live page in Chrome. Console content is unchanged.
 
+- **Game library card — implemented and tested.** Preview 90a08e95 serves e78e907. The homepage now links to Game library with “Browse all 29 games.” Verified the link and all 29 entries in a loopback-only local preview, then verified the hosted card. The local development server is outside the deployed bundle.
+
 ## Remaining release gates
 
 Use [the invitation draft](beta-tester-invitation.md) individually. Generate the first private link when its recipient is available and confirm email PIN delivery, redemption and sign-in before distributing the remaining three. Verify the flow on actual mobile devices. The owner distributes all invitations.
