@@ -1,0 +1,37 @@
+name: Online game regression
+on:
+  push:
+    branches: [development/multiplayer-beta]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tables:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test private game projections, rules and PostgreSQL writes
+        working-directory: supabase/functions/table
+        run: |
+          npm ci --ignore-scripts
+          node --test test.mjs finish.test.mjs
+      - name: Existing website tests
+        run: node --test web-portal/test/*.test.mjs
+      - name: Exercise accounts and online games in isolated browsers
+        env:
+          AMUSLATE_PREVIEW_AUTH_ORIGIN: https://accounts.invalid
+          AMUSLATE_PREVIEW_PUBLISHABLE_KEY: sb_publishable_fixture
+          AMUSLATE_PREVIEW_INVITE_ONLY: '1'
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          node web-portal/build.mjs
+          python web-portal/test/integration/beta_portal.py
+          AMUSLATE_PREVIEW_TABLES=1 node web-portal/build.mjs
+          python web-portal/test/integration/online_tables.py
