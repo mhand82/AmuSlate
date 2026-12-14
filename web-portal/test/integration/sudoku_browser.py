@@ -74,6 +74,8 @@ def main():
                 peer = next(i for i in range(81) if i != first and not clues[i] and
                             (i//9 == row or i%9 == col or (i//27,i%9//3) == (row//3,col//3)))
                 page.set_viewport_size({"width":320, "height":568})
+                # set_viewport_size can resolve before the resize event reaches the game.
+                page.wait_for_function("document.body.classList.contains('stack')", timeout=3000)
                 board_size = page.locator("#sudoku-board").bounding_box()
                 # Match the original 396px square at the stacked portrait scale.
                 assert abs(board_size["width"] - 396 * 320 / 688) < 1, board_size
