@@ -9,15 +9,18 @@ export default {
     if (request.method!=='POST'||new URL(request.url).pathname!=='/dispatch') return finish(404);
     if (request.headers.get('content-type')!=='text/plain' ||
         Number(request.headers.get('content-length'))>64) return finish(400);
+    let stage=400;
     try {
       const ticket=await request.text();
       if (!/^[a-f0-9]{64}$/.test(ticket)) return finish(400);
+      stage=504;
       const grant=await fetch(service,{
-        method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
+        method:'POST',redirect:'manual',
         headers:{'Content-Type':'application/json','X-Mailer-Key':env.MAILER_KEY},
         body:JSON.stringify({action:'dispatch',ticket})
       });
-      if (!grant.ok) return finish(403);
+      if (!grant.ok) return finish(grant.status===403?403:503);
+      stage=502;
       const {address,token}=await grant.json();
       if(typeof address!=='string'||!/^([^\s@,;<>]+)@([^\s@,;<>]+)$/.test(address)||
           typeof token!=='string'||!/^[A-Za-z0-9_-]{32,128}$/.test(token)) return finish(502);
@@ -29,6 +32,6 @@ export default {
         html:'<div style="max-width:520px;margin:auto;font:16px/1.6 Arial,sans-serif;color:#191919"><strong>AMUSLATE</strong><h1 style="font-size:24px">Reset your beta password</h1><p>Someone requested a new password for your Amuslate beta account.</p><p>First, <a href="'+site+'/">open the private beta</a> and enter your Cloudflare email PIN if asked. Then open the link below in the same browser.</p><p><a style="display:inline-block;background:#191919;color:white;padding:12px 20px;text-decoration:none;border-radius:6px" href="'+link+'">Choose a new password</a></p><p>This link is single-use. Use it promptly and keep it private.</p><p>If you didn’t request this, ignore this email. Your password hasn’t changed.</p></div>'
       });
       return finish(204);
-    } catch { return finish(502); }
+    } catch { return finish(stage); }
   }
 };
