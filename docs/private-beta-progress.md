@@ -66,3 +66,7 @@ Preview c3ca4e63 serves ad6b610. Verified the library link opens My account at /
 ## Remaining release gates
 
 Owner invitation and activation, actual owner dashboard verification, real-device checks and private tester links remain separate. The rehearsal used confirmed disposable accounts, not hosted invitation redemption. No invitations sent.
+
+## Future add-ons
+
+- **Optional passwordless sign-in for players (deferred).** Let players request a six-digit, single-use code by email to sign in to Amuslate without a password. Keep current player and administrator password requirements and Cloudflare Access settings unchanged for now.
