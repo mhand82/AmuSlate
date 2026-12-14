@@ -63,6 +63,10 @@ The header offers Sign out of beta and warns about organization-wide Access logo
 
 Preview c3ca4e63 serves ad6b610. Verified the library link opens My account at /matches#account in Chrome. Account and match views share the current page session. The private account view shows the authenticated email, beta name, account type and console settings. Only verified owners see Admin and Open admin dashboard. Chromium tests at 390px and 1280px used synthetic users to check both roles, direct access denial and logout cleanup. Live owner activation remains pending.
 
+## Eight-character password minimum
+
+The staging email provider and shared invitation form now require at least eight characters for players and the owner. Verified the saved setting and the live form on preview 326f3278 (15dd0ba) with a synthetic invitation. Browser tests on both layouts reject seven characters before verification and accept eight with simulated Auth responses. No real invitation was redeemed.
+
 ## Remaining release gates
 
 Owner invitation and activation, actual owner dashboard verification, real-device checks and private tester links remain separate. The rehearsal used confirmed disposable accounts, not hosted invitation redemption. No invitations sent.
