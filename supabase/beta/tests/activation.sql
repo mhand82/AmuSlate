@@ -1,0 +1,30 @@
+begin;
+do $$
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); m text:=a||'@example.invalid'; d timestamptz;
+begin
+ insert into private.beta_roster(number,address) values(990020,m);
+ d:=public.issue_beta_activation(m,repeat('a',64));
+ if d-now() not between interval '47 hours 59 minutes' and interval '48 hours 1 minute' then raise exception 'wrong duration'; end if;
+ perform public.issue_beta_activation(m,repeat('b',64));
+ if public.claim_beta_activation(repeat('a',64)) is not null then raise exception 'old link'; end if;
+ update private.beta_activation set expires_at=now()-interval '1 second' where number=990020;
+ if public.claim_beta_activation(repeat('b',64)) is not null then raise exception 'expired link'; end if;
+ perform public.issue_beta_activation(m,repeat('c',64));
+ if public.claim_beta_activation(repeat('c',64)) is distinct from m then raise exception 'claim';end if;
+ if public.claim_beta_activation(repeat('c',64)) is not null then raise exception 'replay';end if;
+ insert into auth.users(id,email,email_confirmed_at) values(a,m,now());
+ perform public.request_beta_reset(m);
+ perform public.request_beta_reset(m);
+ if (select count(*) from private.beta_reset_requests where actor=a)<>1 then raise exception 'request';end if;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ begin perform public.beta_reset_inbox(); raise exception 'leak';exception when insufficient_privilege then null;end;
+ if has_function_privilege('anon','public.claim_beta_activation(text)','execute') or has_function_privilege('authenticated','public.issue_beta_activation(text,text)','execute') then raise exception 'privileges'; end if;
+ insert into auth.users(id,email,email_confirmed_at) values(b,b||'@example.invalid',now());
+ insert into private.preview_site_owner(account_id) values(b);
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ if not public.beta_reset_inbox() @> jsonb_build_array(jsonb_build_object('id',a)) then raise exception 'missing';end if;
+ perform public.beta_reset_inbox(a);
+ if exists(select from private.beta_reset_requests where actor=a) then raise exception 'close';end if;
+end $$;
+select 'passed' as tests;
+rollback;

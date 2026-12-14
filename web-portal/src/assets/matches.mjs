@@ -934,6 +934,34 @@ try {
     byId('beta-feedback').hidden = !config.inviteOnly;
     if (config.inviteOnly) {
       document.body.classList.add('beta-online');
+      const resetDialog=byId('reset-dialog'), resetForm=byId('reset-form');
+      const requestReset=resetForm.querySelector('.primary');
+      byId('forgot-password').hidden=false;
+      byId('forgot-password').onclick=()=>{
+        resetForm.elements.email.value=credentials.elements.email.value;
+        requestReset.hidden=false;
+        byId('reset-status').textContent='';
+        resetDialog.showModal();
+      };
+      byId('reset-close').onclick=()=>resetDialog.close();
+      resetForm.onsubmit=async event=>{
+        event.preventDefault();
+        if(requestReset.disabled) return;
+        requestReset.disabled=true;
+        const message=byId('reset-status');
+        message.textContent='Requesting help…';
+        try {
+          const result=await fetch(config.origin+'/functions/v1/beta-access',{
+            method:'POST',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(12000),
+            headers:{apikey:config.key,'Content-Type':'application/json'},
+            body:JSON.stringify({action:'request',email:resetForm.elements.email.value.trim()})
+          });
+          if(result.status!==202) throw Error();
+          requestReset.hidden=true;
+          message.textContent='If you have a tester account, the administrator will see your request. Check your invited email later. If you need help, reply to your invitation.';
+        } catch { message.textContent='Could not confirm your request. Try again or reply to your invitation.'; }
+        finally { requestReset.disabled=false; }
+      };
       installNavigation();
       byId('matches-link').href = '#online';
       byId('account-link').href = '#account';

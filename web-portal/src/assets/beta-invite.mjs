@@ -1,6 +1,14 @@
 const form = document.getElementById('beta-invite-form');
 const status = document.getElementById('beta-invite-status');
-let tokenHash = new URLSearchParams(location.hash.slice(1)).get('invite');
+const recovery = location.hash.startsWith('#reset=');
+let tokenHash = new URLSearchParams(location.hash.slice(1)).get(recovery?'reset':'invite');
+const activation = !recovery && tokenHash?.startsWith('v2_');
+if(recovery) {
+  document.title='Reset password | Amuslate';
+  document.getElementById('invite-heading').textContent='Reset your Amuslate password';
+  form.querySelector('p').textContent='Choose a new password for your existing beta account.';
+  form.querySelector('button').textContent='Reset password';
+}
 // The invite is a bearer credential. Keep it out of navigation history and storage.
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 
@@ -13,7 +21,7 @@ async function start() {
     return;
   }
   if (!/^[A-Za-z0-9_-]{32,128}$/.test(tokenHash ?? '')) {
-    status.textContent = 'Open the private invitation link you received.';
+    status.textContent = 'Open the full private link you received.';
     return;
   }
 
@@ -34,15 +42,33 @@ async function start() {
     if (form.inert) return;
     const password = form.elements.password.value;
     form.inert = true;
-    status.textContent = 'Setting up your account…';
+    status.textContent = recovery?'Changing your password…':'Setting up your account…';
     try {
+      if(activation) {
+        const result=await fetch(config.origin+'/functions/v1/beta-access',{
+          method:'POST',credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000),
+          headers:{apikey:config.key,'Content-Type':'application/json'},
+          body:JSON.stringify({action:'activate',token:tokenHash,password})
+        });
+        if(result.status===400) {
+          status.textContent='Use a password between 8 and 256 characters and check the invitation link.';
+          return;
+        }
+        if(![201,409,410].includes(result.status)) throw Error();
+        tokenHash=null;
+        form.reset();
+        form.hidden=true;
+        status.textContent=result.status===201?'Your beta account is ready. Sign in with your invited email.':
+          'This link has expired, was replaced or could not be activated. Try signing in if you already set a password, or ask for a fresh invitation.';
+        return;
+      }
       if (!grant) {
-        const verification = await auth('verify', 'POST', { type: 'invite', token_hash: tokenHash });
+        const verification = await auth('verify', 'POST', { type: recovery?'recovery':'invite', token_hash: tokenHash });
         if ([400, 401, 403, 422].includes(verification.status)) {
           tokenHash = null;
           form.reset();
           form.hidden = true;
-          status.textContent = 'This invitation has expired or was used. Try signing in, or ask for a fresh link.';
+          status.textContent = recovery?'This reset link is invalid, expired or already used. Choose Forgot password? on the sign-in page to request another.':'This invitation has expired or was used. Try signing in, or ask for a fresh link.';
           return;
         }
         if (!verification.ok) throw new Error('verification unavailable');
@@ -71,10 +97,10 @@ async function start() {
       grant = null;
       form.reset();
       form.hidden = true;
-      status.textContent = 'Your beta account is ready. Sign in with ' + email + '.';
-      await auth('logout?scope=local', 'POST', {}, accessToken).catch(() => {});
+      status.textContent = recovery?'Password changed. Sign in with your new password.':'Your beta account is ready. Sign in with ' + email + '.';
+      await auth(recovery?'logout?scope=global':'logout?scope=local', 'POST', {}, accessToken).catch(() => {});
     } catch {
-      status.textContent = 'Setup could not be confirmed. Try again with the same password.';
+      status.textContent = 'Could not confirm the change. Try signing in with the new password or ask for a fresh link.';
     } finally {
       form.inert = false;
       if (!form.hidden) form.elements.password.focus();

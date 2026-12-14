@@ -8,9 +8,9 @@ I’m building a portable E-ink console for board games, cards and puzzles. My d
 
 While I build the console, we’re testing the games on the website. I’ve split Round 1 among the four of you. **All I’m asking from you is five short tasks and one rating.**
 
-## Activate your invitation within one hour
+## Activate your invitation within 48 hours
 
-The one-hour deadline is just for signing up. You can play a few minutes at a time and finish later.
+Your personal link is valid for 48 hours from the time I create it. Once you’ve signed up, you can play a few minutes at a time and finish later.
 
 1. Open [Amuslate](https://amuslate-beta.amuslate-preview.pages.dev/), enter the email address where you received this invitation and choose the email code option. You can skip creating a Cloudflare account.
 2. Enter the PIN Cloudflare emails you. Keep that browser window open.
@@ -21,6 +21,8 @@ The one-hour deadline is just for signing up. You can play a few minutes at a ti
 [Insert this tester’s link here before sending.]
 
 Please keep your link, PIN and password private. If the link expires or the PIN never arrives, reply to this email and I’ll help.
+
+If you forget your password later, choose **Forgot password?** on the [sign-in page](https://amuslate-beta.amuslate-preview.pages.dev/matches#account). Enter your invited email and select **Request reset**. I’ll review your request and send a separate, short-lived link to that address.
 
 ## Find your five tasks
 

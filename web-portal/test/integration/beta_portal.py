@@ -40,6 +40,10 @@ def exercise(browser, width):
         method = urlsplit(req.url).path.split("/")[-1]
         args = req.post_data_json or {}
         calls.append((method,args))
+        if method=="beta-access":
+            route.fulfill(status=201 if args["action"]=="activate" else 202,json={},
+                          headers={"Access-Control-Allow-Origin":"*"})
+            return
         if method=="token" and "refresh_token" in args:
             assert args["refresh_token"]=="fixture-refresh"
             route.fulfill(status=200,json=dict(access_token=token,refresh_token="rotated",user=dict(id=uid)),
@@ -54,6 +58,7 @@ def exercise(browser, width):
         if method=="beta_round1" and args:
             progress[args["p_item"]] = args["p_value"]
         answers = {
+            "beta_reset_inbox":[] if args.get("p_close") else [dict(id=uid,label="Beta User 1",address="private@example.invalid",requested="2026-01-01")],
             "beta_lobby_overview":dict(players=["Beta User 1","Beta User 2","Beta Test Bot","someone@example.invalid"],
                                        games=["connect_four"], updates=updates),
             "beta_round1":progress,
@@ -103,6 +108,7 @@ def exercise(browser, width):
         page.get_by_role("link",name="About",exact=True).click()
         expect(find("#questions-title")).to_have_text("Q&A")
         fits()
+        page.goto("about:blank")
         page.goto(origin+"beta-invite.html#invite="+"x"*48)
         password = find("#beta-invite-form input")
         expect(password).to_have_attribute("minlength","8")
@@ -114,6 +120,18 @@ def exercise(browser, width):
         assert "#" not in page.url
         find("#beta-invite-form button").click()
         expect(find("#beta-invite-status")).to_contain_text("account is ready")
+        page.goto("about:blank")
+        page.goto(origin+"beta-invite.html#invite=v2_"+"a"*64)
+        find("#beta-invite-form input").fill("FixtureOnly123")
+        find("#beta-invite-form button").click()
+        expect(find("#beta-invite-status")).to_contain_text("account is ready")
+        assert calls[-1][1]["action"]=="activate" and "#" not in page.url
+        page.goto("about:blank")
+        page.goto(origin+"beta-invite.html#reset="+"b"*64)
+        find("#beta-invite-form input").fill("NewFixtureOnly123")
+        page.get_by_text("Reset password",exact=True).click()
+        expect(find("#beta-invite-status")).to_contain_text("Password changed")
+        assert any(k=="verify" and a["type"]=="recovery" for k,a in calls)
         page.goto(origin+"player.html")
         expect(find('#practice-table, #profile-form, a[href="#practice-table"]')).to_have_count(0)
         expect(find(".console-shelf a")).to_have_count(29)
@@ -137,17 +155,24 @@ def exercise(browser, width):
         find("#account-link").click()
         expect(find("#matches-title")).to_have_text("My account")
         expect(find("#account-help")).to_be_visible()
+        find("#forgot-password").click()
+        find("#reset-form input").fill("tester@example.invalid")
+        find("#reset-form .primary").click()
+        expect(find("#reset-status")).to_contain_text("administrator will see")
+        assert calls[-1][1]==dict(action="request",email="tester@example.invalid")
+        fits()
+        find("#reset-close").click()
         login("tester")
         expect(find(".admin-nav")).to_be_hidden()
         expect(find("#profile")).to_be_hidden()
-        expect(find("dialog")).to_be_visible()
+        expect(find("dialog[open]")).to_be_visible()
         page.get_by_text("Mark done",exact=True).click()
         expect(find("dialog section")).to_contain_text("Saved. Next up")
         assert progress=={"c6":"done"}
         find('dialog input[value="4"]').check()
         find("dialog textarea").fill("Good")
-        find("dialog .primary").click()
-        expect(find("dialog")).to_have_count(0)
+        find("dialog[open] .primary").click()
+        expect(find("dialog[open]")).to_have_count(0)
         assert calls[-1][1]["p_answer"]==["4"] and calls[-1][1]["p_comment"]=="Good"
         expect(find("#account-email")).to_have_text("tester@example.invalid")
         expect(find("#account-type")).to_have_text("Beta player")
@@ -201,28 +226,28 @@ def exercise(browser, width):
         find("#game-field select").select_option(label="Connect Four")
         updates.clear()
         find("#invite-form button").click()
-        expect(find("dialog")).to_be_visible()
+        expect(find("dialog[open]")).to_be_visible()
         page.get_by_text("Skip",exact=True).click()
-        expect(find("dialog")).to_have_count(0)
+        expect(find("dialog[open]")).to_have_count(0)
         expect(find("#match-count")).to_be_hidden()
         assert any(k=="find_player_by_username" and a["p_username"]=="Beta User 2" for k,a in calls)
         assert any(k=="create_match" and a["p_game_id"]=="connect_four" for k,a in calls)
         fits()
         page.once("dialog", lambda dialog: dialog.accept())
         find("#beta-bot").click()
-        expect(find("dialog")).to_be_visible()
+        expect(find("dialog[open]")).to_be_visible()
         page.get_by_text("Skip",exact=True).click()
-        expect(find("dialog")).to_have_count(0)
+        expect(find("dialog[open]")).to_have_count(0)
         assert calls[-1][1]["p_decision"]=="skip"
         assert any(k=="create_match" for k,a in calls)
         find("#match-list button").click()
         expect(find("#online-board button")).to_have_count(7)
-        expect(find("dialog")).to_have_count(0)
+        expect(find("dialog[open]")).to_have_count(0)
         fits()
         find("#back-to-matches").click()
-        expect(find("dialog")).to_be_visible()
+        expect(find("dialog[open]")).to_be_visible()
         page.get_by_text("Not Now",exact=True).click()
-        expect(find("dialog")).to_have_count(0)
+        expect(find("dialog[open]")).to_have_count(0)
         assert calls[-1][1]["p_decision"]=="later"
         assert not any("quit" in name or "cancel" in name for name,args in calls)
         for kind, choices, expected in [
@@ -232,14 +257,14 @@ def exercise(browser, width):
             question.update(kind=kind,choices=choices)
             find("#match-list button").click()
             expect(find("#online-board button")).to_have_count(7)
-            expect(find("dialog")).to_have_count(0)
+            expect(find("dialog[open]")).to_have_count(0)
             find("#back-to-matches").click()
-            expect(find("dialog")).to_be_visible()
+            expect(find("dialog[open]")).to_be_visible()
             for value in expected:
                 find(f'dialog input[value="{value}"]').check()
             find("dialog textarea").fill("A comment")
-            find("dialog .primary").click()
-            expect(find("dialog")).to_have_count(0)
+            find("dialog[open] .primary").click()
+            expect(find("dialog[open]")).to_have_count(0)
             assert calls[-1][1]["p_answer"]==expected
             assert calls[-1][1]["p_comment"]=="A comment"
         question.update(kind="rating",choices=[])
@@ -300,9 +325,13 @@ def exercise(browser, width):
         login("owner")
         expect(find(".admin-nav")).to_be_visible()
         expect(find("#account-type")).to_have_text("Site owner")
-        expect(find("dialog")).to_have_count(0)
+        expect(find("dialog[open]")).to_have_count(0)
         find("#account-dashboard").click()
         expect(find("#beta-admin")).to_be_visible()
+        page.get_by_text("Password resets",exact=True).click()
+        expect(find("#beta-admin")).to_contain_text("private@example.invalid")
+        page.get_by_text("Close request",exact=True).click()
+        expect(find("#beta-admin")).to_contain_text("No pending password resets")
         page.get_by_text("Round 1",exact=True).click()
         expect(find("#beta-admin .round-one > summary")).to_contain_text("5/5 tasks · Rating saved · Complete")
         find("#beta-admin .round-one > summary").click()

@@ -308,6 +308,7 @@ export class AmuslateOnlineClient {
   reserveTester(email) { return this.#rpc('reserve_beta_tester', { p_email: email }); }
   roundOne(payload) { return this.#rpc('beta_round1', payload); }
   roundOneProgress() { return this.#rpc('beta_round1_progress', {}); }
+  resetInbox(id=null) { return this.#rpc('beta_reset_inbox',{p_close:id}); }
   activateBeta() { return this.#rpc('activate_beta_identity', {}); }
   nextQuestion(activity, game) {
     return this.#rpc('next_beta_question', { p_activity: activity, p_game: game });

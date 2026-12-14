@@ -209,13 +209,31 @@ export function betaPortal(client, run, accepted, safe) {
     function render() {
       body.replaceChildren();
       tabs.replaceChildren();
-      for (const name of ['Questions','Results','Inbox','Testers','Round 1','Prompt history','Frequency']) {
+      for (const name of ['Questions','Results','Inbox','Password resets','Testers','Round 1','Prompt history','Frequency']) {
         const tab = button(name,()=>{view=name;render();});
         tab.setAttribute('aria-pressed',String(name===view));
         tabs.append(tab);
       }
       tabs.append(button('Refresh',()=>run(()=>refresh())));
       if (view==='Round 1') return void ownerProgress(body,client);
+      if (view==='Password resets') {
+        const list=el('div','Loading requests…');
+        body.append(list);
+        async function load(close=null) {
+          try {
+            const rows=accepted(await client.resetInbox(close));
+            if (!alive || !list.isConnected) return;
+            list.textContent=rows.length?'Open Generate-Invites.cmd and choose R1 through R4 for the matching tester. Verify the email shown there. Send the reset link only to that address, then close the request.':'No pending password resets.';
+            for (const row of rows) {
+              const card=el('article');
+              card.append(el('strong',row.label),el('p',row.address),el('small',new Date(row.requested).toLocaleString()),
+                button('Close request',()=>run(()=>load(row.id))));
+              list.append(card);
+            }
+          } catch { list.textContent='Could not confirm requests. Select Refresh to retry.'; }
+        }
+        return void load();
+      }
       if (view==='Prompt history') {
         const rows=data.responses.filter(r=>r.decision==='skip'||r.decision==='later')
           .sort((a,b)=>Date.parse(b.responded)-Date.parse(a.responded));
