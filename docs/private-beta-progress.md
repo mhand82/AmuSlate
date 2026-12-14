@@ -51,6 +51,14 @@ The first shared browser run exposed missing identity and questionnaire function
 - The portal cleared local state on a rejected enrollment, but one Auth session remained for the first disposable user after normal sign-outs. Revoked the remaining session in cleanup. Consider explicitly ending Auth sessions on enrollment failure. A valid Auth session alone did not grant roster access.
 - Removed both temporary accounts, reservations, prompts and matches. Original profile, device and five check-in checksums matched. Eight Auth accounts including the bot, six reservations, 24 questions, zero prompts, zero matches and zero site owners remained.
 
+## 2026-12-13 • Chess and sign-out repair
+
+The previous upload missed seven shared files, including Chess rules. Restored them from the preview branch and verified all seven in the 56-file archive. The build now rejects missing game scripts and styles. A test copy without chess-rules.js failed as intended.
+
+Deployed cfb355a to preview 19b62ed9. Chrome on the beta alias showed the correct revision. Start Match worked, White played e4 and the computer answered g6. Chromium coverage includes two-player moves at 390px and computer play at 1280px.
+
+The header offers Sign out of beta and warns about organization-wide Access logout. Verified cancellation on the hosted library and tested acceptance with a simulated logout endpoint. Rejected enrollment now attempts to revoke the newly issued session. No owner activation or invitation.
+
 ## Remaining release gates
 
 Owner invitation and activation, actual owner dashboard verification, real-device checks and private tester links remain separate. The rehearsal used confirmed disposable accounts, not hosted invitation redemption. No invitations sent.
