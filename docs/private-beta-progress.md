@@ -111,6 +111,12 @@ Preview d19d406a serves 0908642. Replaced the archived Chess outline with a soli
 
 Preview 8c01dd3e serves fbe2271. Signed-in players can navigate Home, Game library, About, Online matches, My account, Beta Feedback and authorized Admin controls in one document. The same badge refreshes across these views, hides at zero and clears at sign-out. Reloading, opening a new tab or leaving for a standalone game ends the in-memory website session. No credentials are stored in history or browser storage. Desktop and mobile fixture tests cover navigation, a changed count, browser Back, account continuity and sign-out.
 
+## Private beta sign-in across tabs
+
+Preview 912ed70a serves ef07e97. This supersedes the earlier page-only sign-in. A successful beta login now persists across refresh, new tabs and local games in the same browser profile. Cloudflare Access remains independent. Sign out clears the saved Amuslate session across tabs. Sign out of beta also leaves Access. A revoked session or cleared site data requires a new sign-in. A private browser session ends when its private storage is discarded.
+
+Desktop and mobile Chromium tests use synthetic accounts for reload, token renewal, opening a second tab, returning from Chess, and signing out with a pending refresh. No real tester credentials are used.
+
 ## Remaining release gates
 
 Use [the invitation draft](beta-tester-invitation.md) individually. Generate the first private link when its recipient is available and confirm email PIN delivery, redemption and sign-in before distributing the remaining three. Verify the flow on actual mobile devices. The owner distributes all invitations.
