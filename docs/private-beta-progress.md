@@ -42,6 +42,13 @@ The first shared browser run exposed missing identity and questionnaire function
 - [Website build](https://github.com/mhand82/AmuSlate/actions/runs/49189340080), [account portal](https://github.com/mhand82/AmuSlate/actions/runs/49189340043) and [145-case visual audit](https://github.com/mhand82/AmuSlate/actions/runs/49189340055) passed on af7b98b. The audit checks opening play and navigation. See [game findings](batch2-game-defects.md) for coverage limits.
 - [Backend contracts](https://github.com/mhand82/AmuSlate/actions/runs/49188890786) passed on the merge. The follow-up changed only web integration tests and did not trigger the backend workflow.
 
+## Cloudflare preview deployment
+
+- Published the invite-only build of aa2abcfd7452f9f5466cf3cd227373448d2327e9 to [amuslate-beta](https://amuslate-beta.amuslate-preview.pages.dev) using Pages Preview. [Individual deployment](https://618b1b19.amuslate-preview.pages.dev) 618b1b19-53c2-4638-8289-a696d632bbc6 succeeded. The root remains on 4d32f244. No production changes.
+- All 51 local build inputs matched GitHub. Uploaded 49 files including revision.txt. ZIP SHA-256 33E59C74EC45A673A4D89BAB1DA6DEF5273B19D3CECB42853BFB36675ED7843C.
+- Root and wildcard policies each contained only the five approved addresses. [15 anonymous HTTPS checks](https://github.com/mhand82/AmuSlate/actions/runs/49190763090) returned Cloudflare Access login redirects on all three hosts.
+- Repeated the authenticated-role match test and bot test inside a staging rollback. Verified privacy, retries and AI worker execution. No test matches or accounts remained. These database checks do not verify a browser login.
+
 ## Remaining release gates
 
-Deploy the combined build to the approved preview project, verify the deployed revision and both Cloudflare Access gates, then perform the hosted invitation and two-account rehearsal before distributing tester links. No hosted invitations or deployments were made during integration. Physical hardware and haptics remain deferred.
+Verify the revision past the Access gate and rehearse hosted authentication and live multiplayer. Owner activation and tester invitation distribution remain separate. No invitations sent.
