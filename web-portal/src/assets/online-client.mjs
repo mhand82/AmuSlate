@@ -331,6 +331,8 @@ export class AmuslateOnlineClient {
     return this.#rpc("set_my_display_preference", { p_display_preference: preference });
   }
 
+  betaLobby() { return this.#rpc('beta_lobby_overview', {}); }
+
   findUsername(username) {
     return this.#rpc("find_player_by_username", { p_username: username });
   }

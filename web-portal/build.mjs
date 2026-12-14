@@ -10,6 +10,7 @@ const read = (path) => readFile(new URL(path, source), 'utf8');
 const inviteOnly = process.env.AMUSLATE_PREVIEW_INVITE_ONLY === '1';
 const pages = [
   { file: 'index.html', title: 'Game Night Everyday', description: 'Explore 29 games and play online with friends and family, one turn at a time.' },
+  { file: 'about.html', title: 'About Amuslate', description: 'Meet the upcoming Amuslate E-ink console for tabletop games with friends and family.' },
   { file: 'player.html', title: 'Game library', description: 'Browse and play the 29 local Amuslate games.' },
   { file: 'matches.html', title: 'Online matches', description: 'Open a shared Amuslate match and manage your player profile.' },
   { file: 'admin.html', title: 'Catalog administration', description: 'Open the Amuslate site owner’s catalog controls.' },
@@ -42,6 +43,7 @@ try {
     const content = await read(`pages/${page.file}`);
     const html = layout.replace(/\{\{(\w+)\}\}/g, (_, key) => {
       if (key === 'content') return content;
+      if (key === 'aboutCurrent') return page.file === 'about.html' ? ' aria-current="page"' : '';
       if (key === 'playerCurrent') return page.file === 'player.html' ? ' aria-current="page"' : '';
       if (key === 'matchesCurrent') return page.file === 'matches.html' ? ' aria-current="page"' : '';
       if (key === 'adminCurrent') return page.file === 'admin.html' ? ' aria-current="page"' : '';

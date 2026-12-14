@@ -9,7 +9,13 @@
     <button class="button" value="login">Sign in</button>
     <button class="button secondary-button" value="signup">Create account</button>
   </form>
+  <button id="beta-signout" type="button" class="button secondary-button" hidden>Sign out of beta</button>
   <div id="member" hidden>
+    <section class="match-updates" id="match-updates" aria-labelledby="updates-title" hidden>
+      <h2 id="updates-title">Match updates</h2>
+      <ul id="update-list" aria-live="polite"></ul>
+      <button id="review-updates" type="button">Review matches</button>
+    </section>
     <div id="beta-account" hidden>
       <strong id="beta-identity"></strong>
       <div id="account-details" hidden>
@@ -55,9 +61,16 @@
       <button id="refresh" class="button secondary-button">Refresh matches</button>
       <button id="resume" class="button secondary-button" hidden>Reconnect previous match</button>
       <form id="invite-form">
-        <label><span id="opponent-label">Opponent’s username</span> <input name="opponent" autocomplete="off" required></label>
+        <label id="username-field">Opponent’s username <input name="opponent" autocomplete="off" required></label>
+        <label id="player-field" hidden>Beta player
+          <select name="player" disabled required><option value="">Choose a player</option></select>
+        </label>
+        <label id="game-field" hidden>Game
+          <select name="game" disabled required><option value="connect_four">Connect Four</option></select>
+        </label>
         <button class="button">Invite to Connect Four</button>
       </form>
+      <p id="picker-status" role="status" hidden></p>
       <button type="button" id="beta-bot" hidden>Play Beta Test Bot (AI)</button>
       <p id="lobby-warning" hidden>Refresh matches to check for pending invitations.</p>
       <ul id="lobbies" aria-label="Pending matches"></ul>

@@ -167,18 +167,28 @@ nav a:hover, nav [aria-current="page"] { text-decoration: underline; }
   background: linear-gradient(45deg, transparent 41%, currentColor 42% 58%, transparent 59%),
     linear-gradient(-45deg, transparent 41%, currentColor 42% 58%, transparent 59%);
 }
-.device-figure figcaption { margin-top: .65rem; color: var(--muted); font-size: .82rem; }
+.device-figure figcaption { margin-top: .9rem; text-align: center; }
+.device-figure figcaption a { font: bold 1.35rem/1.4 var(--serif); text-decoration: none; }
+.device-figure figcaption a:hover { text-decoration: underline; }
+.device-figure figcaption span { color: var(--accent); font: 600 .94rem/1.4 var(--sans); white-space: nowrap; }
+.about-console { max-width: 52rem; }
+.about-console .sheet { margin-top: 1.5rem; }
+.about-console p + p { margin-top: .85rem; }
+.about-console .sheet p { max-width: 65ch; }
+.about-console h1 { overflow-wrap: anywhere; }
 
 .portal-band { background: var(--felt); border-block: 1px solid var(--line); }
 .portal-grid {
   display: grid;
-  grid-template-columns: .85fr 1fr 1fr;
+  grid-template-columns: minmax(0,.85fr) repeat(2,minmax(0,1fr));
   align-items: center;
   gap: 1rem;
   padding-block: clamp(1.6rem, 3vw, 3.1rem);
 }
 .portal-grid .eyebrow { margin-bottom: .6rem; }
 .door {
+  align-self: stretch;
+  min-width: 0;
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
@@ -331,7 +341,7 @@ body:has(.portal-intro) .footer { border-top: 1px solid var(--line); }
 @media (max-width: 30rem) {
   .masthead-inner { gap: 0; padding-block: .5rem; }
   .masthead-inner .brand { width: 100%; }
-  .portal-grid { grid-template-columns: 1fr; }
+  .portal-grid { grid-template-columns: 1fr; grid-template-rows: auto 1fr 1fr; }
   .door { min-height: 5.75rem; }
 }
 

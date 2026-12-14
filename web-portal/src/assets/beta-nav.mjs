@@ -6,8 +6,7 @@ try {
     link.hidden = false;
     document.getElementById('account-link').hidden = false;
     const exit = document.getElementById('beta-signout');
-    exit.hidden = false;
-    exit.addEventListener('click', async event => {
+    exit?.addEventListener('click', async event => {
       event.preventDefault();
       if (!confirm('Sign out of Amuslate and Cloudflare Access? This also ends other Access sessions for this organization.')) return;
       if (form) {
@@ -19,7 +18,7 @@ try {
         channel.postMessage('sign-out');
         channel.close();
       }
-      location.replace(exit.href);
+      location.replace('/cdn-cgi/access/logout');
     });
     if (document.getElementById('library')) {
       document.getElementById('library').addEventListener('click',event=>{

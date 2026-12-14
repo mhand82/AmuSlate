@@ -26,6 +26,8 @@ def exercise(browser, width):
     page.on("pageerror", lambda err: errors.append(str(err)))
     owner = False
     progress = {}
+    updates = [dict(match_id=str(i),game_id="connect_four",version=i,kind=k,opponent="Beta User 2")
+               for i,k in enumerate(["invitation","accepted","move"],1)]
     question = dict(id=1,revision=1,kind="rating",choices=[],activity="welcome",active=True,
                     prompt="How easy was navigation?",token=uid,notice="Private from other testers.",
                     responses=1,shown=1,average=4,percentages={"4":100})
@@ -40,6 +42,8 @@ def exercise(browser, width):
         if method=="beta_round1" and args:
             progress[args["p_item"]] = args["p_value"]
         answers = {
+            "beta_lobby_overview":dict(players=["Beta User 1","Beta User 2","Beta Test Bot","someone@example.invalid"],
+                                       games=["connect_four"], updates=updates),
             "beta_round1":progress,
             "beta_round1_progress":[dict(label="Beta User 1",active=True,answers=progress)],
             "verify":dict(access_token=token,user=dict(email="tester@example.invalid")), "user":True,
@@ -47,7 +51,7 @@ def exercise(browser, width):
             "activate_beta_identity":"Amuslate Admin" if owner else "Beta User 1",
             "get_my_account":dict(account_id=uid) if owner else None,
             "register_player_account":dict(account_id=uid),"reserve_beta_tester":"Beta User 5",
-            "find_player_by_username":dict(account_id="10000000-0000-4000-8000-000000000002",is_ai=True),
+            "find_player_by_username":dict(account_id="10000000-0000-4000-8000-000000000002",is_ai=args.get("p_username")=="Beta Test Bot"),
             "create_match":dict(action_id=args.get("p_action_id"),match_id=uid),"get_my_recovery_controls":[],
             "get_my_catalog_controls":[] if owner else None,"list_my_connect_four_lobbies":[],
             "list_authoritative_matches":[board],"get_authoritative_match":board,"read_my_match_messages":[],
@@ -75,6 +79,15 @@ def exercise(browser, width):
     def fits():
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
     try:
+        page.goto(origin)
+        expect(find("nav #beta-signout")).to_have_count(0)
+        expect(find("figcaption")).to_have_text("Amuslate Console coming soon")
+        sizes = find(".door").evaluate_all("items => items.map(el => [el.offsetWidth,el.offsetHeight])")
+        assert len(sizes)==2 and all(abs(a-b)<=1 for a,b in zip(*sizes)), sizes
+        fits()
+        page.get_by_role("link",name="About",exact=True).click()
+        expect(find("#questions-title")).to_have_text("Q&A")
+        fits()
         page.goto(origin+"beta-invite.html#invite="+"x"*48)
         password = find("#beta-invite-form input")
         expect(password).to_have_attribute("minlength","8")
@@ -141,6 +154,23 @@ def exercise(browser, width):
         fits()
         find("#matches-link").click()
         expect(find("#account-email")).to_be_hidden()
+        expect(find("#beta-signout")).to_be_hidden()
+        expect(find("#match-count")).to_have_text("3")
+        expect(find("#update-list")).to_contain_text("New invitation from Beta User 2")
+        expect(find("#update-list")).to_contain_text("Invitation accepted by Beta User 2")
+        expect(find("#update-list")).to_contain_text("New move by Beta User 2")
+        expect(find("#player-field option")).to_have_text(["Choose a player","Beta User 2"])
+        find("#player-field select").select_option(label="Beta User 2")
+        find("#game-field select").select_option(label="Connect Four")
+        updates.clear()
+        find("#invite-form button").click()
+        expect(find("dialog")).to_be_visible()
+        page.get_by_text("Skip",exact=True).click()
+        expect(find("dialog")).to_have_count(0)
+        expect(find("#match-count")).to_be_hidden()
+        assert any(k=="find_player_by_username" and a["p_username"]=="Beta User 2" for k,a in calls)
+        assert any(k=="create_match" and a["p_game_id"]=="connect_four" for k,a in calls)
+        fits()
         page.once("dialog", lambda dialog: dialog.accept())
         find("#beta-bot").click()
         expect(find("dialog")).to_be_visible()
@@ -233,6 +263,9 @@ def exercise(browser, width):
         expect(find(".admin-nav")).to_be_hidden()
         assert "private@example.invalid" not in page.content()
         expect(find("#account-email")).to_be_empty()
+        find("#account-link").click()
+        expect(find("#match-count")).to_be_hidden()
+        expect(find("#player-field option")).to_have_count(1)
         page.route("**/cdn-cgi/access/logout", lambda route: route.fulfill(status=200, content_type="text/plain", body="Signed out"))
         page.once("dialog", lambda dialog: dialog.dismiss())
         find("#beta-signout").click()

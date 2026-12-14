@@ -1,3 +1,4 @@
+import { createLobby } from './lobby.mjs';
 import { betaPortal } from './beta-portal.mjs';
 import { AmuslateOnlineClient, IndexedDbMatchOutbox } from './online-client.mjs';
 import { createSessionFetch } from './session-fetch.mjs';
@@ -13,7 +14,7 @@ let watchTimer, watching = false, taskGeneration = 0;
 let composerMatchId;
 let config, session, client, match, registered = false, busy = false;
 
-let beta, resumed = false;
+let lobby, beta, resumed = false;
 function clearMatch(retainComposer = false) {
   if (!retainComposer) {
     stopWatching();
@@ -38,6 +39,7 @@ function showAccountView() {
   byId('matches-title').textContent = account ? 'My account' : 'Online matches';
   document.title = byId('matches-title').textContent + ' | Amuslate';
   byId('account-details').hidden = !account;
+  byId('beta-signout').hidden = !account;
   byId('account-help').hidden = !account || Boolean(session);
   const online = byId('matches-link'), personal = byId('account-link');
   (account ? online : personal).removeAttribute('aria-current');
@@ -45,6 +47,8 @@ function showAccountView() {
 }
 
 function signOut() {
+  lobby?.stop();
+  lobby = null;
   byId('account-email').textContent = '';
   byId('account-type').textContent = '';
   byId('account-dashboard').hidden = true;
@@ -186,6 +190,7 @@ async function list() {
   byId('lobbies').replaceChildren();
   await appendLobbyPage();
   await appendMatchPage();
+  await lobby?.refresh();
 }
 
 async function appendLobbyPage() {
@@ -378,6 +383,7 @@ function paintBoard(snapshot) {
   const id = snapshot.match_id;
   const state = snapshot.public_state;
   match = snapshot;
+  lobby?.viewed(snapshot);
   byId('online-board').replaceChildren();
   const entry = byId('match-' + id);
   if (entry) entry.textContent = matchLabel(snapshot);
@@ -641,6 +647,10 @@ credentials.onsubmit = event => {
           !byId('beta-feedback').open && byId('beta-admin').hidden);
         byId('beta-account').hidden = false;
         byId('beta-identity').textContent = label;
+        lobby = createLobby(client, () => busy, () => {
+          signOut();
+          status.textContent = 'Sign in again to check match updates.';
+        });
         byId('account-email').textContent = data.user.email || 'Unavailable';
         byId('account-help').hidden = true;
         byId('member').hidden = false;
@@ -789,9 +799,15 @@ byId('send-message').onsubmit = event => {
 };
 byId('invite-form').onsubmit = event => {
   event.preventDefault();
-  const input = event.currentTarget.elements.opponent;
+  const form = event.currentTarget;
+  if (beta && (form.elements.game.disabled || form.elements.game.value !== 'connect_four' ||
+      form.elements.player.disabled || !form.elements.player.value)) return;
+  sendInvitation(beta ? form.elements.player.value : form.elements.opponent.value.trim(), false);
+};
+function sendInvitation(name, bot) {
   task(async () => {
-    const opponent = accepted(await client.findUsername(input.value.trim()));
+    const opponent = accepted(await client.findUsername(name));
+    if (beta && opponent && Boolean(opponent.is_ai) !== bot) throw new Error('Refresh matches and choose a player again.');
     if (beta && opponent?.is_ai && !confirm('Play Connect Four with Beta Test Bot, an AI-controlled player?')) return;
     if (!opponent) throw new Error(beta ? 'No activated player found with that beta name.' : 'No player found with that username.');
     // Keep an ambiguous invitation bound to the same recipient and action across reloads.
@@ -803,7 +819,8 @@ byId('invite-form').onsubmit = event => {
     const receipt = accepted(result);
     if (receipt.action_id !== actionId || !receipt.match_id) throw new Error('Invite acknowledgement missing. Retry the same opponent.');
     sessionStorage.removeItem(key);
-    input.value = '';
+    const fields = byId('invite-form').elements;
+    fields.player.value = fields.opponent.value = '';
     await list();
     if (beta) {
       status.textContent = opponent.is_ai ? 'Beta Test Bot is AI controlled. Refresh in 30 seconds to start.' : 'Invitation sent.';
@@ -864,9 +881,7 @@ byId('back-to-matches').onclick = () => task(async () => {
   return byId('refresh');
 });
 byId('beta-bot').onclick = () => {
-  const form = byId('invite-form');
-  form.elements.opponent.value = 'Beta Test Bot';
-  form.requestSubmit();
+  if (beta) sendInvitation('Beta Test Bot', true);
 };
 byId('pair-form').onsubmit = event => {
   event.preventDefault();
@@ -939,7 +954,21 @@ try {
       }
       byId('beta-bot').hidden = false;
       byId('alert-heading').parentElement.hidden = true;
-      byId('opponent-label').textContent = 'Beta name (for example, Beta User 2)';
+      byId('username-field').hidden = true;
+      byId('invite-form').elements.opponent.disabled = true;
+      byId('player-field').hidden = byId('game-field').hidden = false;
+      const send = byId('invite-form').querySelector('button');
+      send.textContent = 'Send invitation';
+      send.disabled = true;
+      byId('review-updates').onclick = () => {
+        location.hash = 'online';
+        showAccountView();
+        task(async () => {
+          await list();
+          byId('online-games').scrollIntoView();
+          return byId('refresh');
+        });
+      };
       byId('quick-replies').lastElementChild.hidden = true;
       byId('send-message').elements.body.readOnly = true;
       byId('message-limit').textContent = 'Choose a quick reply to keep your identity private.';

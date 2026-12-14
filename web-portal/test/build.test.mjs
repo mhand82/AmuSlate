@@ -21,7 +21,7 @@ async function fixture(t) {
   await mkdir(join(root, 'src', 'pages'), { recursive: true });
   await mkdir(join(root, 'src', 'assets'), { recursive: true });
   await writeFile(join(root, 'src', 'layout.html'), '<title>{{title}}</title>{{content}}');
-  for (const page of ['index', 'player', 'matches', 'admin', 'beta-invite']) {
+  for (const page of ['index', 'about', 'player', 'matches', 'admin', 'beta-invite']) {
     await writeFile(join(root, 'src', 'pages', page + '.html'), '<p>fixture</p>');
   }
   await writeFile(join(root, 'src', 'assets', 'fixture.txt'), 'current');
