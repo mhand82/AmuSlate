@@ -1,3 +1,4 @@
+import { gameDisplay } from './game-display.mjs';
 import { cp, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -55,7 +56,7 @@ try {
   for (const path of gamePaths) {
     if (!/^assets\/games\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.html$/.test(path)) throw new Error('Invalid game path: ' + path);
     const target = new URL(path, staging);
-    await writeFile(target, adaptGameHaptics(await readFile(target, 'utf8'), path));
+    await writeFile(target, gameDisplay(adaptGameHaptics(await readFile(target, 'utf8'), path), path));
   }
   await writeFile(new URL('assets/preview-services.json', staging), JSON.stringify(services));
   await rename(staging, output);

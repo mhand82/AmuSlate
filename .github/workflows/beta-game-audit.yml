@@ -39,11 +39,19 @@ jobs:
                       try:
                           page.goto((root/path).as_uri(),wait_until='load',timeout=15000)
                           page.screenshot(path=f'audit/{i:02}-{Path(path).stem}-{w}x{h}-initial.png')
-                          start=page.get_by_role('button',name=re.compile(r'^START (MATCH|GAME)$',re.I))
-                          if start.count() and start.first.is_visible():
-                              start.first.click(timeout=2000)
+                          start=page.get_by_role('button',name=re.compile(r'^(START (MATCH|GAME|PUZZLE|CROSSWORD|WORDLE|SUDOKU)|DEAL (SOLITAIRE|PUZZLE))$',re.I))
+                          start.first.click(timeout=4000)
+                          page.wait_for_function("!document.querySelector('.modal-backdrop.active,.modal-backdrop.open,.eink-flash')",timeout=4000)
                           page.screenshot(path=f'audit/{i:02}-{Path(path).stem}-{w}x{h}-play.png')
                           entry['geometry']=page.evaluate("""() => ({document:[document.documentElement.scrollWidth,document.documentElement.scrollHeight], candidates:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>100&&r.height>100&&getComputedStyle(e).display!=='none'}).slice(0,20).map(e=>{const r=e.getBoundingClientRect();return {tag:e.tagName,id:e.id,cls:String(e.className),width:r.width,height:r.height,ratio:r.width/r.height,scroll:[e.scrollWidth,e.scrollHeight],client:[e.clientWidth,e.clientHeight]}}),quitLabels:[...document.querySelectorAll('button')].map(e=>e.textContent.trim()).filter(t=>/quit|menu|setup/i.test(t))})""")
+                          assert not re.search(r'\b(undefined|NaN)\b',page.locator('body').inner_text(),re.I)
+                          quit_button=page.locator('button[onclick*="quit" i]:visible').first
+                          quit_button.click(timeout=4000)
+                          page.get_by_text(re.compile('^Keep Playing$',re.I)).first.click(timeout=4000)
+                          quit_button.click(timeout=4000)
+                          page.locator('[data-return-library]').click(timeout=4000)
+                          page.wait_for_url('**/player.html#library',timeout=4000)
+                          entry['quit']=True
                       except Exception as e:
                           entry['error']=str(e)
                       finally:
@@ -52,6 +60,7 @@ jobs:
               browser.close()
           Path('audit/report.json').write_text(json.dumps(report,indent=2))
           print(f'Captured {len(report)} game/viewport cases')
+          assert len(report)==145 and all(r.get('quit') and not r.get('error') and not r['errors'] for r in report)
           PY
       - uses: actions/upload-artifact@v4
         if: always()
