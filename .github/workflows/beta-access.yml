@@ -1,0 +1,39 @@
+name: Private preview access checks
+on:
+  push:
+    branches: [preview/amuslate-beta]
+    paths: ['.github/workflows/beta-access.yml']
+  workflow_dispatch:
+    inputs:
+      deployment:
+        description: Cloudflare Pages deployment prefix
+        required: true
+        default: '618b1b19'
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Verify anonymous requests stop at Cloudflare Access
+        env:
+          DEPLOYMENT: ${{ inputs.deployment || '618b1b19' }}
+        run: |
+          python - <<'PY'
+          import http.client, os, re, urllib.parse
+          prefix = os.environ["DEPLOYMENT"]
+          assert re.fullmatch("[0-9a-f]{8}",prefix)
+          for subdomain in ("", "amuslate-beta.", prefix+"."):
+              host = subdomain+"amuslate-preview.pages.dev"
+              for path in ("/","/matches.html","/admin.html","/assets/preview-services.json","/revision.txt"):
+                  conn = http.client.HTTPSConnection(host, timeout=12)
+                  conn.request("GET",path)
+                  res = conn.getresponse()
+                  dest = urllib.parse.urlsplit(res.getheader("location",""))
+                  print(host,path,res.status,flush=True)
+                  assert (res.status in (401,403) or (
+                      res.status in (302,303,307,308) and dest.scheme=="https"
+                      and (dest.hostname or "").endswith(".cloudflareaccess.com")
+                      and dest.path.startswith("/cdn-cgi/access/login/"))), "Missing Access challenge"
+                  conn.close()
+          PY
