@@ -48,7 +48,7 @@ def exercise(browser, width):
             "list_authoritative_matches":[board],"get_authoritative_match":board,"read_my_match_messages":[],
             "next_beta_question":None if owner else question,
             "answer_beta_question":uid, "submit_beta_feedback":args.get("p_request_id"),
-            "manage_beta_feedback":dict(questions=[question],responses=[],limits=dict(daily=3,minutes=30),
+            "manage_beta_feedback":dict(questions=[question],responses=[],limits=dict(daily=args.get('p_daily',3),minutes=args.get('p_minutes',30)),
                 roster=[dict(number=1,label="Beta User 1",address="private@example.invalid")],
                 voluntary=[dict(id=2,label="Beta User 1",address="private@example.invalid",category="Gameplay",
                   submitted_at="2026-01-01",comment="<img src=x onerror=alert(1)>",reviewed=args.get("p_reviewed",False))]),
@@ -105,6 +105,24 @@ def exercise(browser, width):
         expect(find("dialog")).to_have_count(0)
         assert calls[-1][1]["p_decision"]=="later"
         assert not any("quit" in name or "cancel" in name for name,args in calls)
+        for kind, choices, expected in [
+            ("yes_no",[],["Yes"]), ("ab",["Left","Right"],["Right"]),
+            ("single",["A","B"],["B"]), ("multiple",["X","Y"],["X","Y"]), ("written",[],[])
+        ]:
+            question.update(kind=kind,choices=choices)
+            find("#match-list button").click()
+            expect(find("#online-board button")).to_have_count(7)
+            expect(find("dialog")).to_have_count(0)
+            find("#back-to-matches").click()
+            expect(find("dialog")).to_be_visible()
+            for value in expected:
+                find(f'dialog input[value="{value}"]').check()
+            find("dialog textarea").fill("A comment")
+            find("dialog .primary").click()
+            expect(find("dialog")).to_have_count(0)
+            assert calls[-1][1]["p_answer"]==expected
+            assert calls[-1][1]["p_comment"]=="A comment"
+        question.update(kind="rating",choices=[])
         find("#beta-link").click()
         find("#beta-feedback select").select_option(label="Gameplay")
         find("#beta-feedback textarea").fill("A report")
@@ -130,6 +148,12 @@ def exercise(browser, width):
         expect(find("#beta-admin img")).to_have_count(0)
         page.get_by_text("Mark reviewed",exact=True).click()
         expect(page.get_by_text("Mark unreviewed",exact=True)).to_be_visible()
+        page.get_by_text("Frequency",exact=True).click()
+        find('#beta-admin input[type=number]').first.fill("2")
+        find('#beta-admin input[type=number]').last.fill("60")
+        page.get_by_text("Save frequency",exact=True).click()
+        expect(find("#member")).not_to_have_attribute("inert","")
+        assert any(k=="manage_beta_feedback" and a=={"p_daily":2,"p_minutes":60} for k,a in calls)
         page.get_by_text("Testers",exact=True).click()
         expect(find("#beta-admin")).to_contain_text("private@example.invalid")
         fits()
