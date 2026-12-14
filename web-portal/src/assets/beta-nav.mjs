@@ -5,6 +5,9 @@ try {
   if (config?.inviteOnly) {
     link.hidden = false;
     document.getElementById('account-link').hidden = false;
+    if (!form && !document.getElementById('beta-invite-form')) {
+      void restoreHeader(config).catch(() => {});
+    }
     const exit = document.getElementById('beta-signout');
     exit?.addEventListener('click', async event => {
       event.preventDefault();
@@ -44,3 +47,55 @@ try {
     };
   }
 } catch { /* Local play stays available without account services. */ }
+
+async function restoreHeader(config) {
+  const [{ browserSession }, { AmuslateOnlineClient }] = await Promise.all([
+    import('./browser-session.mjs'), import('./online-client.mjs'),
+  ]);
+  const count = document.getElementById('match-count');
+  const admin = document.querySelector('.admin-nav');
+  let grant, active = true, pending = false;
+  function reset() {
+    active = false;
+    grant = null;
+    count.hidden = admin.hidden = true;
+    count.textContent = '';
+  }
+  const shared = browserSession(config, () => grant, () => {
+    reset();
+    location.reload();
+  });
+  grant = await shared.read();
+  if (!grant || !active) return;
+  const client = new AmuslateOnlineClient({projectOrigin:config.origin, publishableKey:config.key,
+    getSession:() => grant, fetch:shared.fetch});
+  async function update() {
+    if (!active || pending || document.hidden) return;
+    pending = true;
+    try {
+      const result = await client.betaLobby();
+      if (!active) return;
+      if (result.status === 'sign-in') {
+        const expired = grant;
+        reset();
+        await shared.clear(expired);
+        return;
+      }
+      if (result.status !== 'accepted' || !Array.isArray(result.data?.updates)) return;
+      const size = result.data.updates.length;
+      count.hidden = !size;
+      count.textContent = size ? String(size) : '';
+      count.title = size + ' match updates';
+    } finally { pending = false; }
+  }
+  document.addEventListener('visibilitychange', update);
+  setInterval(update,20000);
+  await update();
+  if (active) {
+    const controls = await client.catalogControls();
+    if (active && controls.status === 'accepted' && Array.isArray(controls.data)) {
+      admin.href = 'matches.html#beta-admin';
+      admin.hidden = false;
+    }
+  }
+}

@@ -1,3 +1,5 @@
+import { authRequest, browserSession } from './browser-session.mjs';
+let remembered;
 import { createLobby } from './lobby.mjs';
 import { betaPortal } from './beta-portal.mjs';
 import { AmuslateOnlineClient, IndexedDbMatchOutbox } from './online-client.mjs';
@@ -48,7 +50,8 @@ function showAccountView() {
   (account ? personal : online).setAttribute('aria-current', 'page');
 }
 
-function signOut() {
+function signOut(expired = true) {
+  if (expired && session?.loginId) void remembered.clear(session).catch(() => {});
   lobby?.stop();
   lobby = null;
   byId('account-email').textContent = '';
@@ -129,20 +132,7 @@ async function task(work, focusBoard = false) {
   }
 }
 
-async function auth(path, body, token) {
-  const headers = { 'Content-Type': 'application/json', apikey: config.key };
-  if (token) headers.Authorization = 'Bearer ' + token;
-  const res = await fetch(config.origin + '/auth/v1/' + path, {
-    method: 'POST', headers, body: JSON.stringify(body), credentials: 'omit',
-    redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(8000),
-  });
-  if (!res.ok) {
-    const error = new Error('Account service declined the request.');
-    error.status = res.status;
-    throw error;
-  }
-  return res.status === 204 ? null : res.json();
-}
+function auth(path, body, token) { return authRequest(config,path,body,token); }
 
 const fetchWithSession = createSessionFetch({
   getSession: () => session,
@@ -632,7 +622,14 @@ credentials.onsubmit = event => {
       status.textContent = signup ? 'Check your email for account confirmation, then sign in.' : 'Sign in again.';
       return;
     }
-    session = { accountId: data.user.id, accessToken: data.access_token, refreshToken: data.refresh_token };
+    await openAccount({ accountId:data.user.id, accessToken:data.access_token,
+      refreshToken:data.refresh_token, email:data.user.email });
+  });
+};
+
+async function openAccount(grant) {
+    const restored = Boolean(grant.loginId);
+    session = grant;
     credentials.hidden = true;
     byId('member').hidden = false;
     profile.hidden = true;
@@ -653,12 +650,13 @@ credentials.onsubmit = event => {
           signOut();
           status.textContent = 'Sign in again to check match updates.';
         });
-        byId('account-email').textContent = data.user.email || 'Unavailable';
+        if (!restored) await remembered.save(grant).catch(() => false);
+        byId('account-email').textContent = grant.email || 'Unavailable';
         byId('account-help').hidden = true;
         byId('member').hidden = false;
       } catch (error) {
-        signOut();
-        await auth('logout?scope=local', {}, data.access_token).catch(() => {});
+        signOut(false);
+        if (!restored) await auth('logout?scope=local', {}, grant.accessToken).catch(() => {});
         throw error;
       }
     } else {
@@ -695,11 +693,11 @@ credentials.onsubmit = event => {
             sessionStorage.removeItem('amuslate-browsed');
           }
         } catch {}
-        await beta.ask(activity,game);
+        if (!restored || game || activity === 'browse') await beta.ask(activity,game);
       }
     }
-  });
-};
+    if (beta && !grant.loginId) status.textContent += ' Browser storage unavailable. Sign-in lasts for this page only.';
+}
 byId('beta-feedback-form').onsubmit = event => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -843,14 +841,16 @@ profile.onsubmit = event => {
   });
 };
 async function logoutAccount() {
-  if (!session) return;
-  const token = session.accessToken;
-  signOut();
-  status.textContent = 'Signed out of this page.';
+  const current = session || await remembered?.read().catch(() => null);
+  if (!current) return;
+  const token = current.accessToken;
+  await remembered?.clear(current);
+  signOut(false);
+  status.textContent = 'Signed out of Amuslate.';
   try {
     await auth('logout?scope=local', {}, token);
   } catch {
-    status.textContent = 'Signed out of this page. The account service could not confirm sign-out.';
+    status.textContent = 'Signed out of Amuslate. The account service could not confirm sign-out.';
   }
 }
 byId('logout').onclick = () => task(logoutAccount);
@@ -922,8 +922,12 @@ try {
   config = await (await fetch('assets/preview-services.json', { cache: 'no-store' })).json();
   if (config && new URL(config.origin).origin === config.origin && config.origin.startsWith('https://') &&
       /^sb_publishable_[A-Za-z0-9_-]+$/.test(config.key)) {
+    if (config.inviteOnly) remembered = browserSession(config, () => session, () => {
+      signOut(false);
+      location.reload();
+    });
     client = new AmuslateOnlineClient({ projectOrigin: config.origin, publishableKey: config.key,
-      getSession: () => session, fetch: fetchWithSession, outbox: await IndexedDbMatchOutbox.open() });
+      getSession: () => session, fetch: remembered?.fetch ?? fetchWithSession, outbox: await IndexedDbMatchOutbox.open() });
     credentials.querySelector('[value="signup"]').hidden = Boolean(config.inviteOnly);
     byId('beta-feedback').hidden = !config.inviteOnly;
     if (config.inviteOnly) {
@@ -950,7 +954,7 @@ try {
         channel.onmessage = event => {
           if (event.data !== 'sign-out') return;
           if (busy) {
-            signOut();
+            signOut(false);
             location.reload();
           } else void endBetaSession();
         };
@@ -976,8 +980,14 @@ try {
       byId('send-message').elements.body.readOnly = true;
       byId('message-limit').textContent = 'Choose a quick reply to keep your identity private.';
     }
-    credentials.hidden = false;
-    status.textContent = config.inviteOnly ? 'Sign in with your invited beta account.' : 'Sign in to open your matches.';
+    const grant = await remembered?.read().catch(() => null);
+    if (grant) {
+      status.textContent = 'Restoring your account…';
+      await task(() => openAccount(grant));
+    } else {
+      credentials.hidden = false;
+      status.textContent = config.inviteOnly ? 'Sign in with your invited beta account.' : 'Sign in to open your matches.';
+    }
   } else {
     status.textContent = 'Account services are offline in this preview. Local games are available.';
   }
@@ -985,16 +995,13 @@ try {
   status.textContent = 'Account services are unavailable. Local games are available.';
 }
 
-// Never restore a previous visitor's dashboard from the back-forward cache.
-window.addEventListener('pageshow',event=>{
-  if (event.persisted && config?.inviteOnly) {
-    signOut();
-    status.textContent = 'Sign in with your invited beta account.';
-  }
+// Revalidate after a game or a cached history traversal, including sign-out
+// in another tab while this document was frozen.
+window.addEventListener('pageshow', event => {
+  if (event.persisted && config?.inviteOnly) location.reload();
 });
 
-// Keep the session, badge poller and open board in one document. No auth
-// material goes into history, URLs, or persistent browser storage.
+// Normal navigation keeps the open board and its poller in one document.
 function installNavigation() {
   const routes = new Map();
   const matches = location.pathname;

@@ -26,17 +26,28 @@ def exercise(browser, width):
     page.on("pageerror", lambda err: errors.append(str(err)))
     owner = False
     progress = {}
+    reject_once = False
+    expired = []
     updates = [dict(match_id=str(i),game_id="connect_four",version=i,kind=k,opponent="Beta User 2")
                for i,k in enumerate(["invitation","accepted","move"],1)]
     question = dict(id=1,revision=1,kind="rating",choices=[],activity="welcome",active=True,
                     prompt="How easy was navigation?",token=uid,notice="Private from other testers.",
                     responses=1,shown=1,average=4,percentages={"4":100})
     def api(route):
-        nonlocal owner
+        nonlocal owner, reject_once
         req = route.request
         method = urlsplit(req.url).path.split("/")[-1]
         args = req.post_data_json or {}
         calls.append((method,args))
+        if method=="token" and "refresh_token" in args:
+            assert args["refresh_token"]=="fixture-refresh"
+            route.fulfill(status=200,json=dict(access_token=token,refresh_token="rotated",user=dict(id=uid)),
+                          headers={"Access-Control-Allow-Origin":"*"})
+            return
+        if method=="activate_beta_identity" and reject_once:
+            reject_once = False
+            route.fulfill(status=401,json={},headers={"Access-Control-Allow-Origin":"*"})
+            return
         if method=="token":
             owner = args["email"]=="owner@example.invalid"
         if method=="beta_round1" and args:
@@ -47,7 +58,7 @@ def exercise(browser, width):
             "beta_round1":progress,
             "beta_round1_progress":[dict(label="Beta User 1",active=True,answers=progress)],
             "verify":dict(access_token=token,user=dict(email="tester@example.invalid")), "user":True,
-            "token":dict(access_token=token,user=dict(id=uid,email=args.get("email"))), "logout":True,
+            "token":dict(access_token=token,refresh_token="fixture-refresh",user=dict(id=uid,email=args.get("email"))), "logout":True,
             "activate_beta_identity":"Amuslate Admin" if owner else "Beta User 1",
             "get_my_account":dict(account_id=uid) if owner else None,
             "register_player_account":dict(account_id=uid),"reserve_beta_tester":"Beta User 5",
@@ -236,7 +247,48 @@ def exercise(browser, width):
         find("#beta-feedback textarea").fill("A report")
         find("#beta-feedback button").click()
         expect(find("#beta-feedback-status")).to_contain_text("Thank you")
+        page.goto(origin+"matches.html#account")
+        expect(find("#account-email")).to_have_text("tester@example.invalid")
+        expect(find("#member")).not_to_have_attribute("inert","")
+        reject_once = True
+        page.reload()
+        expect(find("#account-email")).to_have_text("tester@example.invalid")
+        updates.append(dict(match_id="42",game_id="connect_four",version=1,kind="move",opponent="Beta User 2"))
+        other = page.context.new_page()
+        other.route("https://accounts.invalid/**",api)
+        other.goto(origin+"about.html")
+        expect(other.locator("#match-count")).to_have_text("1")
+        other.locator('nav a[href="player.html"]').click()
+        expect(other.locator("#match-count")).to_have_text("1")
+        other.locator('#library a[href$="/chess_game.html"]').click()
+        other.wait_for_url("**/chess_game.html")
+        other.go_back()
+        other.locator("#account-link").click()
+        expect(other.locator("#account-email")).to_have_text("tester@example.invalid")
+        assert sum(k=="token" and "email" in a for k,a in calls)==1
+        assert sum(k=="token" and "refresh_token" in a for k,a in calls)==1
+        # Leave one refresh in flight, then log out the same session from the first tab.
+        other.route("**/auth/v1/token**", lambda route: expired.append(route))
+        reject_once = True
+        other.reload(wait_until="commit")
+        for _ in range(80):
+            if expired: break
+            other.wait_for_timeout(50)
+        assert expired
         find("#logout").click()
+        expect(find("#credentials")).to_be_visible()
+        try:
+            expired[0].fulfill(status=200,json=dict(access_token=token,refresh_token="late",user=dict(id=uid)),
+                               headers={"Access-Control-Allow-Origin":"*"})
+        except Exception as err:
+            assert "closed" in str(err) or "Invalid InterceptionId" in str(err)
+
+        expect(other.locator("#credentials")).to_be_visible()
+        other.reload()
+        expect(other.locator("#credentials")).to_be_visible()
+        expect(other.locator("#match-count")).to_be_hidden()
+        other.close()
+        updates.clear()
         page.goto(origin+"matches.html#beta-admin")
         login("tester")
         expect(find("#online-status")).to_contain_text("restricted")
