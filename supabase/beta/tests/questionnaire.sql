@@ -1,11 +1,11 @@
--- Empty beta fixture only. Run before reserving accounts.
 begin;
 do $test$
-declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); bot uuid:=gen_random_uuid(); t uuid; j jsonb;
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); bot uuid; t uuid; j jsonb;
 begin
   insert into auth.users(id,email,email_confirmed_at,is_anonymous) values
-    (a,a||'@example.invalid',now(),false),(b,b||'@example.invalid',now(),false),(bot,bot||'@example.invalid',now(),false);
-  insert into private.beta_roster(number,address) values(10001,a||'@example.invalid'),(10002,b||'@example.invalid'),(-1,bot||'@example.invalid');
+    (a,a||'@example.invalid',now(),false),(b,b||'@example.invalid',now(),false);
+  insert into private.beta_roster(number,address) values(10001,a||'@example.invalid'),(10002,b||'@example.invalid');
+  select account_id into strict bot from private.beta_roster where number=-1;
   insert into private.preview_site_owner(account_id) values(b);
   perform set_config('request.jwt.claim.sub',a::text,true);
   perform public.activate_beta_identity();
