@@ -88,6 +88,10 @@ Preview d19d406a serves 0908642. Replaced the archived Chess outline with a soli
 - Enabled Cloudflare email PIN login on the preview wildcard. Rechecked the two five-email allowlists and kept the root project on Cloudflare login only. [Anonymous checks](https://github.com/mhand82/AmuSlate/actions/runs/49201688018) cover 33 protected routes plus the invitation gate email input. This did not send a PIN.
 - Matched the four unclaimed addresses to the supplied roster. The owner requested fresh links tomorrow due to the one-hour lifetime. The Windows-only launcher uses the existing invitation script and a local encrypted roster. Its dry run checked all four entries and verified public registration remains disabled. No real tester link was generated or sent.
 
+## Batch 3 · Website-only changes
+
+- **Game library scrolling — implemented and tested.** Preview fa9ddf25 serves db21f54. All games shows the full 29-game catalog grouped under Grid & strategy (9), Cards, tiles & dice (15) and Daily puzzles (5). Each filter shows every matching entry. Favorites keeps the same headings and hides empty groups. The previous page index is ignored. Verified the category counts and no horizontal overflow in Chrome. Automated browser tests cover more than six favorites on phone and desktop. Console navigation, console tour and game exports are unchanged.
+
 ## Remaining release gates
 
 Use [the invitation draft](beta-tester-invitation.md) individually. Generate the first private link when its recipient is available and confirm email PIN delivery, redemption and sign-in before distributing the remaining three. Verify the flow on actual mobile devices. The owner distributes all invitations.
