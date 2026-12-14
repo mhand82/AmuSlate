@@ -4,6 +4,7 @@ try {
   const config = await (await fetch('assets/preview-services.json',{cache:'no-store'})).json();
   if (config?.inviteOnly) {
     link.hidden = false;
+    document.getElementById('account-link').hidden = false;
     const exit = document.getElementById('beta-signout');
     exit.hidden = false;
     exit.addEventListener('click', async event => {

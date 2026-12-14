@@ -32,7 +32,23 @@ function clearMatch(retainComposer = false) {
   byId('disc-seats').textContent = '';
 }
 
+function showAccountView() {
+  const account = location.hash === '#account';
+  document.body.classList.toggle('account-view', account);
+  byId('matches-title').textContent = account ? 'My account' : 'Online matches';
+  document.title = byId('matches-title').textContent + ' | Amuslate';
+  byId('account-details').hidden = !account;
+  byId('account-help').hidden = !account || Boolean(session);
+  const online = byId('matches-link'), personal = byId('account-link');
+  (account ? online : personal).removeAttribute('aria-current');
+  (account ? personal : online).setAttribute('aria-current', 'page');
+}
+
 function signOut() {
+  byId('account-email').textContent = '';
+  byId('account-type').textContent = '';
+  byId('account-dashboard').hidden = true;
+  byId('account-help').hidden = !config?.inviteOnly || location.hash !== '#account';
   beta?.reset();
   beta = null;
   resumed = false;
@@ -512,6 +528,10 @@ async function loadCatalog() {
   const games = availability.status === 'retry' ? null : accepted(availability);
   byId('owner-catalog').hidden = !Array.isArray(games);
   beta?.owner(Array.isArray(games));
+  if (beta) {
+    byId('account-type').textContent = Array.isArray(games) ? 'Site owner' : 'Beta player';
+    byId('account-dashboard').hidden = !Array.isArray(games);
+  }
   for (const game of games ?? []) {
     const button = document.createElement('button');
     button.textContent = (game.active ? 'Close ' : 'Open ') + game.title + ' to new matches';
@@ -621,6 +641,8 @@ credentials.onsubmit = event => {
           !byId('beta-feedback').open && byId('beta-admin').hidden);
         byId('beta-account').hidden = false;
         byId('beta-identity').textContent = label;
+        byId('account-email').textContent = data.user.email || 'Unavailable';
+        byId('account-help').hidden = true;
         byId('member').hidden = false;
       } catch (error) {
         signOut();
@@ -889,6 +911,22 @@ try {
     byId('beta-feedback').hidden = !config.inviteOnly;
     if (config.inviteOnly) {
       document.body.classList.add('beta-online');
+      byId('matches-link').href = '#online';
+      byId('account-link').href = '#account';
+      showAccountView();
+      window.addEventListener('hashchange', () => {
+        showAccountView();
+        if (['#online','#account'].includes(location.hash)) window.scrollTo(0,0);
+      });
+      const admin = document.querySelector('.admin-nav');
+      admin.addEventListener('click', () => {
+        if (admin.hidden) return;
+        history.replaceState(null, '', '#beta-admin');
+        showAccountView();
+      });
+      byId('account-dashboard').onclick = () => {
+        if (!admin.hidden) admin.click();
+      };
       if ('BroadcastChannel' in window) {
         const channel = new BroadcastChannel('amuslate-beta-exit');
         channel.onmessage = event => {

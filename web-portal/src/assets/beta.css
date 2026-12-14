@@ -42,3 +42,10 @@ dialog.beta-panel { width:min(30rem,94vw); max-height:90dvh; overflow:auto }
 .beta-online #member #online-board button:disabled { cursor:default }
 .beta-online #beta-feedback[open] summary { border-bottom:1px solid }
 .beta-online #beta-account { margin-top:1.5rem }
+
+.account-view #online-games, .account-view #owner-catalog, .account-view #beta-admin { display:none }
+#account-details dl { display:grid; gap:.25rem; margin:1rem 0 }
+#account-details dt { font-weight:700 }
+#account-details dd { margin:0 0 .75rem; overflow-wrap:anywhere }
+#account-details a { display:inline-block; padding-block:.7rem }
+#account-help { max-width:52ch }

@@ -38,7 +38,7 @@ def exercise(browser, width):
             owner = args["email"]=="owner@example.invalid"
         answers = {
             "verify":dict(access_token=token,user=dict(email="tester@example.invalid")), "user":True,
-            "token":dict(access_token=token,user=dict(id=uid)), "logout":True,
+            "token":dict(access_token=token,user=dict(id=uid,email=args.get("email"))), "logout":True,
             "activate_beta_identity":"Amuslate Admin" if owner else "Beta User 1",
             "get_my_account":dict(account_id=uid) if owner else None,
             "register_player_account":dict(account_id=uid),"reserve_beta_tester":"Beta User 5",
@@ -78,7 +78,9 @@ def exercise(browser, width):
         page.goto(origin+"admin.html")
         expect(find(".admin-nav")).to_be_hidden()
         assert "private@example.invalid" not in page.content()
-        page.goto(origin+"matches.html")
+        find("#account-link").click()
+        expect(find("#matches-title")).to_have_text("My account")
+        expect(find("#account-help")).to_be_visible()
         login("tester")
         expect(find(".admin-nav")).to_be_hidden()
         expect(find("#profile")).to_be_hidden()
@@ -88,6 +90,13 @@ def exercise(browser, width):
         find("dialog .primary").click()
         expect(find("dialog")).to_have_count(0)
         assert calls[-1][1]["p_answer"]==["4"] and calls[-1][1]["p_comment"]=="Good"
+        expect(find("#account-email")).to_have_text("tester@example.invalid")
+        expect(find("#account-type")).to_have_text("Beta player")
+        expect(find("#account-dashboard")).to_be_hidden()
+        expect(find("#online-games")).to_be_hidden()
+        fits()
+        find("#matches-link").click()
+        expect(find("#account-email")).to_be_hidden()
         page.once("dialog", lambda dialog: dialog.accept())
         find("#beta-bot").click()
         expect(find("dialog")).to_be_visible()
@@ -134,7 +143,13 @@ def exercise(browser, width):
         expect(find("#online-status")).to_contain_text("restricted")
         expect(find("#beta-admin")).to_be_hidden()
         find("#logout").click()
+        find("#account-link").click()
         login("owner")
+        expect(find(".admin-nav")).to_be_visible()
+        expect(find("#account-type")).to_have_text("Site owner")
+        page.get_by_text("Skip",exact=True).click()
+        expect(find("dialog")).to_have_count(0)
+        find("#account-dashboard").click()
         expect(find("#beta-admin")).to_be_visible()
         fits()
         page.get_by_text("Edit",exact=True).click()
@@ -166,6 +181,7 @@ def exercise(browser, width):
         find("#logout").click()
         expect(find(".admin-nav")).to_be_hidden()
         assert "private@example.invalid" not in page.content()
+        expect(find("#account-email")).to_be_empty()
         page.route("**/cdn-cgi/access/logout", lambda route: route.fulfill(status=200, content_type="text/plain", body="Signed out"))
         page.once("dialog", lambda dialog: dialog.dismiss())
         find("#beta-signout").click()
