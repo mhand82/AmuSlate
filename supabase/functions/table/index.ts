@@ -1,13 +1,15 @@
 import { serve } from "./service.mjs";
+import { tableHeaders } from "./origins.mjs";
 const url = Deno.env.get("SUPABASE_URL")!;
 const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const headers = {
-  "Access-Control-Allow-Origin": Deno.env.get("TABLE_WEB_ORIGIN")!,
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Cache-Control": "no-store",
-};
+const origins = Deno.env.get("TABLE_WEB_ORIGIN");
 Deno.serve(async (req) => {
+  const origin = req.headers.get("Origin");
+  const headers = tableHeaders(origin, origins);
+  // Native clients have no Origin. Every POST still requires verified Auth.
+  if (origin !== null && !headers.has("Access-Control-Allow-Origin")) {
+    return new Response(null, { status: 403, headers });
+  }
   if (req.method === "OPTIONS") return new Response(null, { headers });
   const auth = req.headers.get("Authorization");
   if (req.method !== "POST" || !auth?.startsWith("Bearer "))

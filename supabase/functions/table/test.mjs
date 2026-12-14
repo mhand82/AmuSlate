@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { tableHeaders } from "./origins.mjs";
 
 import { db, one, two, third, rpc } from "./fixture.mjs";
 import { serve } from "./service.mjs";
@@ -63,3 +64,25 @@ for (const game_slug in titles)
     assert.equal((await run(one, "read")).winner, 0);
     await assert.rejects(run(one, "forfeit", 3));
   });
+
+test("CORS permits both protected aliases and isolates every response", () => {
+  const beta = "https://amuslate-beta.amuslate-preview.pages.dev";
+  const stage = "https://multiplayer-stage.amuslate-preview.pages.dev";
+  const header = "Access-Control-Allow-Origin";
+  for (const origin of [beta, stage]) {
+    const headers = tableHeaders(origin);
+    assert.equal(headers.get(header), origin);
+    assert.equal(headers.get("Vary"), "Origin");
+    assert.equal(headers.get("Cache-Control"), "no-store");
+  }
+  for (const origin of [
+    null,
+    "null",
+    beta + ".invalid",
+    "https://other.amuslate-preview.pages.dev",
+  ]) {
+    assert.equal(tableHeaders(origin).get(header), null);
+  }
+  assert.equal(tableHeaders(beta, stage).get(header), null);
+  assert.equal(tableHeaders(stage, beta + ", " + stage).get(header), stage);
+});

@@ -38,7 +38,7 @@ The source of truth for eligibility is the three sections of `web-portal/src/pag
 
 ## Isolated installation
 
-Use a disposable beta project with the existing beta account schema through migration 12. Apply `supabase/beta/13_online_tables.sql` once. Configure the Edge secret `TABLE_WEB_ORIGIN` with the exact HTTPS origin of the private preview. Deploy the `table` function with its directory's Deno imports. Use the project's server-provided service role only inside the function. Keep the existing Cloudflare Access policy in place.
+Use a disposable beta project with the existing beta account schema through migration 12. Apply `supabase/beta/13_online_tables.sql` once. The default browser allowlist includes only the protected amuslate-beta and multiplayer-stage aliases on amuslate-preview.pages.dev. For a different installation, set `TABLE_WEB_ORIGIN` to a comma-separated list of exact HTTPS origins. This replaces the defaults. Deploy the `table` function with its directory's Deno imports. Use the project's server-provided service role only inside the function. Keep the existing Cloudflare Access policy in place.
 
 Set `AMUSLATE_PREVIEW_TABLES=1` alongside the existing invite-only build variables and run `node web-portal/build.mjs`. Disabling that flag and rebuilding removes the new UI without removing saved games. No automatic database changes or deployment are part of the website build.
 
