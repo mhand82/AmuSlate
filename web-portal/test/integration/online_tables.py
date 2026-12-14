@@ -115,6 +115,8 @@ try:
         b.reload()
         expect(b.locator("#haptics-toggle")).to_contain_text("OFF")
         expect(b.locator(".online-tables input[type=checkbox]")).to_be_checked()
+        # The preference loads before the asynchronous list and board requests.
+        expect(b.locator(".table-side")).to_contain_text("Your turn")
         assert b.evaluate("turnAlerts") == ["Your turn · Tic-Tac-Toe"]
         b.locator(".online-tables input[type=checkbox]").uncheck()
         play(b,3)
