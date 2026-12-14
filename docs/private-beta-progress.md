@@ -71,9 +71,15 @@ The staging email provider and shared invitation form now require at least eight
 
 Preview 9305aa21 serves e818b5b. Removed the practice board, practice profile editor, jump link and practice script from the library page. All 29 games remain in the catalog. Checked the footer and started standalone Tic-Tac-Toe from page two on the protected beta. Browser tests cover the library at phone and desktop widths.
 
+## Batch 2 closeout and owner assignment
+
+Assigned the single verified, activated Amuslate Admin roster account to private.preview_site_owner on staging. Read-only authorization tests using authenticated database role and simulated claims confirmed catalog and feedback access for that account and denial for a non-owner. No credentials or invitation links recorded.
+
+Preview 2abc36c7 serves 17699f7. All 29 library entries have decorative SVG artwork. The 13 matching designs from the archived Gemini OS menu cover 14 games including both Mahjong variants. The other 15 have new monochrome artwork. Verified library pagination, SVG rendering and mobile and desktop layouts. Original game exports and URLs are unchanged.
+
 ## Remaining release gates
 
-Owner invitation and activation, actual owner dashboard verification, real-device checks and private tester links remain separate. The rehearsal used confirmed disposable accounts, not hosted invitation redemption. No invitations sent.
+Confirm owner dashboard access in a fresh website session, complete real-device checks and verify tester onboarding before distributing private tester links. The prior disposable-account rehearsal did not exercise a real tester invitation. No tester invitations were sent.
 
 ## Future add-ons
 
