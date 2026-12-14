@@ -100,6 +100,13 @@ Preview d19d406a serves 0908642. Replaced the archived Chess outline with a soli
 
 - **Homepage headline — implemented and tested.** Preview e1e997cb serves 9e011bc. Changed the heading and page title to Game Night Everyday. Removed the website preview label, browser companion label and visible console caption. Verified the local layout and hosted headings. Console artwork remains visible.
 
+## 2026-12-13 • Website invitations and console introduction
+
+- Private preview a7888cb2 serves website revision 5edef47 including the shorter Round 1 checklist and invitation changes from 2b0ba37. The home cards have equal dimensions. The console caption links to About, with space for future Q&A. Sign out of beta is in My account.
+- Staging migration 08 exposes other activated human beta names, supported online games and the signed-in player's match updates. The website offers Connect Four. Bot practice stays separate. No invitation was sent to a tester.
+- The badge counts matches with updates. While Online matches or My account is visible and signed in, the website checks every 20 seconds. Notices show the latest state per match. Viewing a board clears that version in the current session.
+- Tested invitations, acceptance and moves with rolled-back staging fixtures. The browser tests use simulated beta users. Remote console play awaits two consoles.
+
 ## Remaining release gates
 
 Use [the invitation draft](beta-tester-invitation.md) individually. Generate the first private link when its recipient is available and confirm email PIN delivery, redemption and sign-in before distributing the remaining three. Verify the flow on actual mobile devices. The owner distributes all invitations.
