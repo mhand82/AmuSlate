@@ -19,7 +19,8 @@ function captureCheckpoint(schemaVersion, state) {
   if (!validCheckpoint(schemaVersion, state)) return undefined;
   try {
     const json = JSON.stringify(state);
-    if (new TextEncoder().encode(json).length > 16384) return undefined;
+    const limit=schemaVersion===2 && state?.format==='browser-v1'?262000:16384;
+    if (new TextEncoder().encode(json).length > limit) return undefined;
     const payload = JSON.parse(json);
     return validCheckpoint(schemaVersion, payload) ? payload : undefined;
   } catch {
@@ -339,6 +340,10 @@ export class AmuslateOnlineClient {
 
   findUsername(username) {
     return this.#rpc("find_player_by_username", { p_username: username });
+  }
+
+  async listBrowserSaves(accountId) {
+    return this.#rpc("list_my_browser_saves", {}, accountId);
   }
 
   async getMyCloudCheckpoint({ accountId, gameId }) {

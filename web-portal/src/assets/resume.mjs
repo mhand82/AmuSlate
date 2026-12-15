@@ -1,11 +1,18 @@
 import {browserSession} from './browser-session.mjs';
 
+import {AmuslateOnlineClient} from './online-client.mjs';
+import {cloudGame} from './cloud-game.mjs';
+
 async function openSaves() {
   const config=await (await fetch(new URL('./preview-services.json',import.meta.url),{cache:'no-store',signal:AbortSignal.timeout(6000)})).json();
-  let grant;
+  let grant,client;
   if(config?.inviteOnly){
     const session=browserSession(config,()=>grant,()=>location.reload());
     grant=await Promise.race([session.read(),new Promise((_,reject)=>setTimeout(()=>reject(Error('Session unavailable')),6000))]);
+    if(grant?.accountId && navigator.locks && typeof CompressionStream==='function' && typeof DecompressionStream==='function'){
+      client=new AmuslateOnlineClient({projectOrigin:config.origin,publishableKey:config.key,
+        getSession:()=>grant,fetch:session.fetch});
+    }
   }
   const owner=grant?.accountId || 'guest';
   const db=await new Promise((resolve,reject)=>{
@@ -16,7 +23,7 @@ async function openSaves() {
     setTimeout(()=>reject(Error('Storage unavailable')),6000);
     request.onblocked=()=>reject(Error('Storage blocked'));
   });
-  return {db,owner};
+  return {db,owner,client};
 }
 
 function load(db,key){
@@ -35,6 +42,40 @@ export async function attach(game){
   const label=document.getElementById('save-label'), badge=document.getElementById('turn-label');
   const setup=document.querySelector(setups);
   let db,key,revision=0,live=false,dirty=false,stale=false,restoring=false;
+  let cloud,blocked=false,syncing=false,timer,backoff=5000;
+  function blockedSync(){
+    blocked=true;
+    warn('Two saves · Review');
+    label.onclick=()=>location.reload();
+    label.tabIndex=0;
+    label.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')location.reload()};
+  }
+  function queue(delay=180){
+    if(!cloud||blocked||stale||!db)return;
+    clearTimeout(timer);
+    timer=setTimeout(sync,delay);
+  }
+  async function sync(){
+    if(syncing||blocked||stale||!db)return;
+    syncing=true;
+    const start=revision;
+    const result=await cloud.push().catch(()=>'pending');
+    syncing=false;
+    if(stale || !db)return;
+    if(result==='conflict'){blockedSync();return}
+    if(start!==revision||result==='again'){queue();return}
+    if(result==='saved'){
+      label.className='';
+      label.textContent='Cloud saved';
+      label.onclick=null;timer=null;
+      backoff=5000;
+    }else{
+      warn('Device only · Retry');
+      label.onclick=()=>queue(0);
+      queue(backoff);
+      backoff=Math.min(120000,backoff*2);
+    }
+  }
   function warn(message){
     label.textContent=message;
     label.className='save-warning';
@@ -67,10 +108,20 @@ export async function attach(game){
       label.textContent='Saving…';
       previous.onsuccess=()=>{
         if((previous.result?.revision??0)!==expected){conflict();return}
+        if(cloud){
+          data.base=previous.result?.base??0;
+          data.sent=previous.result?.sent??null;
+          data.pending=crypto.randomUUID();
+        }
         store.put(data,key);
       };
       tx.oncomplete=()=>{
-        if(!stale && revision===data.revision){label.className='';label.textContent='Saved on device'}
+        if(!stale && revision===data.revision){
+          if(blocked){blockedSync();return}
+          label.className='';
+          label.textContent=cloud?'Device saved · Syncing':'Saved on device';
+          queue();
+        }
       };
       tx.onabort=()=>{stale=true;warn('Save failed')};
     }catch{warn('Not saved')}
@@ -84,7 +135,17 @@ export async function attach(game){
     const saves=await openSaves();
     db=saves.db;
     key=[saves.owner,game.slug];
-    const data=await load(db,key);
+    let data=await load(db,key);
+    let offline=false;
+    if(saves.client){
+      cloud=cloudGame(db,saves.client,saves.owner,game.slug);
+      label.textContent='Checking cloud…';
+      try{
+        const check=await cloud.pull();
+        data=check.local;
+        blocked=!!check.conflict;
+      }catch{offline=true}
+    }
     label.title=saves.owner==='guest'?'Guest save in this browser':'Saved for your account in this browser';
     if(data){
       revision=data.revision;
@@ -105,6 +166,20 @@ export async function attach(game){
       update();
       label.textContent='Resumed · Saved';
     }else label.textContent='Autosave on';
+    if(cloud){
+      if(blocked)blockedSync();
+      else if(data && (data.pending||data.base===undefined)){
+        label.textContent='Device saved · Syncing';
+        queue(0);
+      }else if(offline)warn('Device only');
+      else label.textContent=data?'Resumed · Cloud':'Cloud save on';
+      addEventListener('online',async()=>{
+        const current=await load(db,key);
+        if(current?.pending||current&&current.base===undefined)queue(0);
+        else if(!current&&offline){label.textContent='Reconnect · Reload';label.onclick=()=>location.reload()}
+      });
+      document.addEventListener('visibilitychange',()=>{if(document.hidden&&revision&&!blocked&&!syncing&&timer)queue(0)});
+    }
     addEventListener('pageshow',async e=>{
       if(e.persisted && (await load(db,key))?.revision>revision)location.reload();
     });
@@ -120,20 +195,20 @@ export async function attach(game){
   }
   document.addEventListener('click',event=>{
     if(revision && setup.contains(event.target) && /(?:start|initCheckers)\w*\(/.test(event.target.closest('button')?.getAttribute('onclick')||'') &&
-        !confirm('Start a new game and replace your saved game on this device?')){
+        !confirm('Start a new game and replace your saved game'+(cloud?' on this account?':' on this device?'))){
       event.preventDefault();event.stopImmediatePropagation();
     }
   },true);
   document.addEventListener('click',e=>{
     if(!e.target.closest?.('#save-bar,#game-zoom,[data-return-library]'))changed();
   });
-  document.addEventListener('keydown',e=>{if(e.key.length===1||e.key==='Backspace'||e.key==='Enter')changed()});
+  document.addEventListener('keydown',e=>{if(!e.target.closest?.('#save-bar') && (e.key.length===1||e.key==='Backspace'||e.key==='Enter'))changed()});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&(dirty||game.slug==='sudoku'))save()});
   addEventListener('pagehide',()=>{if(dirty||game.slug==='sudoku')save()});
 }
 
 export async function showSaves(launcher){
-  const {db,owner}=await openSaves();
+  const {db,owner,client}=await openSaves();
   const panel=document.createElement('section');
   panel.className='continue-games';
   launcher.before(panel);
@@ -141,19 +216,36 @@ export async function showSaves(launcher){
   async function refresh(){
     const rows=await Promise.all(links.map(async link=>{
       const slug=link.getAttribute('href').split('/').pop().replace('.html','');
-      return {link,data:await load(db,[owner,slug])};
+      return {link,slug,data:await load(db,[owner,slug])};
     }));
+    let online=false;
+    if(client){
+      const index=await client.listBrowserSaves(owner).catch(()=>null);
+      if(index?.status==='accepted'&&Array.isArray(index.data)){
+        online=true;
+        for(const row of rows){
+          const entry=index.data.find(item=>item.game_id===row.slug);
+          if(row.data && (row.data.pending||row.data.base===undefined)){
+            if(!entry||entry.revision===(row.data.base??0))
+              void cloudGame(db,client,owner,row.slug).push().catch(()=>{});
+            row.conflict=!!entry && entry.revision!==(row.data.base??0);
+          }else if(entry){
+            row.data={version:1,at:Date.parse(entry.updated_at),ended:entry.ended};
+          }
+        }
+      }
+    }
     panel.replaceChildren();
-    const active=rows.filter(r=>r.data?.version===1&&!r.data.ended).sort((a,b)=>b.data.at-a.data.at);
+    const active=rows.filter(r=>r.conflict||(r.data?.version===1&&!r.data.ended)).sort((a,b)=>b.data.at-a.data.at);
     panel.hidden=!active.length;
     if(!active.length)return;
     const title=document.createElement('h2');
-    title.textContent='Continue on this device';
+    title.textContent=online?'Continue playing':'Continue on this device';
     panel.append(title);
-    for(const {link,data} of active){
+    for(const {link,data,conflict} of active){
       const a=document.createElement('a');
       a.href=link.href;
-      a.textContent=link.textContent.trim()+' ›';
+      a.textContent=link.textContent.trim()+(conflict?' · Review saves':'')+' ›';
       a.title='Saved '+new Date(data.at).toLocaleString();
       panel.append(a);
     }
