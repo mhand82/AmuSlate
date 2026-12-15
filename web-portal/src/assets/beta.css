@@ -92,3 +92,35 @@ dialog.beta-panel { width:min(30rem,94vw); max-height:90dvh; overflow:auto }
 .beta-online #member .table-frame .table-grid button.picked { color:white; background:#111 }
 .table-actions { display:flex; flex-wrap:wrap; margin-top:.5rem }
 .online-tables button:not(.table-cell) { min-height:44px }
+
+.table-frame.yt-board { display:block; aspect-ratio:auto; font:500 1rem/1.25 var(--sans); }
+.yt-header, .yt-controls, .yt-tray { display:flex; align-items:center; justify-content:center; gap:2cqw; padding:10px 2cqw; }
+.yt-header { justify-content:space-between; background:#111; color:white; }
+.yt-header strong:last-child { white-space:nowrap; }
+.yt-tray { padding-bottom:0; }
+.yt-controls { flex-wrap:wrap; padding-top:6px; }
+.yt-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); border-top:2px solid; }
+.yt-cards table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:clamp(14px,2.3cqw,17px); }
+.yt-cards table + table { border-left:2px solid; }
+.yt-cards :is(th,td) { text-align:center; border-bottom:1px solid #aaa; padding:0; height:44px; }
+.yt-cards th:first-child { width:53%; text-align:left; padding-left:2cqw; }
+.yt-cards thead, .yt-total { background:#eee; font-weight:800; }
+.beta-online #member .yt-board button.table-cell {
+  margin:0; padding:0; min-width:0; background:#111; color:white; border:0; font:700 1rem/1.2 var(--sans);
+}
+.beta-online #member .yt-board td button.table-cell { width:100%; }
+.beta-online #member .yt-board button.yt-roll { padding:0 1rem; }
+.beta-online #member .yt-board button.yt-die { width:min(16cqw,74px); background:white; color:#111; opacity:1; }
+.yt-die span { display:grid; grid-template:repeat(3,1fr)/repeat(3,1fr); place-items:center; aspect-ratio:1; padding:9%; border:2px solid; border-radius:18%; font-size:1.5rem; }
+.yt-die[disabled] span { display:flex; justify-content:center; align-items:center; }
+.yt-die[disabled] span:has(i) { display:grid; }
+.yt-die i { width:72%; aspect-ratio:1; background:currentColor; border-radius:50%; }
+.yt-die[aria-pressed=true] span { background:#111; color:white; border-color:#111; }
+.yt-die small { display:block; margin-top:4px; }
+.yt-board button:focus-visible { outline:3px double currentColor; outline-offset:-5px; }
+@container (max-width:580px) {
+  .yt-cards { grid-template-columns:1fr; }
+  .yt-cards table + table { border-left:0; border-top:2px solid; }
+  .yt-header { font-size:14px; }
+  .yt-controls small { text-align:center; width:100%; }
+}

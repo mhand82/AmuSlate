@@ -22,6 +22,81 @@ function outcome(row) {
         : "You lost";
   return row.turn === row.seat ? "Your turn" : "Waiting";
 }
+// Version 1 sends both score columns in seat order, including on waiting turns.
+function drawYahtzee(frame, row, title, play) {
+  const info = row.info?.match(/^Roll (\d)\/3 · Scores (\d+) \/ (\d+)$/);
+  const scores = row.detail?.split(" · ").map((line) =>
+    line.match(/^(.+) (–|\d+)\/(–|\d+)$/),
+  );
+  // Preserve the standard controls if the server changes its display format.
+  if (!info || scores?.length !== 13 || scores.some((s) => !s)) return false;
+  const actions = new Map(row.actions.map((a) => [a.id, a]));
+  const order = [row.seat, 1 - row.seat];
+  const header = el("div", "", "yt-header");
+  header.append(el("strong", title), el("strong", outcome(row)));
+  const tray = el("div", "", "yt-tray");
+  const pips = ["", "5", "19", "159", "1379", "13579", "134679"];
+  for (let i = 0; i < 5; i++) {
+    const cell = row.cells[i] || "";
+    const held = cell.startsWith("[");
+    const value = Number(cell.replace(/[\[\]]/g, ""));
+    const action = actions.get("Hold " + (i + 1));
+    const die = button("", () => play(action.id));
+    die.className = "table-cell yt-die";
+    die.disabled = !action;
+    die.setAttribute("aria-pressed", String(held));
+    die.setAttribute("aria-label", "Die " + (i + 1) + ", " + (value || "unrolled"));
+    const face = el("span", value ? "" : "?");
+    for (const point of pips[value]) {
+      const dot = el("i");
+      dot.style.gridArea = Math.ceil(point / 3) + " / " + ((point - 1) % 3 + 1);
+      face.append(dot);
+    }
+    die.append(face, el("small", held ? "Held" : action ? "Hold" : ""));
+    tray.append(die);
+  }
+  const controls = el("div", "", "yt-controls");
+  controls.append(el("strong", "Roll " + info[1] + "/3"));
+  if (actions.has("Roll")) {
+    const roll = button(+info[1] ? "Roll again" : "Roll dice", () => play("Roll"));
+    roll.className = "table-cell yt-roll";
+    controls.append(roll);
+  }
+  if (row.actions.length && +info[1])
+    controls.append(el("small", +info[1] < 3 ? "Tap dice to hold or release, or choose a score." : "Choose a score."));
+  frame.append(header, tray, controls);
+  const cards = el("div", "", "yt-cards");
+  for (const [section, rows] of [["Upper", scores.slice(0, 6)], ["Lower", scores.slice(6)]]) {
+    const table = el("table");
+    const labels = table.createTHead().insertRow();
+    for (const label of [section, "You", "Rival"]) labels.append(el("th", label));
+    const body = table.createTBody();
+    for (const [, name, first, second] of rows) {
+      const tr = body.insertRow();
+      tr.append(el("th", name));
+      for (const seat of order) {
+        const td = tr.insertCell();
+        const action = seat === row.seat && row.actions.find((a) => a.id.startsWith(name + " +"));
+        if (action) {
+          const pick = button(action.id.slice(name.length + 1), () => play(action.id));
+          pick.className = "table-cell";
+          pick.setAttribute("aria-label", action.id);
+          td.append(pick);
+        } else td.textContent = [first, second][seat];
+      }
+    }
+    if (section === "Upper") {
+      const total = body.insertRow();
+      total.append(el("th", "Total score"));
+      for (const seat of order) total.insertCell().textContent = info[2 + seat];
+      total.className = "yt-total";
+    }
+    cards.append(table);
+  }
+  frame.append(cards);
+  frame.classList.add("yt-board");
+  return true;
+}
 export function drawTable(root, row, title, play) {
   const frame = el("div", "", "table-frame"),
     side = el("div", "", "table-side"),
@@ -30,6 +105,10 @@ export function drawTable(root, row, title, play) {
   const { width, cells = [], seat, game_slug: g } = row;
   frame.dataset.game = g;
   frame.dataset.version = row.version;
+  if (g === "yahtzee" && drawYahtzee(frame, row, title, play)) {
+    root.replaceChildren(frame);
+    return;
+  }
   side.append(
     el("strong", title),
     el("div", (seat ? "Second" : "First") + " · " + outcome(row)),
@@ -179,6 +258,8 @@ export function createTables(config, session, transport, isBusy) {
     } catch {}
   };
   arena.hidden = true;
+  arena.tabIndex = -1;
+  arena.setAttribute("role", "region");
   arena.append(
     screen,
     button("Close board", close),
@@ -220,6 +301,7 @@ export function createTables(config, session, transport, isBusy) {
   async function open(row, token) {
     const data = await call({ action: "read", id: row.id });
     if (!alive || token !== serial || current !== row.id) return;
+    const entering = !snapshot;
     snapshot = data;
     try {
       sessionStorage.setItem(scope + "open", row.id);
@@ -232,6 +314,11 @@ export function createTables(config, session, transport, isBusy) {
     );
     arena.lastElementChild.hidden = data.status !== "active";
     arena.hidden = false;
+    arena.setAttribute("aria-label", titles[data.game_slug] + " match · " + outcome(data));
+    if (entering) {
+      arena.focus({ preventScroll: true });
+      arena.scrollIntoView({ block: "start" });
+    }
   }
   async function refresh(updates = []) {
     if (busy) return game.options.length > 1;
@@ -270,9 +357,7 @@ export function createTables(config, session, transport, isBusy) {
             button(row.status === "active" ? "Resume" : "View result", () => {
               current = row.id;
               snapshot = null;
-              void refresh().then(() =>
-                arena.scrollIntoView({ block: "nearest" }),
-              );
+              void refresh();
             }),
           );
           if (row.status === "active" && row.turn === row.seat)
