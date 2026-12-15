@@ -13,7 +13,7 @@ if(recovery) {
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 
 async function start() {
-  const response = await fetch('assets/preview-services.json', { cache: 'no-store' });
+  const response = await fetch('assets/preview-services.json', { cache: 'no-store',signal:AbortSignal.timeout(10000) });
   const config = await response.json();
   if (!config?.inviteOnly || new URL(config.origin).origin !== config.origin ||
       !config.origin.startsWith('https://') || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.key)) {
@@ -21,7 +21,7 @@ async function start() {
     return;
   }
   if (!/^[A-Za-z0-9_-]{32,128}$/.test(tokenHash ?? '')) {
-    status.textContent = 'Open the full private link you received.';
+    status.textContent = 'The private link is missing or incomplete. After entering your Cloudflare PIN, reopen the full link from your email in this same browser. You should see a password field here.';
     return;
   }
 
@@ -37,6 +37,7 @@ async function start() {
 
   status.textContent = 'Choose a password for your beta account.';
   form.hidden = false;
+  form.elements.password.focus();
   form.onsubmit = async event => {
     event.preventDefault();
     if (form.inert) return;
@@ -108,4 +109,15 @@ async function start() {
   };
 }
 
-start().catch(() => { status.textContent = 'The beta account service is unavailable.'; });
+async function showSetup(){
+  try {await start()}
+  catch {
+    status.textContent='Could not load the password form. Check your connection and try again. ';
+    const retry=document.createElement('button');
+    retry.type='button';
+    retry.textContent='Try again';
+    retry.onclick=()=>{status.textContent='Loading…';void showSetup()};
+    status.append(retry);
+  }
+}
+void showSetup();

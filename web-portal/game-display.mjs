@@ -1,3 +1,4 @@
+import { checkpoints } from './checkpoints.mjs';
 import { posix } from 'node:path';
 
 // Only generated documents are adapted. Keep the native setup and cancel paths.
@@ -10,12 +11,12 @@ export function gameDisplay(html, path) {
   const quit = /onclick="[^"]*closeModal\('(?:modal-quit|quitModal|quit-modal)'\);\s*(?:AmuslateShell\.)?openModal\('(?:modal-setup|setupModal|setup-modal)'\);?">[^<]+/g;
   if (html.match(quit)?.length !== 1) throw Error('Unknown quit flow in ' + path);
   const family = path.includes('/group-1/') ? 'strategy' : path.includes('/card-tile-dice/') ? 'cards' : 'daily';
-  return html.replace(quit, `data-return-library onclick="location.assign('${library}')">Quit to library`)
+  return checkpoints(html,path,posix.relative(posix.dirname(path),'assets')+'/').replace(quit, `data-return-library onclick="location.assign('${library}')">Quit to library`)
     .replace(/(id="(?:modal-quit|quitModal|quit-modal)"[\s\S]*?)(?:<p>[^<]*<\/p>|<div>[^<]*return to setup\?<\/div>)/i,
-      '$1<p>End this game and return to the game library?</p>')
+      '$1<p>Return to the library? You can continue a saved game on this device.</p>')
     .replace('</head>', '<style>' + styles + '</style></head>')
     .replace(/<body\b/, '<body data-game="' + family + '"')
-    .replace('</body>', `<button id="game-zoom" type="button" aria-pressed="false">Enlarge</button>
+    .replace('</body>', `<div id="save-bar"><a href="${library}">‹ Library</a><strong id="turn-label" hidden></strong><span role="status" id="save-label">Opening…</span></div><button id="game-zoom" type="button" aria-pressed="false">Enlarge</button>
       <script>(${fit.toString()})();</script></body>`);
 }
 
@@ -34,7 +35,7 @@ function fit() {
     const side = compact && innerWidth >= innerHeight * 5 / 3 + 100;
     body.classList.toggle('side', side);
     const scale = Math.min((innerWidth - (side ? 100 : 0)) / width,
-      (innerHeight - (compact && !side ? 46 : 0)) / height, 2);
+      (innerHeight - 48) / height, 2);
     body.style.setProperty('--fit', scale);
     body.style.setProperty('--detail', Math.max(1.25, scale * 1.5));
   }
@@ -74,6 +75,19 @@ const styles = `
 .track-grid .t-sq { height:auto; aspect-ratio:1; font-size:11px }
 .rail-btn, .main-body .btn { font-size:12px }
 #game-zoom { display:none }
+#save-bar {position:fixed;bottom:0;left:0;right:0;height:44px;background:#fff;display:flex;gap:12px;align-items:center;justify-content:center;font:600 14px system-ui;z-index:495;border-top:2px solid #181818}
+#save-bar a {color:#151515;padding:9px 3px}
+#turn-label {background:#141414;color:white;padding:6px 12px;border-radius:6px;text-transform:uppercase}
+#save-label {font-weight:500}
+#save-label.save-warning {font-weight:800;text-decoration:underline}
+body:has(.modal-backdrop:is(.active,.open)) #save-bar {display:none}
+body:not(:has(.modal-backdrop:is(.active,.open))) {padding-bottom:48px!important;box-sizing:border-box}
+@media(max-width:799px),(max-height:479px){
+ #save-bar {right:80px;gap:6px;font-size:12px}
+ #turn-label {padding:5px}
+ #save-label {max-width:78px;text-align:center}
+}
+@media(max-width:365px){#save-bar {font-size:11px;gap:3px} #save-label{max-width:60px}}
 body:not(:has(.modal-backdrop:is(.active,.open))) {
   overflow:hidden; align-items:center; justify-content:center;
 }

@@ -60,6 +60,7 @@ async function restoreHeader(config) {
     grant = null;
     count.hidden = admin.hidden = true;
     count.textContent = '';
+    document.getElementById('account-link').classList.remove('signed-in');
   }
   const shared = browserSession(config, () => grant, () => {
     reset();
@@ -82,6 +83,19 @@ async function restoreHeader(config) {
         return;
       }
       if (result.status !== 'accepted' || !Array.isArray(result.data?.updates)) return;
+      document.getElementById('account-link').classList.add('signed-in');
+      const hero=document.querySelector('.hero-copy');
+      try{
+        const last=localStorage.getItem('amuslate-tables/'+grant.accountId+'/open');
+        if(!last)hero?.querySelector('.resume-online')?.remove();
+        if(hero && last && !hero.querySelector('.resume-online')){
+          const resume=document.createElement('a');
+          resume.href='matches.html#continue';
+          resume.className='button resume-online';
+          resume.textContent='Continue online match';
+          hero.querySelector('p').after(resume);
+        }
+      }catch{}
       const size = result.data.updates.length;
       count.hidden = !size;
       count.textContent = size ? String(size) : '';

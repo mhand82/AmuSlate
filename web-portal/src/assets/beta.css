@@ -194,3 +194,10 @@ body.beta-online:has(.game-page:not([hidden])) :is(.portal-intro,#online-games,.
 .game-page>details ol {max-height:10rem;overflow:auto}
 .game-page>details:has(+div .library-game):not([open]) {display:none}
 .game-page:has(.library-game) {max-width:1180px;padding:8px!important}
+#account-link.signed-in::after {content:'✓ Signed in';font:700 11px system-ui;display:inline-block;margin-left:6px;padding:3px 6px;border-radius:6px;color:#fff;background:#175d40}
+[data-match].my-turn strong {border-left:5px solid currentColor;padding-left:8px;font-weight:800}
+.resume-online {margin:0 8px 8px 0}
+.continue-games {margin:16px 0 24px}
+.continue-games h2 {font-size:18px;margin:0 0 10px}
+.continue-games a {display:inline-block;border:2px solid #181818;background:#181818;color:white;padding:10px 14px;margin:0 8px 8px 0;border-radius:8px;font-weight:700;text-decoration:none}
+.continue-games a:hover,.continue-games a:focus-visible {background:white;color:#181818}

@@ -783,7 +783,7 @@
       `${cfg.diff.toUpperCase()} • ${cfg.time === 0 ? '∞ TIME' : (cfg.time / 60) + 'M'}`;
     if (timerId) clearInterval(timerId);
     timerId = setInterval(() => {
-      if (document.querySelector('.modal-backdrop.active')) return;
+      if (document.hidden || document.querySelector('.modal-backdrop.active')) return;
       elapsed++;
       updateHud();
       if (cfg.time > 0 && elapsed >= cfg.time) {

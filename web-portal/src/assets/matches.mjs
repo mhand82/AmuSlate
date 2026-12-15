@@ -80,6 +80,7 @@ function signOut(expired = true) {
   byId('beta-inbox-items').replaceChildren();
   byId('beta-inbox').hidden = true;
   byId('beta-inbox-older').hidden = true;
+  byId('account-link').classList.remove('signed-in');
   session = null;
   credentials.reset();
   profile.reset();
@@ -160,9 +161,9 @@ function messageReceipt(matchId, value) {
 function previousMatch(id) {
   const key = 'amuslate-last-match/' + session.accountId;
   try {
-    if (id === null) sessionStorage.removeItem(key);
-    else if (id) sessionStorage.setItem(key, id);
-    return sessionStorage.getItem(key);
+    if (id === null) localStorage.removeItem(key);
+    else if (id) localStorage.setItem(key, id);
+    return localStorage.getItem(key);
   } catch { return null; }
 }
 
@@ -687,6 +688,7 @@ credentials.onsubmit = event => {
 async function openAccount(grant) {
     const restored = Boolean(grant.loginId);
     session = grant;
+    byId('account-link').classList.add('signed-in');
     credentials.hidden = true;
     byId('member').hidden = false;
     profile.hidden = true;

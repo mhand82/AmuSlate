@@ -339,8 +339,8 @@ export function createTables(config, session, transport, isBusy) {
     snapshot,
     seen = new Set();
   try {
-    if (!location.hash || location.hash.startsWith("#play-"))
-      current = sessionStorage.getItem(scope + "open");
+    if (!location.hash || location.hash.startsWith("#play-") || location.hash==="#continue")
+      current = localStorage.getItem(scope + "open");
     alerts.checked = localStorage.getItem(scope + "alerts") === "on";
   } catch {}
   alerts.onchange = async () => {
@@ -364,6 +364,7 @@ export function createTables(config, session, transport, isBusy) {
         history.replaceState(null, "", "#online");
       document.title = "Online matches | Amuslate";
     }
+    const leaving = current;
     current = null;
     snapshot = null;
     arena.hidden = true;
@@ -379,7 +380,7 @@ export function createTables(config, session, transport, isBusy) {
       window.scrollTo(0, 0);
     }
     try {
-      sessionStorage.removeItem(scope + "open");
+      if(leaving && localStorage.getItem(scope+"open")===leaving) localStorage.removeItem(scope + "open");
     } catch {}
   };
   arena.hidden = true;
@@ -461,7 +462,8 @@ export function createTables(config, session, transport, isBusy) {
     data.last_message = row.last_message;
     snapshot = data;
     try {
-      sessionStorage.setItem(scope + "open", row.id);
+      if(data.status==="active") localStorage.setItem(scope + "open", row.id);
+      else if(localStorage.getItem(scope+"open")===row.id) localStorage.removeItem(scope+"open");
     } catch {}
     chat.hidden = !!data.bot;
     transcript.replaceChildren(
@@ -512,6 +514,7 @@ export function createTables(config, session, transport, isBusy) {
         const item = el("div"),
           name = titles[row.game_slug];
         item.dataset.match = row.id;
+        if(row.status==='active' && row.turn===row.seat)item.classList.add('my-turn');
         item.append(
           el(
             "strong",

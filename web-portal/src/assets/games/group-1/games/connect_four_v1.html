@@ -101,7 +101,7 @@ html, body {
 .c4-board { display: grid; border: 3px solid var(--ink-dark); background: var(--ink-light); padding: 4px; gap: 4px; }
 .c4-cell { background: var(--ink-white); border: 2px solid var(--ink-dark); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; font-weight: 900; }
 .c4-cell.p1 { background: var(--ink-dark); color: var(--ink-white); }
-.c4-cell.p2 { background: var(--ink-light); box-shadow: inset 0 0 0 3px var(--ink-dark); }
+.c4-cell.p2 { background: var(--ink-light); box-shadow: inset 0 0 0 4px var(--ink-dark), inset 0 0 0 7px white; }
 .c4-cell.win { outline: 3px dashed var(--ink-dark); outline-offset: 1px; }
 
 .c4-column { display: grid; grid-template-rows: repeat(var(--rows), 1fr); gap: 4px; background: none; border: 0; cursor: pointer; }
@@ -292,8 +292,25 @@ function aiC4(){
       if(w){ dropCol(c,true); return; }
     }
   }
-  valid.sort((a,b)=>Math.abs(a-c4Cols/2)-Math.abs(b-c4Cols/2));
-  dropCol(valid[0],true);
+  // Avoid enabling a win one row up or an open-ended fork on the next move.
+  function simulate(col,player,score){
+    let row=c4Rows-1;
+    while(row>=0&&c4Grid[row][col]) row--;
+    if(row<0)return 0;
+    c4Grid[row][col]=player;
+    try {return score()} finally {c4Grid[row][col]=0}
+  }
+  const threats=player=>valid.reduce((n,c)=>n+simulate(c,player,()=>Number(!!checkWin(c4Grid,player))),0);
+  function value(col){
+    return simulate(col,2,()=>{
+      const danger=threats(1);
+      const pressure=threats(2);
+      const forks=valid.reduce((n,c)=>n+simulate(c,1,()=>Number(threats(1)>=2 && !threats(2))),0);
+      return -10000*danger+1000*(pressure>=2)-100*forks+10*pressure-Math.abs(col-(c4Cols-1)/2);
+    });
+  }
+  const scores=valid.map(value);
+  dropCol(valid[scores.indexOf(Math.max(...scores))],true);
 }
 function undoC4(){
   AmuslateShell.closeModal('undoModal');
