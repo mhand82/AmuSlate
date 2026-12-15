@@ -558,7 +558,7 @@ async function loadOwnerControls() {
   return devices;
 }
 
-async function loadCatalog() {
+async function loadCatalog(selectedId = byId('catalog-game')?.value ?? 'connect_four') {
   const catalog = byId('catalog-controls');
   catalog.replaceChildren();
   const availability = await client.catalogControls();
@@ -569,20 +569,37 @@ async function loadCatalog() {
     byId('account-type').textContent = Array.isArray(games) ? 'Site owner' : 'Beta player';
     byId('account-dashboard').hidden = !Array.isArray(games);
   }
-  for (const game of games ?? []) {
-    const button = document.createElement('button');
-    button.textContent = (game.active ? 'Close ' : 'Open ') + game.title + ' to new matches';
-    button.onclick = () => task(async () => {
-      const result = await client.setCatalogActive(game.id, !game.active);
-      if (!['retry','access-denied'].includes(result.status)) accepted(result);
-      const current = (await loadCatalog())?.find(row => row.id === game.id);
-      if (tables) await lobby?.refresh();
-      if (result.status === 'access-denied') accepted(result);
-      status.textContent = !current ? 'Refresh consoles to check catalog availability.' :
-        current.active ? game.title + ' is open to new matches.' : game.title + ' is closed to new matches.';
-    });
-    catalog.append(button);
+  if (!games?.length) return games;
+  const label = document.createElement('label');
+  label.textContent = 'Manage game';
+  const picker = document.createElement('select');
+  picker.id = 'catalog-game';
+  label.htmlFor = picker.id;
+  for (const game of games) {
+    picker.add(new Option(game.title + (game.active ? ' · Open' : ' · Closed'), game.id));
   }
+  if (games.some(game => game.id === selectedId)) picker.value = selectedId;
+  const button = document.createElement('button');
+  button.type = 'button';
+  const selected = () => games[picker.selectedIndex];
+  function updateButton() {
+    const game = selected();
+    button.textContent = (game.active ? 'Close ' : 'Open ') + game.title + ' to new matches';
+  }
+  picker.onchange = updateButton;
+  updateButton();
+  button.onclick = () => task(async () => {
+    const game = selected();
+    const result = await client.setCatalogActive(game.id, !game.active);
+    if (!['retry','access-denied'].includes(result.status)) accepted(result);
+    const current = (await loadCatalog(game.id))?.find(row => row.id === game.id);
+    if (tables) await lobby?.refresh();
+    if (result.status === 'access-denied') accepted(result);
+    status.textContent = !current ? 'Refresh consoles to check catalog availability.' :
+      current.active ? game.title + ' is open to new matches.' : game.title + ' is closed to new matches.';
+    return byId('catalog-game');
+  });
+  catalog.append(label, picker, button);
   return games;
 }
 
