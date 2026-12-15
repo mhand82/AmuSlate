@@ -148,11 +148,23 @@ function invitationControls(card, tester, client, accepted) {
 
   async function change(action) {
     if (controls.inert) return;
+    if (['send','resend','deactivate','reset'].includes(action) &&
+        !confirm(({send:'Send verification if needed, then a 48-hour invitation to ',resend:'Invalidate the old link and send a new invitation to ',deactivate:'Disable sign-in and remove beta access for ',reset:'Request a password reset email for '})[action]+tester.address+'?')) return;
     if (['regenerate','revoke'].includes(action) &&
         !confirm((action==='revoke'?'Revoke':'Replace')+' the invitation for '+tester.address+'? The previous link will stop working.')) return;
     controls.inert=true;
     note.textContent='Updating invitation…';
     try {
+      if(action==='reset'){
+        const response=await fetch(client.origin+'/functions/v1/beta-access',{
+          method:'POST',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(12000),
+          headers:{apikey:client.publishableKey,'Content-Type':'application/json'},
+          body:JSON.stringify({action:'request',email:tester.address})
+        });
+        if(response.status!==202)throw Error();
+        note.textContent='Password reset requested. Check Password resets for pending requests.';
+        return;
+      }
       const data=accepted(await client.round1Invitations(action,tester));
       if (card.isConnected) display(data);
     } catch {
@@ -168,9 +180,28 @@ function invitationControls(card, tester, client, accepted) {
     const date=expires && new Date(expires);
     controls.replaceChildren(el('p',status+(date?' · '+(status==='Pending'?'Expires ':'Original expiry ')+date.toLocaleString():'')));
     note.textContent='';
-    if (status==='Activated') return;
+    if (['Removing access','Deactivated'].includes(status)) return;
+    if (status==='Activated') {
+      controls.append(button('Send password reset',()=>change('reset')),button('Deactivate tester',()=>change('deactivate')));
+      return;
+    }
+    const cancel=()=>change('revoke');
+    if (['Queued','Verifying','Sending','Review'].includes(status)) {
+      note.textContent=({Queued:'Waiting for the next delivery check.',Verifying:'Waiting for the tester to verify their email. The 48-hour window has not started.',Sending:'Sending invitation…',Review:'Delivery uncertain. Check before resending.'})[status];
+      if(status==='Review')controls.append(button('Resend invite',()=>change('resend')));
+      controls.append(button('Cancel invite',cancel));
+      return;
+    }
+    if(status==='Not issued'||status==='Revoked') controls.append(button('Send invite',()=>change('send')));
+    if(status==='Expired'||status==='Pending')controls.append(button('Resend invite',()=>change('resend')));
+    if(status==='Pending'){
+      if(['Delivered','Accepted'].includes(row.delivery))note.textContent='Email · '+row.delivery;
+      controls.append(button('Cancel invite',cancel));
+    }
     if (status!=='Pending') {
-      controls.append(button('Generate invitation',()=>change('generate')));
+      const manual=el('details');
+      manual.append(el('summary','Manual delivery'),el('p','Only use this if site access is already set up.'),button('Generate invitation',()=>change('generate')));
+      controls.append(manual);
       return;
     }
     if (/^v2_[0-9a-f]{64}$/.test(token)) {
@@ -220,8 +251,7 @@ function invitationControls(card, tester, client, accepted) {
     } else {
       note.textContent='Regenerate to get a new link. The previous link will stop working.';
     }
-    controls.append(button('Regenerate invitation',()=>change('regenerate')),
-      button('Revoke invitation',()=>change('revoke')));
+    controls.append(button('Regenerate invitation',()=>change('regenerate')));
   }
   return display;
 }
@@ -344,7 +374,7 @@ export function betaPortal(client, run, accepted, safe) {
         form.onsubmit = e => {e.preventDefault();run(()=>refresh({p_daily:+daily.value,p_minutes:+interval.value}));};
         body.append(form);
       } else if (view==='Testers') {
-        body.append(el('h3','Round 1 invitations'),el('p','Links last 48 hours. Send from your own email app. Cloudflare Access still applies.'));
+        body.append(el('h3','Round 1 invitations'),el('p','Send invite sets up site access and requests email verification if needed. The invitation lasts 48 hours from issue. Select Refresh for updates.'));
         const cards=[];
         const reserve = el('form',null,'beta-editor');
         const email = field(reserve,'Tester email','input');
@@ -363,8 +393,26 @@ export function betaPortal(client, run, accepted, safe) {
         for (const r of data.roster ?? []) {
           const card = el('article');
           card.append(el('strong',r.label),el('p',r.address));
-          if (r.number>=1 && r.number<=4) cards.push(invitationControls(card,r,client,accepted));
+          if (r.number>=1) cards.push(invitationControls(card,r,client,accepted));
           else card.append(el('small',r.number===-1?'AI controlled':r.account_id?'Activated':'Reserved'));
+          if(r.number>0){
+            const detail=el('div');
+            card.append(button('View progress',()=>{
+              detail.replaceChildren();
+              ownerProgress(detail,{roundOneProgress:async()=>{
+                const result=await client.roundOneProgress();
+                return {...result,data:result.data?.filter(t=>t.label===r.label)};
+              }});
+            }),button('View feedback',()=>{
+              const items=[...reports,...data.responses.filter(x=>['skip','later'].includes(x.decision))].filter(x=>x.label===r.label);
+              detail.replaceChildren(el('h4',items.length?'Feedback and prompt history':'No feedback yet.'));
+              for(const item of items){
+                const heading=item.category??history.get(item.id+'/'+item.revision)?.prompt??'Feedback';
+                const answer=({skip:'Skipped',later:'Not Now'})[item.decision] || [item.answer?.join(', '),item.comment].filter(Boolean).join(' · ');
+                detail.append(el('strong',heading),el('p',answer),el('small',new Date(item.responded??item.submitted_at).toLocaleString()));
+              }
+            }),detail);
+          }
           body.append(card);
         }
         body.append(reserve);

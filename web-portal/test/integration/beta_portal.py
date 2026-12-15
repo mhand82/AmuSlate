@@ -64,7 +64,7 @@ def exercise(browser, width):
             action=args["p_action"]
             if action!="list":
                 assert args["p_number"]==1 and args["p_address"]=="private@example.invalid"
-            status={"list":"Not issued","revoke":"Revoked"}.get(action,"Pending")
+            status={"list":"Not issued","send":"Queued","revoke":"Revoked"}.get(action,"Pending")
             secret="v2_"+("a" if action=="generate" else "b")*64 if status=="Pending" else None
             route.fulfill(json=dict(token=secret,testers=[dict(number=1,address="private@example.invalid",
                 status=status,expires="2099-01-01T12:00:00Z" if secret else None)]),
@@ -377,6 +377,13 @@ def exercise(browser, width):
         assert any(k=="manage_beta_feedback" and a=={"p_daily":2,"p_minutes":60} for k,a in calls)
         page.get_by_text("Testers",exact=True).click()
         expect(find("#beta-admin")).to_contain_text("private@example.invalid")
+        page.once("dialog",lambda d:d.accept())
+        page.get_by_text("Send invite",exact=True).click()
+        expect(find("#beta-admin")).to_contain_text("Queued")
+        page.once("dialog",lambda d:d.accept())
+        page.get_by_text("Cancel invite",exact=True).click()
+        expect(find("#beta-admin")).to_contain_text("Revoked")
+        page.get_by_text("Manual delivery",exact=True).click()
         page.get_by_text("Generate invitation",exact=True).click()
         expect(find("#beta-admin")).to_contain_text("Pending · Expires")
         page.get_by_label("First name for email").fill("Caleb")
@@ -394,7 +401,7 @@ def exercise(browser, width):
         fits()
         for action in ("Regenerate","Revoke"):
             page.once("dialog", lambda dialog: dialog.accept())
-            page.get_by_text(action+" invitation",exact=True).click()
+            page.get_by_text(action+" invitation" if action=="Regenerate" else "Cancel invite",exact=True).click()
             if action=="Regenerate":
                 expect(page.get_by_text("Open email app",exact=True)).to_have_attribute("href",re.compile("b{64}"))
         expect(find("#beta-admin")).to_contain_text("Revoked")

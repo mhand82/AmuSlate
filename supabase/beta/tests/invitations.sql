@@ -20,10 +20,13 @@ begin
   exception when insufficient_privilege then null; end;
   insert into private.preview_site_owner(account_id) values(owner_id);
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
-  begin perform public.round1_invitations('generate',55,'later@example.invalid'); raise exception 'outside round';
-  exception when invalid_parameter_value then null; end;
+  state:=public.round1_invitations('send',55,'later@example.invalid');
+  if state#>>'{testers,1,status}' is distinct from 'Queued' then raise exception 'not queued'; end if;
+  perform public.round1_invitations('revoke',55,'later@example.invalid');
   begin perform public.round1_invitations('generate',4,'wrong@example.invalid'); raise exception 'wrong address';
-  exception when invalid_parameter_value then null; end;
+  exception when raise_exception then
+    if sqlerrm not in ('reservation_required','already_active') then raise; end if;
+  end;
 
   state:=public.round1_invitations('generate',4,mail);
   first_link:=state->>'token';
@@ -46,6 +49,8 @@ begin
   insert into auth.users(id,email,email_confirmed_at) values(tester,mail,now());
   if public.round1_invitations()#>>'{testers,0,status}' is distinct from 'Activated' then raise exception 'activation'; end if;
   begin perform public.round1_invitations('regenerate',4,mail); raise exception 'active user';
-  exception when invalid_parameter_value then null; end;
+  exception when raise_exception then
+    if sqlerrm not in ('reservation_required','already_active') then raise; end if;
+  end;
 end $$;
 rollback;
