@@ -115,7 +115,7 @@ def assert_console_fit(page, link):
             const compact = innerWidth < 800 || innerHeight < 480;
             const side = compact && innerWidth >= innerHeight * 5/3 + 100;
             const availableWidth = innerWidth - (side ? 100 : 0);
-            const availableHeight = innerHeight - (compact && !side ? 46 : 0);
+            const availableHeight = innerHeight - 48;
             const fit = Math.min(availableWidth / w, availableHeight / h, 2);
             return Math.abs(rect.width - w*fit) < 1 && Math.abs(rect.height - h*fit) < 1
                 && Math.abs(rect.width/w - rect.height/h) < .002
@@ -151,6 +151,7 @@ def main():
         page = browser.new_page(viewport={"width": 390, "height": 844})
         errors = []
         page.on("pageerror", lambda error: errors.append((page.url, str(error))))
+        page.on("dialog", lambda dialog: dialog.accept() if dialog.message.startswith("Start a new game") else dialog.dismiss())
         page.goto(root + "/player.html")
         links = page.locator(".game-shelf a").evaluate_all("(links) => links.map(link => link.href)")
         assert len(links) == len(set(links)) == 29
@@ -174,6 +175,7 @@ def main():
         page.set_viewport_size({"width":320,"height":700})
         for link in links:
             assert page.goto(link).status == 200
+            page.wait_for_function("!document.body.inert")
             assert page.title().strip()
             expect(page.locator("#haptics-toggle,#haptics-btn,#btn-haptic-toggle")).to_be_hidden()
             controls = page.locator(".modal-backdrop:is(.active,.open) button:visible")
@@ -246,7 +248,8 @@ def main():
         expect(toggle).to_have_text("HAPTICS: OFF")
         phone.evaluate("window.AmuslateHaptics.effect(47)")
         assert phone.evaluate("window.lastVibration === undefined")
-        phone.locator("#modal-setup .modal-footer button").last.click()
+        expect(phone.locator("#modal-setup")).to_be_hidden()
+        expect(phone.locator("#save-label")).to_contain_text("Resumed")
         toggle.click()
         expect(toggle).to_have_text("HAPTICS: ON")
         assert phone.evaluate("window.lastVibration") == 18

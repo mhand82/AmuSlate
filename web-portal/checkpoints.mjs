@@ -54,6 +54,11 @@ export function checkpoints(html,path,relative) {
     const draw=${paint};
     let save=()=>{};
     ${paint}=function(...args){const value=draw(...args);save();return value};
+    if(location.protocol==='file:'){
+      document.getElementById('save-label').textContent='Not saved';
+      return;
+    }
+    const previousFocus=document.activeElement;
     document.body.inert=true;
     import('${relative}resume.mjs').then(({attach})=>attach({
       slug:'${slug}', watch:fn=>save=fn,
@@ -66,7 +71,9 @@ export function checkpoints(html,path,relative) {
         ${slug==='wordle_v1'?'renderKeyboard();':''}
         ${restore}
       }
-    })).catch(()=>{document.body.inert=false;document.getElementById('save-label').textContent='Not saved';});
+    })).then(()=>{
+      if(previousFocus?.closest('.modal-backdrop:is(.open,.active)'))previousFocus.focus({preventScroll:true});
+    }).catch(()=>{document.body.inert=false;document.getElementById('save-label').textContent='Not saved';});
   })();
   </script></body>`);
 }

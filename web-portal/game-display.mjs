@@ -16,7 +16,7 @@ export function gameDisplay(html, path) {
       '$1<p>Return to the library? You can continue a saved game on this device.</p>')
     .replace('</head>', '<style>' + styles + '</style></head>')
     .replace(/<body\b/, '<body data-game="' + family + '"')
-    .replace('</body>', `<div id="save-bar"><a href="${library}">‹ Library</a><strong id="turn-label" hidden></strong><span role="status" id="save-label">Opening…</span></div><button id="game-zoom" type="button" aria-pressed="false">Enlarge</button>
+    .replace('</body>', `<div id="save-bar"><a href="${library}">‹ Library</a><strong id="turn-label" hidden></strong><span aria-live="polite" id="save-label">Opening…</span></div><button id="game-zoom" type="button" aria-pressed="false">Enlarge</button>
       <script>(${fit.toString()})();</script></body>`);
 }
 
