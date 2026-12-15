@@ -216,7 +216,7 @@ async function appendLobbyPage() {
         const result = start
           ? await client.submit({ matchId: lobby.match_id, kind: 'start', expectedVersion: lobby.version })
           : await client.acceptInvitation(lobby.match_id);
-        if (result.status === 'accepted') await reconnect(lobby.match_id);
+        if (config.tables && result.status === 'accepted') await reconnect(lobby.match_id);
         else await refreshAfterLobbyAction(result);
       }, true);
       item.append(button);
