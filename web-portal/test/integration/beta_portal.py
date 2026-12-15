@@ -71,6 +71,9 @@ def exercise(browser, width):
                 headers={"Access-Control-Allow-Origin":"*"})
             return
         answers = {
+            "list_my_browser_saves":[],
+            "get_my_cloud_checkpoint":dict(game_id=args.get("p_game_id"),revision=0,
+                state=None,schema_version=None,action_id=None,updated_at=None),
             "beta_reset_inbox":[] if args.get("p_close") else [dict(id=uid,label="Beta User 1",address="private@example.invalid",requested="2026-01-01")],
             "beta_lobby_overview":dict(players=["Beta User 1","Beta User 2","Beta Test Bot","someone@example.invalid"],
                                        games=["connect_four"], updates=updates),
