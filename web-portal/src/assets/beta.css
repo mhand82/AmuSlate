@@ -124,3 +124,60 @@ dialog.beta-panel { width:min(30rem,94vw); max-height:90dvh; overflow:auto }
   .yt-header { font-size:14px; }
   .yt-controls small { text-align:center; width:100%; }
 }
+
+/* A match takes over the page while keeping the signed-in session alive. */
+body.beta-online:has(.game-page:not([hidden])) { background:white; }
+body.beta-online:has(.game-page:not([hidden])) :is(
+  .masthead, .footer, .skip,
+  .portal-intro > :not(#member,#online-status),
+  #member > :not(#online-games),
+  #online-games > :not(.online-tables,#arena),
+  .online-tables > :not(.game-page,.game-notice)
+) { display:none !important; }
+body.beta-online:has(.online-tables .game-page:not([hidden])) #online-status,
+body.beta-online:has(#arena.game-page:not([hidden])) .online-tables { display:none !important; }
+body.beta-online:has(.game-page:not([hidden])) :is(.portal-intro,#online-games,.online-tables) {
+  width:100%; max-width:none; margin:0; padding:0; border:0; box-shadow:none; border-radius:0;
+}
+.beta-online #member .game-page {
+  box-sizing:border-box; width:100%; min-height:100dvh; max-width:1240px; margin:auto;
+  padding:clamp(8px,2vw,24px); outline:0;
+}
+.game-page .table-frame { max-width:none; border:0; overflow:visible; }
+.game-page .yt-board { max-width:1100px; margin:auto; }
+.game-page .yt-cards :is(th,td) { height:clamp(44px,6vh,72px); }
+.game-page .yt-header { font-size:clamp(16px,2.5cqw,26px); }
+.game-page .table-frame:not(.yt-board) { aspect-ratio:auto; gap:2cqw; }
+.game-page .table-side { padding:1rem; font-size:clamp(16px,2cqw,22px); }
+.game-page .table-side > strong:first-child { font-size:1.28em; }
+.game-page .table-grid { width:min(63%,78dvh); aspect-ratio:1; border:1px solid; align-self:start; }
+.game-page .table-grid + .table-side { padding-top:0; }
+.game-page .table-side:only-child { background:#f3f3f3; text-align:center; }
+.game-page .table-side:only-child p { margin:1em auto; }
+.game-page .table-actions { justify-content:center; }
+.game-page .table-actions input { flex:1 1 14rem; }
+.game-page .table-actions:empty, .piece-choices:empty { display:none; }
+.game-page .piece-rack { display:flex; justify-content:center; flex-wrap:wrap; gap:6px; margin:1rem auto; }
+.game-page .game-piece {
+  display:inline-flex; align-items:center; flex-direction:column; justify-content:center;
+  min-width:2.8rem; min-height:4.1rem; padding:4px; border:1px solid; background:white;
+  color:#111; border-radius:5px; font:700 1.18rem/1.15 var(--sans);
+}
+.game-page button.game-piece { border:2px solid; box-shadow:0 3px #111; }
+.game-page button.game-piece:is(:hover,:focus-visible) { color:white; background:#111; }
+.game-piece span { font-size:1.7rem; }
+.game-page [data-game=dominoes] .game-piece span + span { border-top:1px solid; }
+.game-page [data-game=liars_dice] .game-piece span { font-size:2.5rem; }
+.game-page :is([data-game=parcheesi],[data-game=backgammon]) .table-grid { aspect-ratio:1.5; }
+.beta-online #member .game-page .table-grid button.table-cell { font-size:min(5cqw,calc(48cqw / var(--cols)),calc(58dvh / var(--cols))); }
+.beta-online #member .game-page :is([data-game=parcheesi],[data-game=backgammon]) .table-grid button.table-cell { font-size:clamp(12px,2cqw,21px); }
+.game-notice { margin:0; text-align:center; }
+.game-page#arena #online-board { max-width:min(90vw,72dvh); margin-inline:auto; }
+@media(max-width:760px) {
+  .game-page .table-frame:not(.yt-board) { flex-direction:column; }
+  .game-page .table-grid { width:100%; }
+  .game-page .table-side { width:100%; padding:8px; }
+  .beta-online #member .game-page .table-grid button.table-cell { font-size:calc(75cqw / var(--cols)); }
+  .beta-online #member .game-page :is([data-game=scrabble],[data-game=snakes_and_ladders]) .table-grid button.table-cell { font-size:2.5cqw !important; }
+  .game-page .game-piece { min-width:2.5rem; min-height:3.4rem; }
+}

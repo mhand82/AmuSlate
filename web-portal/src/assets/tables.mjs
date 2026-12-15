@@ -97,6 +97,54 @@ function drawYahtzee(frame, row, title, play) {
   frame.classList.add("yt-board");
   return true;
 }
+// Only turn a piece into a move when the server offers that exact command.
+// Cards with multiple outcomes (wild colours, domino ends) reveal a choice.
+function rackFor(row, play, actions, used) {
+  const rack = el("div", "", "piece-rack");
+  const choices = el("div", "", "piece-choices");
+  const g = row.game_slug;
+  for (const piece of row.hand) {
+    const value = String(piece);
+    const legal = row.actions.filter(({id, hint}) => !hint &&
+      (id === value || id === "Discard " + value ||
+       (["uno","dominoes"].includes(g) && id.startsWith(value + " "))));
+    const tile = legal.length ? button("", () => {
+      if (legal.length === 1) return play(legal[0].id);
+      choices.replaceChildren(...legal.map(a => button(a.id, () => play(a.id))));
+      choices.firstChild.focus();
+    }) : el("span");
+    for (const a of legal) used.add(a.id);
+    tile.className = "game-piece table-cell";
+    tile.setAttribute("aria-label", legal.length === 1 ? legal[0].id : value);
+    if (g === "dominoes" || g === "liars_dice") {
+      for (const n of value) tile.append(el("span", +n ? "⚀⚁⚂⚃⚄⚅"[n - 1] : " "));
+    } else if (/^[2-9TJQKA][♣♦♥♠]$/.test(value)) {
+      tile.append(el("b", value[0] === "T" ? "10" : value[0]), el("span", value[1]));
+    } else tile.textContent = value;
+    rack.append(tile);
+  }
+  if (used.size) rack.setAttribute("aria-label", "Select a playable piece");
+  actions?.append(choices);
+  return rack;
+}
+
+function publicPieces(row) {
+  const patterns = {
+    blackjack: /^Dealer (.+?)(?: ·|$)/,
+    texas_holdem: /^Board (.+?)(?: ·|$)/,
+    hearts: /Lead (.+)$/,
+    spades: /Lead (.+)$/,
+    uno: /^Top (\S+)/,
+    dominoes: /Chain (.+)$/,
+    phase10: /Discard (\S+)/,
+    mahjong: /Discard (\S+)/,
+  };
+  const shown = patterns[row.game_slug]?.exec(row.info)?.[1];
+  if (!shown || ["–", "Open", "Preflop"].includes(shown)) return null;
+  const hand = shown.split(/(?: · | )/);
+  return rackFor({game_slug:row.game_slug, hand, actions:[]}, null, null, new Set());
+}
+
 export function drawTable(root, row, title, play) {
   const frame = el("div", "", "table-frame"),
     side = el("div", "", "table-side"),
@@ -114,10 +162,13 @@ export function drawTable(root, row, title, play) {
     el("div", (seat ? "Second" : "First") + " · " + outcome(row)),
     el("p", row.info),
   );
+  const used = new Set();
+  const centre = publicPieces(row);
+  if (centre) side.append(centre);
   if (row.hand)
     side.append(
       el("strong", "Your hand"),
-      el("p", row.hand.join(" · ")),
+      rackFor(row, play, actions, used),
       el("small", "Opponent holds " + row.remaining),
     );
   if (row.detail) side.append(el("p", row.detail));
@@ -189,7 +240,7 @@ export function drawTable(root, row, title, play) {
       );
   }
   for (const a of row.actions) {
-    if (a.cells.length) continue;
+    if (a.cells.length || used.has(a.id)) continue;
     if (a.hint) {
       const field = el("input");
       field.placeholder = a.hint;
@@ -231,7 +282,8 @@ export function createTables(config, session, transport, isBusy) {
     snapshot,
     seen = new Set();
   try {
-    current = sessionStorage.getItem(scope + "open");
+    if (!location.hash || location.hash.startsWith("#play-"))
+      current = sessionStorage.getItem(scope + "open");
     alerts.checked = localStorage.getItem(scope + "alerts") === "on";
   } catch {}
   alerts.onchange = async () => {
@@ -249,20 +301,31 @@ export function createTables(config, session, transport, isBusy) {
     } catch {}
   };
   const close = () => {
+    const returning = !arena.hidden;
+    if (!arena.hidden) {
+      if (location.hash.startsWith("#play-")) history.replaceState(null, "", "#online");
+      document.title = "Online matches | Amuslate";
+    }
     current = null;
     snapshot = null;
     arena.hidden = true;
     screen.replaceChildren();
+    if (returning) {
+      document.getElementById("refresh")?.focus({preventScroll:true});
+      window.scrollTo(0, 0);
+    }
     try {
       sessionStorage.removeItem(scope + "open");
     } catch {}
   };
   arena.hidden = true;
+  arena.className = "game-page";
+  notice.className = "game-notice";
   arena.tabIndex = -1;
   arena.setAttribute("role", "region");
   arena.append(
+    button("Back to matches", close),
     screen,
-    button("Close board", close),
     button("Forfeit", () => {
       if (snapshot?.status === "active" && confirm("Forfeit this match?"))
         send(snapshot, "forfeit");
@@ -316,8 +379,11 @@ export function createTables(config, session, transport, isBusy) {
     arena.hidden = false;
     arena.setAttribute("aria-label", titles[data.game_slug] + " match · " + outcome(data));
     if (entering) {
+      const hash = "#play-" + data.game_slug;
+      if (location.hash !== hash) history.pushState(null, "", hash);
+      document.title = titles[data.game_slug] + " | Amuslate";
       arena.focus({ preventScroll: true });
-      arena.scrollIntoView({ block: "start" });
+      window.scrollTo(0, 0);
     }
   }
   async function refresh(updates = []) {
@@ -414,6 +480,10 @@ export function createTables(config, session, transport, isBusy) {
     if (alive && !isBusy()) void refresh();
   };
   window.addEventListener("online", reconnect);
+  const leaveOnBack = () => {
+    if (current && !location.hash.startsWith("#play-")) close();
+  };
+  window.addEventListener("popstate", leaveOnBack);
   return {
     refresh,
     allowBackgroundAlerts: () => alerts.checked,
@@ -432,6 +502,7 @@ export function createTables(config, session, transport, isBusy) {
       root.remove();
       game.length = 1;
       window.removeEventListener("online", reconnect);
+      window.removeEventListener("popstate", leaveOnBack);
     },
   };
 }

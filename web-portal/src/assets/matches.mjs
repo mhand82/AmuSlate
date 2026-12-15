@@ -18,7 +18,9 @@ let composerMatchId;
 let config, session, client, match, registered = false, busy = false;
 
 let lobby, beta, resumed = false;
+let startTimer;
 function clearMatch(retainComposer = false) {
+  clearInterval(startTimer);
   if (!retainComposer) {
     stopWatching();
     composerMatchId = null;
@@ -176,6 +178,10 @@ async function refreshAfterLobbyAction(result, message) {
 
 async function list() {
   clearMatch();
+  if (location.hash === '#play-connect_four') {
+    history.replaceState(null, '', '#online');
+    showAccountView();
+  }
   byId('resume').hidden = !previousMatch();
   byId('match-list').replaceChildren();
   nextLobbyPage = null;
@@ -210,8 +216,9 @@ async function appendLobbyPage() {
         const result = start
           ? await client.submit({ matchId: lobby.match_id, kind: 'start', expectedVersion: lobby.version })
           : await client.acceptInvitation(lobby.match_id);
-        await refreshAfterLobbyAction(result);
-      });
+        if (result.status === 'accepted') await reconnect(lobby.match_id);
+        else await refreshAfterLobbyAction(result);
+      }, true);
       item.append(button);
       if (!start) {
         const decline = document.createElement('button');
@@ -295,12 +302,19 @@ async function acceptedMatchCommand(id, result) {
 }
 
 async function reconnect(id) {
+  const entering = byId('arena').hidden;
   clearMatch(composerMatchId === id);
   composerMatchId = id;
   byId('send-message').hidden = true;
   byId('turn-info').textContent = 'Waiting for the latest board.';
   byId('retry').onclick = () => task(() => reconnect(id), true);
   byId('arena').hidden = false;
+  if (entering && config.tables) {
+    byId('arena').classList.add('game-page');
+    history.pushState(null, '', '#play-connect_four');
+    document.title = 'Connect Four | Amuslate';
+    window.scrollTo(0, 0);
+  }
   previousMatch(id);
   const receipt = await client.retry(id);
   if (receipt.status === 'accepted' && ['last_human_departed','replaced_with_intermediate_ai'].includes(receipt.data?.action)) {
@@ -317,6 +331,27 @@ async function reconnect(id) {
   }
   const result = await client.snapshot(id);
   const snapshot = await acceptedSeatResult(result);
+  // The invited seat can join before the host starts the first turn.
+  if (snapshot.status === 'pending') {
+    paintBoard({...snapshot, public_state: {board: Array(42).fill(0)}});
+    byId('turn-info').textContent = 'Waiting for the host to start Connect Four.';
+    status.textContent = 'Invitation accepted.';
+    let checking = false;
+    startTimer = setInterval(async () => {
+      if (busy || checking || document.hidden || onlinePage.hidden) return;
+      checking = true;
+      try {
+        const next = await client.snapshot(id);
+        if (busy || match?.match_id !== id || match.status !== 'pending') return;
+        if (next.status === 'accepted' && next.data.status === 'active')
+          await task(() => reconnect(id), true);
+        else if (next.status === 'access-denied' ||
+                 (next.status === 'accepted' && next.data.status !== 'pending'))
+          await task(list);
+      } finally { checking = false; }
+    }, 5000);
+    return;
+  }
   validateBoard(snapshot);
   const messageResult = await client.messages(id);
   let chatUnavailable = messageResult.status === 'retry';
@@ -647,6 +682,7 @@ async function openAccount(grant) {
         if (first) accepted(await client.register({firstName:'Beta',lastName:'Player',username:'BetaPlayer'}));
         registered = true;
         beta = betaPortal(client, task, accepted, () => !document.hidden && !onlinePage.hidden && byId('arena').hidden &&
+          !document.querySelector('.online-tables .game-page:not([hidden])') &&
           !byId('beta-feedback').open && byId('beta-admin').hidden);
         byId('beta-account').hidden = false;
         byId('beta-identity').textContent = label;
@@ -1101,6 +1137,7 @@ function installNavigation() {
     }
   },true);
   window.addEventListener('popstate', () => {
+    if (!byId('arena').hidden && location.hash !== '#play-connect_four') clearMatch();
     if (!lobby && (onlinePage.hidden || routes.has(location.pathname))) location.reload();
     else render();
   });
