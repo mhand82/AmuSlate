@@ -576,6 +576,7 @@ async function loadCatalog() {
       const result = await client.setCatalogActive(game.id, !game.active);
       if (!['retry','access-denied'].includes(result.status)) accepted(result);
       const current = (await loadCatalog())?.find(row => row.id === game.id);
+      if (tables) await lobby?.refresh();
       if (result.status === 'access-denied') accepted(result);
       status.textContent = !current ? 'Refresh consoles to check catalog availability.' :
         current.active ? game.title + ' is open to new matches.' : game.title + ' is closed to new matches.';
@@ -843,7 +844,11 @@ byId('invite-form').onsubmit = event => {
   const form = event.currentTarget;
   if (beta && (form.elements.game.disabled ||
       form.elements.player.disabled || !form.elements.player.value)) return;
-  if (beta && form.elements.game.value !== 'connect_four') {
+  if (tables && !tables.unified()) {
+    status.textContent = 'Refresh matches to reconnect before inviting a player.';
+    return;
+  }
+  if (tables?.unified()) {
     void tables?.invite(form.elements.game.value, form.elements.player.value);
     return;
   }
@@ -930,6 +935,11 @@ byId('back-to-matches').onclick = () => task(async () => {
   return byId('refresh');
 });
 byId('beta-bot').onclick = () => {
+  if (tables && !tables.unified()) {
+    status.textContent = 'Refresh matches to reconnect before starting a bot game.';
+    return;
+  }
+  if (tables?.unified()) return tables.invite(byId('invite-form').elements.game.value, 'Beta Test Bot');
   if (beta) sendInvitation('Beta Test Bot', true);
 };
 byId('pair-form').onsubmit = event => {

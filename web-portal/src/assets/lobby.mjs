@@ -72,9 +72,11 @@ export function createLobby(client, isBusy, onExpired, tables) {
     picker.disabled = !players.length;
     const available = await tables?.refresh(data.updates);
     if (!alive || request !== serial) return;
-    game.options[0].disabled = !data.games.includes('connect_four');
-    if (game.selectedOptions[0]?.disabled && available) game.selectedIndex = 1;
-    game.disabled = game.options[0].disabled && !available;
+    if (!tables?.unified()) game.options[0].disabled = !data.games.includes('connect_four');
+    if (game.selectedOptions[0]?.disabled && available)
+      game.selectedIndex = [...game.options].findIndex(option => !option.disabled);
+    game.disabled = tables?.unified() ? !tables.available() : game.options[0].disabled && !available;
+    byId('beta-bot').disabled = game.disabled;
     send.disabled = picker.disabled || game.disabled;
     const message = game.disabled ? 'Online invitations are currently unavailable.' :
       available && players.length ? 'Choose a player and game.' :

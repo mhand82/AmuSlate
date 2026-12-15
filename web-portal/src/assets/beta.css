@@ -181,3 +181,9 @@ body.beta-online:has(.game-page:not([hidden])) :is(.portal-intro,#online-games,.
   .beta-online #member .game-page :is([data-game=scrabble],[data-game=snakes_and_ladders]) .table-grid button.table-cell { font-size:2.5cqw !important; }
   .game-page .game-piece { min-width:2.5rem; min-height:3.4rem; }
 }
+.game-page:has(.library-game)>button:first-child {display:none!important}
+.game-page>details {margin:0 auto 6px;max-width:60rem}
+.game-page>details summary {cursor:pointer;font-weight:bold}
+.game-page>details ol {max-height:10rem;overflow:auto}
+.game-page>details:has(+div .library-game):not([open]) {display:none}
+.game-page:has(.library-game) {max-width:1180px;padding:8px!important}

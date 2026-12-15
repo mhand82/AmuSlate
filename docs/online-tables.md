@@ -2,14 +2,14 @@
 
 ## Scope and release boundary
 
-The source of truth for eligibility is the three sections of `web-portal/src/pages/player.html`. All 29 exports keep their existing paths. Local games, AI, and the existing Connect Four service remain independent of the new two-seat tables. Online games use one rules preset per game. The presets below are design choices for asynchronous play. They do not implement all local setup choices, AI seats, tournament formats, or four-player partnerships.
+The source of truth for eligibility is the three sections of `web-portal/src/pages/player.html`. All 29 exports keep their existing paths. All 24 two-seat titles use the same service for new online matches, including Connect Four. Existing console and legacy Connect Four sessions keep their original service. The five daily puzzles stay local. Online boards load the library markup and styles with a server-driven adapter. They use a two-seat preset, so offline setup, undo, partnership play and custom rules are unavailable online. The practice bot uses a mix of legal random moves and game-specific heuristics.
 
 | Original export basename | Online game | Rules and completion |
 | --- | --- | --- |
 | backgammon_v1 | Backgammon | Bar priority, maximum dice use, bearing off 15, single game without doubling |
 | checkers_v1 | Checkers | Forced jumps, chained jumps, kings, 80 quiet half-moves draw |
 | chess_game | Chess | Standard chess with promotion, checkmate and automatic draws |
-| connect_four_v1 | Connect Four | Existing column command and console-compatible SQL service, including its bot |
+| connect_four_v1 | Connect Four | 7 by 6, drop into a column, four in a row or a full board |
 | dots_and_boxes_v1 | Dots and Boxes | 4 by 4 boxes, extra move on capture |
 | go_v01 | Go | 9 by 9, positional superko, two passes, area score and 6.5 komi, no dead-stone negotiation |
 | gomoku_v1 | Gomoku | Freestyle 15 by 15, five or more |
@@ -38,7 +38,7 @@ The source of truth for eligibility is the three sections of `web-portal/src/pag
 
 ## Isolated installation
 
-Use a disposable beta project with the existing beta account schema through migration 12. Apply `supabase/beta/13_online_tables.sql` once. The default browser allowlist includes only the protected amuslate-beta and multiplayer-stage aliases on amuslate-preview.pages.dev. For a different installation, set `TABLE_WEB_ORIGIN` to a comma-separated list of exact HTTPS origins. This replaces the defaults. Deploy the `table` function with its directory's Deno imports. Use the project's server-provided service role only inside the function. Keep the existing Cloudflare Access policy in place.
+Use a disposable beta project with the existing beta account schema through migration 12. Apply `supabase/beta/13_online_tables.sql` once, then apply `supabase/beta/unified_tables.sql` once. Preserve the reserved bot identity at roster number -1. The online_table mode prevents the legacy invite RPC from creating unsupported games. The default browser allowlist includes only the protected amuslate-beta and multiplayer-stage aliases on amuslate-preview.pages.dev. For a different installation, set `TABLE_WEB_ORIGIN` to a comma-separated list of exact HTTPS origins. This replaces the defaults. Deploy the `table` function with its directory's Deno imports. Use the project's server-provided service role only inside the function. Keep the existing Cloudflare Access policy in place.
 
 Set `AMUSLATE_PREVIEW_TABLES=1` alongside the existing invite-only build variables and run `node web-portal/build.mjs`. Disabling that flag and rebuilding removes the new UI without removing saved games. No automatic database changes or deployment are part of the website build.
 
@@ -46,10 +46,11 @@ Sign in with two activated, human beta identities. Choose Online matches, a play
 
 ## Version 1 transport
 
-The Edge endpoint accepts POST requests with the signed-in user's bearer token. It verifies that token against Auth before calling the service-only RPC. The browser never supplies an actor, next seat, board, dice, deck or score. Both sides must be registered human beta accounts. Only beta labels are returned by the directory. Pending matches cannot be inspected for favorable deals.
+The Edge endpoint accepts POST requests with the signed-in user's bearer token. It verifies that token against Auth before calling the service-only RPC. The browser never supplies an actor, next seat, board, dice, deck or score. Each caller must be a registered human beta account. A bot game uses the reserved second seat. Only beta labels are returned by the directory. Pending matches cannot be inspected for favorable deals.
 
-* Send `{"action":"list"}` for the game directory and the caller's matches.
-* Send `invite` with a client-generated UUID in `id`, a `game_slug` from the directory and the recipient's beta label in `player`. Reuse that id for a retry.
+* Send `{"action":"list","protocol":2}` for the game directory and the caller's matches.
+* Send `invite` with a client-generated UUID in `id`, a `game_slug` from the directory and the recipient's beta label in `player`. Reuse that id for a retry. Use Beta Test Bot for an immediate practice match. The service commits bot replies with the player move.
+* Send `message` with the match id, a unique `message_id` UUID and one approved `phrase` (Good move!, Congrats!, Thoughts?). Only participants in active human matches can send. Refresh when last_message changes. Read returns the latest 30 quick replies.
 * Use `accept` or `cancel` with the id and current integer `version`. Either seat may cancel a pending match.
 * Use `read` with the id for a seat-filtered snapshot. `turn` and `seat` are zero based. A null winner means unfinished and -1 means a draw. `cells` are row-major, with `width` columns. Render action labels and optional cell sequences from the returned `actions`.
 * Send `move` with id, version, an exact action id in `command`, and optional text in `input`. For a word, enter a starting cell, H or V, and the word, for example `H8 H CAT`. Lowercase letters use blank tiles. For melds separate tiles with spaces and groups with a slash. Use `forfeit` with id and version to concede.

@@ -23,7 +23,7 @@ test("private RPC and daily exclusions", async () => {
     "__proto__",
   ])
     assert.throws(() => start(g));
-  assert.equal(Object.keys(titles).length, 23);
+  assert.equal(Object.keys(titles).length, 24);
 });
 for (const game_slug in titles)
   test(game_slug, async () => {
@@ -86,3 +86,54 @@ test("CORS permits both protected aliases and isolates every response", () => {
   assert.equal(tableHeaders(beta, stage).get(header), null);
   assert.equal(tableHeaders(stage, beta + ", " + stage).get(header), stage);
 });
+
+test("quick replies stay between the two players and do not consume a move", async () => {
+  const id = crypto.randomUUID(),
+    message_id = crypto.randomUUID();
+  const run = (actor, action, extra = {}) =>
+    serve(
+      actor,
+      {
+        id,
+        action,
+        version: 0,
+        game_slug: "connect_four",
+        player: "Beta User 2",
+        ...extra,
+      },
+      rpc,
+    );
+  await run(one, "invite");
+  await run(two, "accept");
+  const reply = { message_id, phrase: "Good move!" };
+  await assert.rejects(run(third, "message", reply));
+  await assert.rejects(run(one, "message", { ...reply, phrase: "other" }));
+  await run(one, "message", reply);
+  await run(one, "message", reply);
+  const v = await run(two, "read");
+  assert.equal(v.version, 1);
+  assert.equal(v.messages.length, 1);
+  assert.equal(v.messages[0].mine, false);
+});
+for (const game_slug in titles)
+  test(game_slug + " bot", async () => {
+    const id = crypto.randomUUID();
+    const run = (action, extra = {}) =>
+      serve(
+        one,
+        { id, action, game_slug, player: "Beta Test Bot", ...extra },
+        rpc,
+      );
+    await run("invite");
+    let v = await run("read");
+    assert(v.bot);
+    for (let i = 0; i < 12 && v.status === "active"; i++) {
+      const command = v.actions.find(
+        (x) => !x.hint && !["Hold", "Fold"].includes(x.id.split(" ")[0]),
+      ).id;
+      await run("move", { command, version: v.version });
+      v = await run("read");
+      assert(v.turn === 0 || v.status === "completed");
+      assert(!("hands" in v));
+    }
+  });

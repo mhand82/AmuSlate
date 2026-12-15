@@ -1,4 +1,5 @@
 import "./games/browser-haptics.js";
+import { libraryBoard } from "./library-board.mjs";
 const el = (tag, text = "", cls = "") => {
   const x = document.createElement(tag);
   x.textContent = text;
@@ -25,9 +26,9 @@ function outcome(row) {
 // Version 1 sends both score columns in seat order, including on waiting turns.
 function drawYahtzee(frame, row, title, play) {
   const info = row.info?.match(/^Roll (\d)\/3 · Scores (\d+) \/ (\d+)$/);
-  const scores = row.detail?.split(" · ").map((line) =>
-    line.match(/^(.+) (–|\d+)\/(–|\d+)$/),
-  );
+  const scores = row.detail
+    ?.split(" · ")
+    .map((line) => line.match(/^(.+) (–|\d+)\/(–|\d+)$/));
   // Preserve the standard controls if the server changes its display format.
   if (!info || scores?.length !== 13 || scores.some((s) => !s)) return false;
   const actions = new Map(row.actions.map((a) => [a.id, a]));
@@ -45,11 +46,15 @@ function drawYahtzee(frame, row, title, play) {
     die.className = "table-cell yt-die";
     die.disabled = !action;
     die.setAttribute("aria-pressed", String(held));
-    die.setAttribute("aria-label", "Die " + (i + 1) + ", " + (value || "unrolled"));
+    die.setAttribute(
+      "aria-label",
+      "Die " + (i + 1) + ", " + (value || "unrolled"),
+    );
     const face = el("span", value ? "" : "?");
     for (const point of pips[value]) {
       const dot = el("i");
-      dot.style.gridArea = Math.ceil(point / 3) + " / " + ((point - 1) % 3 + 1);
+      dot.style.gridArea =
+        Math.ceil(point / 3) + " / " + (((point - 1) % 3) + 1);
       face.append(dot);
     }
     die.append(face, el("small", held ? "Held" : action ? "Hold" : ""));
@@ -58,27 +63,44 @@ function drawYahtzee(frame, row, title, play) {
   const controls = el("div", "", "yt-controls");
   controls.append(el("strong", "Roll " + info[1] + "/3"));
   if (actions.has("Roll")) {
-    const roll = button(+info[1] ? "Roll again" : "Roll dice", () => play("Roll"));
+    const roll = button(+info[1] ? "Roll again" : "Roll dice", () =>
+      play("Roll"),
+    );
     roll.className = "table-cell yt-roll";
     controls.append(roll);
   }
   if (row.actions.length && +info[1])
-    controls.append(el("small", +info[1] < 3 ? "Tap dice to hold or release, or choose a score." : "Choose a score."));
+    controls.append(
+      el(
+        "small",
+        +info[1] < 3
+          ? "Tap dice to hold or release, or choose a score."
+          : "Choose a score.",
+      ),
+    );
   frame.append(header, tray, controls);
   const cards = el("div", "", "yt-cards");
-  for (const [section, rows] of [["Upper", scores.slice(0, 6)], ["Lower", scores.slice(6)]]) {
+  for (const [section, rows] of [
+    ["Upper", scores.slice(0, 6)],
+    ["Lower", scores.slice(6)],
+  ]) {
     const table = el("table");
     const labels = table.createTHead().insertRow();
-    for (const label of [section, "You", "Rival"]) labels.append(el("th", label));
+    for (const label of [section, "You", "Rival"])
+      labels.append(el("th", label));
     const body = table.createTBody();
     for (const [, name, first, second] of rows) {
       const tr = body.insertRow();
       tr.append(el("th", name));
       for (const seat of order) {
         const td = tr.insertCell();
-        const action = seat === row.seat && row.actions.find((a) => a.id.startsWith(name + " +"));
+        const action =
+          seat === row.seat &&
+          row.actions.find((a) => a.id.startsWith(name + " +"));
         if (action) {
-          const pick = button(action.id.slice(name.length + 1), () => play(action.id));
+          const pick = button(action.id.slice(name.length + 1), () =>
+            play(action.id),
+          );
           pick.className = "table-cell";
           pick.setAttribute("aria-label", action.id);
           td.append(pick);
@@ -105,21 +127,33 @@ function rackFor(row, play, actions, used) {
   const g = row.game_slug;
   for (const piece of row.hand) {
     const value = String(piece);
-    const legal = row.actions.filter(({id, hint}) => !hint &&
-      (id === value || id === "Discard " + value ||
-       (["uno","dominoes"].includes(g) && id.startsWith(value + " "))));
-    const tile = legal.length ? button("", () => {
-      if (legal.length === 1) return play(legal[0].id);
-      choices.replaceChildren(...legal.map(a => button(a.id, () => play(a.id))));
-      choices.firstChild.focus();
-    }) : el("span");
+    const legal = row.actions.filter(
+      ({ id, hint }) =>
+        !hint &&
+        (id === value ||
+          id === "Discard " + value ||
+          (["uno", "dominoes"].includes(g) && id.startsWith(value + " "))),
+    );
+    const tile = legal.length
+      ? button("", () => {
+          if (legal.length === 1) return play(legal[0].id);
+          choices.replaceChildren(
+            ...legal.map((a) => button(a.id, () => play(a.id))),
+          );
+          choices.firstChild.focus();
+        })
+      : el("span");
     for (const a of legal) used.add(a.id);
     tile.className = "game-piece table-cell";
     tile.setAttribute("aria-label", legal.length === 1 ? legal[0].id : value);
     if (g === "dominoes" || g === "liars_dice") {
-      for (const n of value) tile.append(el("span", +n ? "⚀⚁⚂⚃⚄⚅"[n - 1] : " "));
+      for (const n of value)
+        tile.append(el("span", +n ? "⚀⚁⚂⚃⚄⚅"[n - 1] : " "));
     } else if (/^[2-9TJQKA][♣♦♥♠]$/.test(value)) {
-      tile.append(el("b", value[0] === "T" ? "10" : value[0]), el("span", value[1]));
+      tile.append(
+        el("b", value[0] === "T" ? "10" : value[0]),
+        el("span", value[1]),
+      );
     } else tile.textContent = value;
     rack.append(tile);
   }
@@ -142,7 +176,12 @@ function publicPieces(row) {
   const shown = patterns[row.game_slug]?.exec(row.info)?.[1];
   if (!shown || ["–", "Open", "Preflop"].includes(shown)) return null;
   const hand = shown.split(/(?: · | )/);
-  return rackFor({game_slug:row.game_slug, hand, actions:[]}, null, null, new Set());
+  return rackFor(
+    { game_slug: row.game_slug, hand, actions: [] },
+    null,
+    null,
+    new Set(),
+  );
 }
 
 export function drawTable(root, row, title, play) {
@@ -220,7 +259,10 @@ export function drawTable(root, row, title, play) {
       }
     }
     cells.forEach((x, i) => {
-      const b = button(x, () => pick(i));
+      const drop =
+        g === "connect_four" &&
+        row.actions.find((a) => a.cells[0] % 7 === i % 7);
+      const b = button(x, () => (drop ? fire(drop) : pick(i)));
       b.className =
         "table-cell" +
         (square && (i + Math.floor(i / width)) % 2 ? " shaded" : "");
@@ -229,7 +271,7 @@ export function drawTable(root, row, title, play) {
         (g === "chess" ? 8 - Math.floor(i / 8) : 1 + Math.floor(i / width));
       b.setAttribute("aria-label", coord + " " + x);
       b.title = coord;
-      b.disabled = !row.actions.some((a) => a.cells.includes(i));
+      b.disabled = !drop && !row.actions.some((a) => a.cells.includes(i));
       if (g === "scrabble") b.style.fontSize = "1.35cqw";
       if (g === "snakes_and_ladders") b.style.fontSize = "1.25cqw";
       grid.append(b);
@@ -274,6 +316,21 @@ export function createTables(config, session, transport, isBusy) {
   );
   label.prepend(alerts);
   const scope = "amuslate-tables/" + session.accountId + "/";
+  let unified = false;
+  const chat = el("details");
+  const summary = el("summary", "Match messages");
+  const preferences = el("details");
+  preferences.className = "play-settings";
+  preferences.append(el("summary", "Settings"));
+  const transcript = el("ol");
+  transcript.setAttribute("aria-live", "polite");
+  chat.append(summary, transcript);
+  for (const phrase of ["Good move!", "Congrats!", "Thoughts?"])
+    chat.append(
+      button(phrase, () =>
+        send(snapshot, "message", { phrase, message_id: crypto.randomUUID() }),
+      ),
+    );
   let current,
     alive = true,
     busy = false,
@@ -303,7 +360,8 @@ export function createTables(config, session, transport, isBusy) {
   const close = () => {
     const returning = !arena.hidden;
     if (!arena.hidden) {
-      if (location.hash.startsWith("#play-")) history.replaceState(null, "", "#online");
+      if (location.hash.startsWith("#play-"))
+        history.replaceState(null, "", "#online");
       document.title = "Online matches | Amuslate";
     }
     current = null;
@@ -311,7 +369,13 @@ export function createTables(config, session, transport, isBusy) {
     arena.hidden = true;
     screen.replaceChildren();
     if (returning) {
-      document.getElementById("refresh")?.focus({preventScroll:true});
+      root.prepend(label, toggle);
+      preferences.open = false;
+    }
+    chat.open = false;
+    transcript.replaceChildren();
+    if (returning) {
+      document.getElementById("refresh")?.focus({ preventScroll: true });
       window.scrollTo(0, 0);
     }
     try {
@@ -325,6 +389,8 @@ export function createTables(config, session, transport, isBusy) {
   arena.setAttribute("role", "region");
   arena.append(
     button("Back to matches", close),
+    preferences,
+    chat,
     screen,
     button("Forfeit", () => {
       if (snapshot?.status === "active" && confirm("Forfeit this match?"))
@@ -345,16 +411,16 @@ export function createTables(config, session, transport, isBusy) {
         apikey: config.key,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(data),
+      body: JSON.stringify({ ...data, protocol: 2 }),
     });
     if (!r.ok) throw Error();
     return r.json();
   }
-  function notify(key, name) {
+  function notify(key, name, event = "Your turn") {
     if (seen.has(key)) return;
     seen.add(key);
     if (!alerts.checked) return;
-    notice.textContent = "Your turn · " + name;
+    notice.textContent = event + " · " + name;
     haptic.effect(10);
     try {
       if (Notification.permission === "granted")
@@ -365,20 +431,55 @@ export function createTables(config, session, transport, isBusy) {
     const data = await call({ action: "read", id: row.id });
     if (!alive || token !== serial || current !== row.id) return;
     const entering = !snapshot;
+    const redraw = entering || snapshot.version !== data.version;
+    if (redraw) {
+      const next = el("div");
+      drawTable(
+        next,
+        data,
+        titles[data.game_slug] + " · " + row.opponent,
+        (command, input) => send(data, "move", { command, input }),
+      );
+      try {
+        await libraryBoard(
+          next,
+          data,
+          row.opponent,
+          close,
+          () => refresh(),
+          () => {
+            chat.open = true;
+            summary.focus();
+          },
+        );
+      } catch (error) {
+        console.warn("Using compatible board", error.message);
+      }
+      if (!alive || token !== serial || current !== row.id) return;
+      screen.replaceChildren(next);
+    }
+    data.last_message = row.last_message;
     snapshot = data;
     try {
       sessionStorage.setItem(scope + "open", row.id);
     } catch {}
-    drawTable(
-      screen,
-      data,
-      titles[data.game_slug] + " · " + row.opponent,
-      (command, input) => send(data, "move", { command, input }),
+    chat.hidden = !!data.bot;
+    transcript.replaceChildren(
+      ...(data.messages || []).map((m) =>
+        el("li", (m.mine ? "You" : row.opponent) + " · " + m.phrase),
+      ),
     );
+    summary.textContent = "Match messages (" + transcript.children.length + ")";
+    for (const b of chat.querySelectorAll("button"))
+      b.disabled = data.status !== "active";
     arena.lastElementChild.hidden = data.status !== "active";
     arena.hidden = false;
-    arena.setAttribute("aria-label", titles[data.game_slug] + " match · " + outcome(data));
+    arena.setAttribute(
+      "aria-label",
+      titles[data.game_slug] + " match · " + outcome(data),
+    );
     if (entering) {
+      preferences.append(label, toggle);
       const hash = "#play-" + data.game_slug;
       if (location.hash !== hash) history.pushState(null, "", hash);
       document.title = titles[data.game_slug] + " | Amuslate";
@@ -387,15 +488,22 @@ export function createTables(config, session, transport, isBusy) {
     }
   }
   async function refresh(updates = []) {
-    if (busy) return game.options.length > 1;
+    if (busy) return [...game.options].some((o) => !o.disabled);
     const token = ++serial;
     try {
       const data = await call({ action: "list" });
       if (!alive || token !== serial) return false;
       titles = data.titles;
+      unified = Array.isArray(data.enabled) && !!titles.connect_four;
       if (game.options.length === 1)
         for (const [id, name] of Object.entries(titles))
-          game.add(new Option(name, id));
+          if (id !== "connect_four") game.add(new Option(name, id));
+      if (unified) {
+        for (const option of game.options)
+          option.disabled = !data.enabled.includes(option.value);
+        if (game.selectedIndex < 0 || game.selectedOptions[0]?.disabled)
+          game.selectedIndex = [...game.options].findIndex((o) => !o.disabled);
+      }
       for (const u of updates)
         if (["start", "move"].includes(u.kind))
           notify(u.match_id + "/" + u.version, "Connect Four");
@@ -411,6 +519,8 @@ export function createTables(config, session, transport, isBusy) {
           ),
         );
         if (row.status === "pending") {
+          if (row.seat)
+            notify(row.id + "/invite", name, "Invitation from " + row.opponent);
           if (row.seat)
             item.append(button("Accept", () => send(row, "accept")));
           item.append(
@@ -433,13 +543,17 @@ export function createTables(config, session, transport, isBusy) {
       }
       const row = data.rows.find((x) => x.id === current);
       if (!row) close();
-      else if (snapshot?.version !== row.version) await open(row, token);
-      return true;
+      else if (
+        snapshot?.version !== row.version ||
+        snapshot?.last_message !== row.last_message
+      )
+        await open(row, token);
+      return [...game.options].some((o) => !o.disabled);
     } catch {
-      if (alive)
+      if (alive && token === serial)
         notice.textContent =
           "Additional games unavailable. Refresh matches to reconnect.";
-      return game.options.length > 1;
+      return [...game.options].some((o) => !o.disabled);
     }
   }
   async function send(row, action, extra = {}) {
@@ -451,12 +565,18 @@ export function createTables(config, session, transport, isBusy) {
     try {
       await call({ action, id: row.id, version: row.version, ...extra });
       if (!alive) return;
-      if (action === "accept") {
+      if (
+        action === "accept" ||
+        (action === "invite" && extra.player === "Beta Test Bot")
+      ) {
         current = row.id;
         snapshot = null;
       }
       if (action === "move") seen.add(row.id + "/" + (row.version + 1));
-      notice.textContent = action === "invite" ? "Invitation sent." : "Saved.";
+      notice.textContent =
+        action === "invite" && extra.player !== "Beta Test Bot"
+          ? "Invitation sent."
+          : "Saved.";
       haptic.effect(14);
       if (action === "invite") {
         form.elements.player.value = "";
@@ -485,6 +605,8 @@ export function createTables(config, session, transport, isBusy) {
   };
   window.addEventListener("popstate", leaveOnBack);
   return {
+    unified: () => unified,
+    available: () => [...game.options].some((o) => !o.disabled),
     refresh,
     allowBackgroundAlerts: () => alerts.checked,
     invite(game_slug, player) {

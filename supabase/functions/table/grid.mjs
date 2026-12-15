@@ -10,6 +10,7 @@ const sizes = {
   dots_and_boxes: 9,
 };
 export function gridStart(g) {
+  if (g === "connect_four") return { n: 7, b: Array(42).fill(0) };
   const n = sizes[g];
   if (!n) return;
   const b = Array(n * n).fill(0);
@@ -51,6 +52,35 @@ export function grid(s, v, add) {
   v.width = n;
   v.cells = b.map((a) => ["", "●", "○", "♛", "♕"][a]);
   v.info = "First ● · Second ○";
+  if (g === "connect_four") {
+    for (let x = 0; x < 7; x++) {
+      if (b[x]) continue;
+      let i = x;
+      while (i + 7 < 42 && !b[i + 7]) i += 7;
+      add(
+        "Drop " + (x + 1),
+        () => {
+          b[i] = p;
+          if (
+            dirs
+              .concat([
+                [1, 1],
+                [1, -1],
+              ])
+              .some(
+                ([dx, dy]) =>
+                  line(i, [dx, dy], p).length + line(i, [-dx, -dy], p).length >=
+                  3,
+              )
+          )
+            s.winner = t;
+          else if (b.every(Boolean)) s.winner = -1;
+        },
+        [i],
+      );
+    }
+    return;
+  }
   if (g === "chess") {
     const c = new Chess(s.fen);
     v.cells = c

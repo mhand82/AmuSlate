@@ -87,6 +87,17 @@ const cases = {
     return first(s, 400);
   },
 };
+cases.connect_four = (s) =>
+  sequence(
+    s,
+    "Drop 1",
+    "Drop 2",
+    "Drop 1",
+    "Drop 2",
+    "Drop 1",
+    "Drop 2",
+    "Drop 1",
+  );
 cases.yahtzee = (s) => {
   for (let i = 0; i < 26; i++) {
     s = play(s, "Roll");

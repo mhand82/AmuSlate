@@ -4,6 +4,7 @@ import { diceStart, dice } from "./dice.mjs";
 import { cardStart, cards } from "./cards.mjs";
 import { tileStart, tilesGame } from "./tiles.mjs";
 export const titles = {
+  connect_four: "Connect Four",
   backgammon: "Backgammon",
   checkers: "Checkers",
   chess: "Chess",

@@ -4,6 +4,7 @@ Only account services and the Edge transport are fixtures.
 import base64
 import json
 import os
+import re
 import subprocess
 import threading
 import uuid
@@ -69,14 +70,17 @@ def account(browser, i, width):
     expect(page.locator("#game-field option")).to_have_count(24,timeout=20000)
     page.evaluate("""async views=>{
         const {drawTable}=await import('./assets/tables.mjs')
+        const {libraryBoard}=await import('./assets/library-board.mjs')
         const wrapper=document.createElement('section')
         document.getElementById('online-games').append(wrapper)
         for (const view of views){
             drawTable(wrapper,view,view.game_slug,()=>{})
-            const r=wrapper.firstChild.getBoundingClientRect()
-            if(!r.width||Math.abs(r.width/r.height-5/3)>.01||document.documentElement.scrollWidth>innerWidth)
+            await libraryBoard(wrapper,view,"Beta User",()=>{},()=>{},()=>{})
+            const shadow=wrapper.firstChild.shadowRoot
+            const r=shadow.querySelector(".table-frame").getBoundingClientRect()
+            if(!r.width||!r.height||document.documentElement.scrollWidth>innerWidth)
                 throw Error(view.game_slug+' layout '+r.width+' / '+r.height)
-            const grid = wrapper.querySelector('.table-grid')
+            const grid = shadow.querySelector('.table-grid')
             if (grid && (grid.scrollWidth>grid.clientWidth+1 || grid.scrollHeight>grid.clientHeight+1))
                 throw Error(view.game_slug+' clipped cells')
         }
@@ -85,7 +89,10 @@ def account(browser, i, width):
     return page
 
 def refresh(page):
-    page.locator("#refresh").click()
+    if page.locator(".library-game").count():
+        page.locator(".library-game").get_by_role("button",name="Refresh",exact=True).click()
+    else:
+        page.locator("#refresh").click()
 
 def play(page, index):
     expect(page.locator(".table-side")).to_contain_text("Your turn")
@@ -104,15 +111,24 @@ try:
         refresh(b)
         b.get_by_role("button",name="Accept",exact=True).click()
         expect(b.locator(".table-side")).to_contain_text("Waiting")
+        a.locator("#game-field select").select_option("connect_four")
         refresh(a)
         a.get_by_role("button",name="Resume",exact=True).click()
+        a.locator(".library-game").get_by_text("Messages",exact=True).click()
+        a.locator(".game-page").get_by_text("Good move!",exact=True).click()
+        expect(a.locator(".game-page ol")).to_contain_text("You · Good move!")
+        refresh(b)
+        b.locator(".library-game").get_by_text("Messages",exact=True).click()
+        expect(b.locator(".game-page ol")).to_contain_text("Beta User 1 · Good move!")
         expect(a.locator("#haptics-toggle")).to_be_hidden()
+        b.locator(".play-settings summary").click()
         b.locator("#haptics-toggle").click()
         expect(b.locator("#haptics-toggle")).to_contain_text("OFF")
         assert a.evaluate("turnAlerts.length") == 0
         b.locator(".online-tables input[type=checkbox]").check()
         play(a,0)
         b.reload()
+        b.locator(".play-settings summary").click()
         expect(b.locator("#haptics-toggle")).to_contain_text("OFF")
         expect(b.locator(".online-tables input[type=checkbox]")).to_be_checked()
         # The preference loads before the asynchronous list and board requests.
@@ -131,6 +147,7 @@ try:
         expect(a.locator(".table-side")).to_contain_text("You won")
         refresh(b)
         expect(b.locator(".table-side")).to_contain_text("You lost")
+        b.locator(".library-game").get_by_text("Back to matches",exact=True).click()
         # Seat two opens the rest on a touch viewport. Seed invitations via
         # the same service, then submit through the actual browser controls.
         desktop, phone = fixture["ids"]
@@ -144,7 +161,7 @@ try:
             table(phone, dict(action="invite", id=match, game_slug=slug, player="Beta User 1"))
             table(desktop, dict(action="accept", id=match, version=0))
         refresh(b)
-        expect(b.locator(".online-tables [data-match]")).to_have_count(23)
+        expect(b.locator(".online-tables [data-match]")).to_have_count(24)
         for slug, match in games.items():
             b.locator(f'[data-match="{match}"] button').click()
             expect(b.locator(".table-frame")).to_have_attribute("data-game",slug)
@@ -153,13 +170,27 @@ try:
                 for index in action["cells"]:
                     b.locator(".table-cell").nth(index).click()
             else:
-                b.locator(".table-actions").get_by_role("button",name=action["id"],exact=True).click()
+                if slug=="yahtzee":
+                    b.locator("#roll-btn").click()
+                else:
+                    direct=b.locator(".library-game").get_by_role("button",name=re.compile("^"+re.escape(action["id"])+"$",re.I))
+                    if not direct.count():
+                        b.locator(".library-game").get_by_role("button",name=action["id"].split()[0],exact=True).first.click()
+                    direct.first.click()
             expect(b.locator(".table-frame")).to_have_attribute("data-version","2")
             assert table(desktop,dict(action="read",id=match))["version"] == 2
+            b.locator(".library-game").get_by_text("Back to matches",exact=True).click()
             print(slug, "touch submission confirmed",flush=True)
+        b.locator("#game-field select").select_option("connect_four")
+        b.locator("#beta-bot").click()
+        expect(b.locator(".table-frame")).to_have_attribute("data-game","connect_four")
+        b.locator(".c4-cell").first.click()
+        expect(b.locator(".c4-cell.p1")).to_have_count(1)
+        expect(b.locator(".c4-cell.p2")).to_have_count(1)
+        expect(b.locator(".library-game").get_by_text("Messages",exact=True)).to_have_count(0)
         assert not errors, errors
         browser.close()
-        print("Two accounts, 46 layouts, persisted turns and completion passed")
+        print("Two accounts, 48 layouts, persisted turns and completion passed")
 finally:
     service.terminate()
     server.shutdown()

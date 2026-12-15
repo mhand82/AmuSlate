@@ -4,7 +4,7 @@ const lexicon = new Set(words);
 const suits = (colors, n) =>
   [...colors].flatMap((c) => range(n).map((i) => c + (i + 1)));
 const tiles = suits("BCD", 9).concat(suits("H", 7));
-const phases = [
+export const phases = [
   "S3 S3",
   "S3 R4",
   "S4 R4",
@@ -75,7 +75,7 @@ function complete(a, pair = true) {
   }
   return false;
 }
-function matches(a, type, phase) {
+export function matches(a, type, phase) {
   const plain = a.filter((x) => x !== "*"),
     nums = plain.map((x) => +x.slice(1)),
     colors = new Set(plain.map((x) => x[0]));
