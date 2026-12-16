@@ -1,0 +1,1762 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Moonshine Trail • Amuslate</title>
+<style>
+.part{height:58px;padding:0 3px;font-size:14px}.fairGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:13px}.stand{height:106px;border:4px double;padding:0 4px;box-shadow:2px 2px}.stand div{font:bold 21px Georgia;margin-top:5px}.stand small{font-size:12px}.columns{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:14px}.columns>div+div{border-left:1px solid;padding-left:16px}.columns p{font:17px/1.2 Georgia;margin-top:10px}.columns h2{margin-top:5px;font-size:24px}.columns svg{max-height:228px}
+*{box-sizing:border-box}body{margin:0;background:#666;color:#111;font:16px Arial,sans-serif;overflow:hidden;user-select:none}main{position:absolute;left:50%;top:50%;width:800px;height:480px;background:white;overflow:hidden}
+header,.flex,footer,.bar,.order{display:flex;align-items:center;gap:8px}header{height:46px;padding:0 14px;justify-content:space-between;border-bottom:2px solid;letter-spacing:1px;font:bold 14px monospace}header strong{font:1000 18px Arial;letter-spacing:2px}button,input{font:bold 15px Arial;color:#111;background:white;border:2px solid #111;height:44px;min-width:44px;padding:0 12px;border-radius:4px;touch-action:manipulation}button{cursor:pointer}button:hover{background:#ccc}button:active{transform:translateY(2px)}button.on,.solid{background:#111;color:white}.solid:hover,.on:hover{background:#666}button:disabled{color:#666;border-color:#ccc;cursor:default}header button,.plain{border:none;font:bold 14px monospace;background:none}header button{padding:0 7px}
+.hero{position:relative;height:260px;background:#111;color:white}.title{position:absolute;top:21px;left:20px;width:380px;height:215px}
+b,.label,small{font:bold 13px monospace;letter-spacing:1px;text-transform:uppercase}.label{text-align:center;display:flex;align-items:center;gap:15px;margin:13px 24px}.label:after,.label:before{content:"";flex:1;border-top:1px solid}
+.cards{display:flex;gap:14px;margin:0 24px}.cards button{flex:1;height:82px;box-shadow:3px 3px;display:flex;align-items:center;gap:12px;text-align:left;font:bold 21px Georgia,serif}.cards small{display:block;font: bold 12px monospace;margin-top:5px;color:#666;letter-spacing:.6px}
+footer{justify-content:space-between;margin:5px 18px 0}h1,h2,h3,p{margin:0}h1,h2,h3{font-family:Georgia,serif}h1{font-size:36px}h2{font-size:26px}p{line-height:1.35}.pad{padding:16px 24px}.bar{justify-content:space-between}.row{display:flex;gap:8px;margin:10px 0}.row>*{flex:1}.kit{height:77px;padding:6px;font: bold 18px Georgia}.kit small,button small{display:block;font: bold 13px monospace;letter-spacing:0;margin-top:6px;text-transform:none}.bottom{position:absolute;bottom:14px;left:24px;right:24px}
+.route{padding:0 14px;height:36px;background:#111;color:white;font:bold 14px monospace}.dots{display:flex;align-items:center;gap:0}.dots i{display:block;width:12px;height:12px;border:2px solid white;transform:rotate(45deg);margin:0 7px}.dots em{width:9px;border-top:2px solid white}.scene{display:flex;height:162px;border-bottom:2px solid}.picture{width:270px;overflow:hidden;background:#111}.story{padding:7px 14px;flex:1}.story p{font-size:15px;margin-top:4px}.story h2{margin-top:4px}.stats{display:flex;gap:12px;margin-top:6px;font:bold 15px monospace;border-top:1px solid;padding-top:7px}.stats small{display:block;font-size:11px;color:#666;margin-bottom:3px}.deck{padding:5px 14px}.order{height:45px}.order b{width:93px}.order button{flex:1;padding:0 3px}.deck .bar{margin-top:3px}.deck .solid{min-width:235px}.shield{height:100%;display:grid;align-content:center;justify-items:center;gap:22px;background:#111;color:white}.log{padding:6px 0;border-bottom:1px solid #ccc;font:15px monospace}.rules p{margin:9px 0 15px}.notice{background:#ccc;padding:12px}.center{text-align:center}.result{display:grid;grid-template-columns:370px 1fr;height:434px}.result .pad{align-self:center}.result p{margin:14px 0}.result .picture{width:370px;height:260px;align-self:center}.result h1{overflow-wrap:anywhere}
+.glance{position:relative;border-radius:0;border:0;padding:0;height:160px;display:block;overflow:hidden}.glance em{position:absolute;bottom:6px;right:6px;border:1px solid #111;background:#fff;font:900 21px Arial;padding:1px 4px}.spread{display:grid;grid-template-columns:460px 1fr;gap:18px;padding:18px 16px;align-items:center;height:434px}.print{height:280px;border:3px double #111;padding:3px}.spread h2{margin:5px 0 10px}.spread p{font:17px/1.24 Georgia,serif;margin-top:7px}.spread hr{margin:14px 0;border:0;border-top:1px solid}.story h2{font-size:24px}.story p{line-height:1.22}.stats{margin-top:5px}
+.album{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:20px 24px}.postcard{padding:3px;height:157px;box-shadow:2px 2px #111;font: bold 16px Georgia;overflow:hidden}footer .plain{padding:0 5px}footer b{letter-spacing:0}.glance svg,.postcard svg,.print svg{display:block}.crewGrid,.regionGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.regionGrid{grid-template-columns:repeat(3,1fr)}.crewCard{height:138px;text-align:left;display:flex;align-items:center;gap:10px;padding:4px}.crewCard b{font-size:11px;letter-spacing:0}.crewCard h3{font-size:22px;margin:6px 0}.headshot{width:98px;height:124px}.headshot svg{display:block}.deck .bar button{padding:0 9px}.deck .solid{min-width:170px}.story h2{font-size:23px}.log{font-size:14px}.regionGrid button{height:69px}footer button{font-size:13px!important}#moon{position:absolute;left:595px;top:20px;width:90px;height:90px;border-radius:50%;border:0;background:transparent;color:#111;font:900 17px Georgia}#moon:hover{outline:1px dotted #666}.keepsake{display:grid;grid-template-columns:375px 1fr;gap:20px;align-items:center;height:365px;padding:0 18px}.engraving{height:242px;border:4px double;padding:3px;background:white}.engraving svg{display:block;width:100%;height:100%}.keepsake h1{font-size:34px;margin:6px 0}.keepsake small{font-size:12px;letter-spacing:.4px}.keepsake p{margin:12px 0;font:18px/1.27 Georgia,serif}.keepsake .dedicate{border-top:1px solid #666;padding-top:10px;font:italic 17px/1.3 Georgia,serif}.rules a{color:#111;border:2px solid;padding:10px;text-align:center;font-weight:bold}.deck .kit{padding:2px;font-size:17px}.deck .kit small{font-size:12px}
+</style><main id="app"></main><script>
+const historyNotes=[
+ ['Hollow Still','Up in the Smokies, a family has staked its winter money on one load. A Knoxville buyer will wait four days.','Tennessee had already restricted liquor sales before national Prohibition took effect in January 1920.'],
+ ['Little River','A logging whistle carries down the valley. Wet bark and coal smoke hang over the river.','The Little River Lumber Company ran a railroad through the Smokies. Logging camps, farms and towns shared these valleys.'],
+ ['Mill Creek','Water turns the mill wheel slowly. A flour sack hangs from the loft window.','Corn was both food and a cash crop. Before Prohibition, distilling could turn a bulky harvest into goods easier to transport.'],
+ ['Slate Pass','A cold wind blows through the gap. A wagon waits by the switchback with a split wheel.','Moonshining long predated Prohibition. Federal liquor taxes and the officers who collected them gave “revenuers” their nickname.'],
+ ['Townsend','A train rattles past the company store. Men in work shirts queue for their pay.','Townsend grew around the lumber industry. Great Smoky Mountains National Park was still a decade away in 1924.'],
+ ['Walland','A tannery whistle marks the shift change. Workers crowd the narrow road.','Walland’s leather industry drew on bark from mountain forests. Industrial wages helped sustain many mountain households.'],
+ ['Maryville','A courthouse clock strikes. Two men read a Knoxville paper on the steps.','In 1924 federal Prohibition agents worked under the Treasury Department’s Bureau of Internal Revenue. Local enforcement varied.'],
+ ['Maryville Pike','The road is busy with milk trucks and wagons. City lights flicker beyond the ridge.','The Volstead Act restricted the manufacture, sale and transportation of intoxicating liquor. There were exceptions, including medicinal use.'],
+ ['Knoxville','Streetcars ring on Gay Street. Behind an unmarked door, a piano picks up the tune.','National Prohibition ended in December 1933 with the Twenty-first Amendment. State and local liquor laws still mattered.']
+]
+const dateLine=s=>((s<=54?'Oct ':'Nov ')+(14+Math.floor((s-1)/3)-(s>54?31:0)))+' · '+['Dawn','Noon','Night'][(s-1)%3]
+const episodes=[
+ [0,'camp','A widow’s kitchen','Mrs. Webb has beans on the stove and two hungry children. She offers a sack of cornbread for the road.',[['Buy a sack','$8 · +4 meals','cash',-8,'meals',4],['Share supper','−1 meal · +18 rest','meals',-1,'stamina',18],['Keep moving','No cost']]],
+ [1,'station','A deputy’s dilemma','Deputy Cole knows the family in the hollow. He asks for a day off to bring in their corn.',[['Grant leave','−12 lead · +20 rest','lead',-12,'stamina',20],['Hire relief','$12 · +20 lead','cash',-12,'lead',20],['Stay on duty','No cost']]],
+ [0,'repair','The company store','At Townsend, Nell sets a fan belt and a parcel of salt pork on the counter. “Cash only,” she says.',[['Buy belt','$15 · +1 part','cash',-15,'parts',1],['Salt pork','$9 · +5 meals','cash',-9,'meals',5],['Coffee break','+12 rest · +6 heat','stamina',12,'heat',6],['Move on','No cost']]],
+ [1,'clues','A wire from Knoxville','The office wants a report. A telegraph operator offers to stay late and collect sightings from the valley.',[['Send a wire','$15 · +32 lead','cash',-15,'lead',32],['Buy lunches','$8 · +4 meals','cash',-8,'meals',4],['Write it up','+10 rest','stamina',10]]],
+ [0,'train','The logging spur','A brakeman has crushed his hand between couplers. His mates flag you down for a lift to the doctor.',[['Give a lift','−10 rig · −28 heat','rig',-10,'heat',-28],['Pay for a cab','$10 · −12 heat','cash',-10,'heat',-12],['Drive past','+12 heat','heat',12]]],
+ [1,'station','A thin expense book','The garage owner in Maryville is tired of waiting for Washington to pay. He offers one last favor.',[['Take gasoline','+30 fuel','fuel',30],['Take repairs','+25 rig','rig',25],['Buy supper','$6 · +4 meals','cash',-6,'meals',4]]],
+ [0,'clues','A change of tune','The piano player sends word from Knoxville. The buyer wants a sample before the club opens.',[['Send a jug','−1 jug · +$30','jugs',-1,'cash',30],['Decline','No cost'],['Rest at the inn','$12 · +22 rest','cash',-12,'stamina',22]]]
+]
+episodes.push(
+ [0,'creek','A washed-out footbridge','Two schoolchildren wait on the bank. Their father offers a dinner pail if you take them the long way home.',[['Give a ride','−6 rig · +3 meals','rig',-6,'meals',3],['Help on foot','−8 rest · −15 heat','stamina',-8,'heat',-15],['Keep moving','No cost']]],
+ [1,'camp','A porch full of witnesses','One neighbor saw a truck. Another swears it was a mule cart. The whole family invites you in for coffee.',[['Stay for coffee','+2 meals · +8 rest','meals',2,'stamina',8],['Compare stories','−8 rest · +24 lead','stamina',-8,'lead',24],['Ride on','No cost']]],
+ [0,'train','The payday crowd','On the platform a fiddler plays for nickels. A lumberman offers to trade his spare tire for a jug.',[['Make the trade','−1 jug · +1 part','jugs',-1,'parts',1],['Buy biscuits','$7 · +4 meals','cash',-7,'meals',4],['Hear a tune','+10 rest','stamina',10]]],
+ [1,'clues','The temperance meeting','A woman who campaigned for the dry laws offers her notes. She wants help carrying boxes to the church hall.',[['Carry boxes','−9 rest · +30 lead','stamina',-9,'lead',30],['Stay for lunch','+3 meals','meals',3],['Move on','No cost']]],
+ [0,'repair','A nail in the tread','A mechanic at Walland picks a square nail out of the rubber. The patch might hold to Knoxville.',[['New tire','$18 · +26 rig','cash',-18,'rig',26],['Patch it','−1 part · +22 rig','parts',-1,'rig',22],['Risk it','−6 rig','rig',-6],['Walk for help','+10 heat','heat',10]]],
+ [1,'station','Circuit court','A clerk needs a witness for a liquor case. Your partner can testify, but the patrol will be short a man.',[['Send partner','−12 lead · +$25','lead',-12,'cash',25],['Wait together','+18 rest','stamina',18],['Take statements','+10 lead','lead',10]]],
+ [0,'road','The market wagon','A farmer bound for Market Square offers breakfast. His horse needs water and his son has gone for a bucket.',[['Water the horse','−5 rest · +3 meals','stamina',-5,'meals',3],['Buy apples','$6 · +14 rest','cash',-6,'stamina',14],['Press on','No cost']]]
+)
+const atlas={
+ hollow:['Hollow Still','farm','Smoke uncoils from a stone chimney. A hound turns once on the porch and goes back to sleep.',historyNotes[0][2]],
+ cove:['Cades Cove','farm','Thin frost shines on the fence rails. A cowbell rings out across the pasture.','Families raised livestock and crops in this broad valley long before the national park was established.'],
+ mill:['Cable Mill','mill','A wooden wheel lifts a curtain of water. Cornmeal dust floats in the doorway.','John P. Cable built his water-powered gristmill in Cades Cove around 1870. The wheel also provided power for a sawmill.'],
+ church:['Primitive Baptist Church','church','A wagon stands beside the churchyard. A hymn drifts out through an open window.','The Cades Cove Primitive Baptist congregation organized in 1827. Its white frame church dates to 1887.'],
+ elkmont:['Elkmont','train','Boxcars stand on a siding beneath a row of summer cottages.','Elkmont drew lumber workers and vacationers. The Little River Railroad carried passengers into the Smokies.'],
+ club:['Appalachian Clubhouse','lodge','Rocking chairs crowd the porch. Someone inside is tuning a fiddle.','The Appalachian Club was founded in 1910. The clubhouse that stands today replaced one lost to fire in 1934.'],
+ sinks:['The Sinks','falls','Foam spins in a black pool. Conversation is impossible above the roar.','Loggers used the Little River to float timber downstream. The Sinks is a powerful cascade along the river’s course.'],
+ tremont:['Walker Valley','falls','Laurel closes over the creek. A trout breaks the surface in the shade.','The Middle Prong of Little River runs through Walker Valley, now known as Tremont. The Walker family farmed here.'],
+ river:['Little River','bridge',historyNotes[1][1],historyNotes[1][2]],
+ y:['Townsend Wye','falls','Two streams come together below a bank of sycamores.','Here the Middle Prong meets the Little River. The river flows out of the mountains toward the Tennessee Valley.'],
+ town:['Townsend','train',historyNotes[4][1],historyNotes[4][2]],
+ wall:['Walland','factory',historyNotes[5][1],historyNotes[5][2]],
+ bridge:['Dark Island crossing','bridge','Planks drum under the wheels and the river flashes between the boards.','The Little River Railroad crossed the river many times. The crossing pictured here is an imagined timber span near Townsend.'],
+ college:['Maryville College','college','A bell sends students streaming from a brick hall among the oaks.','Maryville College traces its founding to 1819. Anderson Hall, built in 1870, already stood here in 1924.'],
+ court:['Blount County Courthouse','court','A lawyer folds a newspaper beneath the clock tower. Two deputies watch the square.','The present Blount County Courthouse in Maryville was completed in 1907. Its clock tower overlooks downtown.'],
+ alcoa:['Alcoa','factory','Shift whistles echo off the metal roofs. A line of men walks home with empty dinner pails.','Alcoa was incorporated in 1919. The town grew around the Aluminum Company of America’s industrial works.'],
+ pike:['Maryville Pike','farm',historyNotes[7][1],historyNotes[7][2]],
+ gay:['Gay Street Bridge','iron','Through the ironwork, the Tennessee River glitters. A streetcar bell answers a boat whistle.','The steel Gay Street Bridge opened in 1898, linking downtown Knoxville to the south bank of the Tennessee River.'],
+ market:['Market Square','market','An apple rolls under a produce wagon. The vendor waves it away.','Knoxville’s market square dates to the 1850s. In 1924 a long market house occupied the center of the square.'],
+ depot:['Southern Railway Depot','train','A porter calls for bags. A cloud of steam rolls over the platform.','Knoxville’s Southern Railway passenger depot opened in 1903. By the 1920s rail travel connected the city with much of the region.'],
+ city:['Knoxville','city',historyNotes[8][1],historyNotes[8][2]]
+}
+function itinerary(previous){
+ let start=pick(3)
+ if(['cove','elkmont','tremont'][start]===previous)start=(start+1+pick(2))%3
+ let trip=[['cove','mill','church'],['elkmont','club','sinks'],['tremont','y','river']][start]
+ return ['hollow',...trip,'town',roll(50)?'wall':'bridge',['college','court','alcoa'][pick(3)],['pike','gay','market','depot'][pick(4)],'city']
+}
+function site(v,j){return atlas[v.route?.[j]]||[...historyNotes[j].slice(0,1),'farm',...historyNotes[j].slice(1)]}
+const people=[
+ ['Ruth Bell','Rural nurse','I get paid in eggs more often than money. Try buying tires with eggs.'],
+ ['Will Crowder','Railroad porter','Folks forget a man can hear just fine while he’s carrying their bags.'],
+ ['June Lay','Shape-note singer','Give me four voices and a room with a good wooden floor.'],
+ ['Eli Cooper','Millwright','Listen to a wheel long enough and it tells you which tooth is gone.'],
+ ['Ada Price','Newspaper correspondent','A name spelled wrong travels just as fast as one spelled right.'],
+ ['Otis Green','County mail carrier','I know every dog on the route. Only three have an opinion of me.'],
+ ['Lena Wade','Orchard keeper','Every fall I promise myself I won’t put up another jar.'],
+ ['Cal Finch','Traveling photographer','Stand stock-still until I put my hat back on.']
+]
+const chains=[
+ ['Ruth’s rounds','Ruth Bell has a bag of dressings and a house call uphill. Her mule has gone lame.',['Give her a lift','−5 rig','rig',-5],['Pack her lunch','−1 meal','meals',-1],'A paper parcel','Ruth leaves a parcel at the garage. “You looked about ready to fall asleep at the wheel.”',['Take supper','+4 meals','meals',4],['Sleep an hour','+28 rest','stamina',28]],
+ ['Will’s trunk','A brass latch has sprung. Will Crowder has one minute to gather a honeymoon couple’s clothes.',['Carry the trunk','−7 rest','stamina',-7],['Buy a strap','$6','cash',-6],'A porter remembers','Will spots you in the crowd. The newlyweds left a reward and a tin of biscuits.',['Take reward','+$24','cash',24],['Take biscuits','+5 meals','meals',5]],
+ ['Four parts short','June Lay needs a bass singer for the singing school. “You can read the shapes, can’t you?”',['Sing bass','−6 rest','stamina',-6],['Rent a piano','$9','cash',-9],'Dinner on the grounds','June saves a place by the pie table. “Our bass section is improving,” she says with a wink.',['Fill a basket','+4 meals','meals',4],['Sit with June','+25 rest','stamina',25]],
+ ['The broken tooth','Eli Cooper needs help lifting a wooden gear. The mill has stood silent for three days.',['Lift the gear','−9 rest','stamina',-9],['Hire help','$8','cash',-8],'A millwright’s favor','Eli catches up at a filling station. He can fix that knock you’ve been hearing.',['Open the hood','+31 rig','rig',31],['Take his fee','+$18','cash',18]],
+ ['A column inch','Ada Price is late filing her story on the county fair. The telegraph office wants cash up front.',['Pay the fee','$7','cash',-7],['Drive her over','−5 rig','rig',-5],'The evening edition','Ada saved the first copy for you. There’s an envelope from the editor tucked inside.',['Collect expenses','+$23','cash',23],['Use café coupon','+3 meals','meals',3]],
+ ['The scattered post','A gust tears a sack loose from Otis Green’s cart. Letters tumble down the bank.',['Climb down','−8 rest','stamina',-8],['Lend a handcart','$5','cash',-5],'Special delivery','Otis returns your favor with a parcel from his brother’s garage.',['Fit new springs','+25 rig','rig',25],['Sell the parcel','+$19','cash',19]],
+ ['A barrel of apples','Lena Wade’s wagon is tipping. A whole autumn’s picking is about to roll down the grade.',['Brace the wheel','−6 rest','stamina',-6],['Tow the wagon','−4 rig','rig',-4],'Windfalls','Lena kept the best fruit for you. A grocer has his eye on it, too.',['Pack apples','+5 meals','meals',5],['Sell to grocer','+$21','cash',21]],
+ ['Under the dark cloth','Cal Finch is making a family portrait. A baby is crying and the tripod is sinking into mud.',['Steady the legs','−5 rest','stamina',-5],['Buy a toy','$4','cash',-4],'A silver print','Cal hands over a portrait of you beside the car. The family sent a thank-you as well.',['Take their gift','+$16','cash',16],['Stay for supper','+21 rest','stamina',21]]
+]
+function castTrip(){
+ let a=pick(8),b=(a+1+pick(7))%8
+ return [a,b]
+}
+function makeStory(i,n,late){
+ let [t,x,a,b,u,y,c,d]=chains[n]
+ return [i,'portrait',late?u:t,late?y:x,late?[c,d]:[a,b,['Keep going','No cost']]]
+}
+const firstStory=episodes.length
+for(let i=0;i<2;i++)for(let n=0;n<8;n++)for(let late of [false,true])episodes.push(makeStory(i,n,late))
+const roadside=[
+ ['A loose raft','A raft of logs pulls at its rope. The ferryman needs another pair of hands.',['Haul together','−9 rest · +$16','stamina',-9,'cash',16],['Book passage','$9 · −16 heat','cash',-9,'heat',-16]],
+ ['Chestnuts in the leaves','A family gathers chestnuts beside a blighted tree. Their baskets are nearly full.',['Gather nuts','−8 rest · +3 meals','stamina',-8,'meals',3],['Buy a basket','$6 · +2 meals','cash',-6,'meals',2]],
+ ['A traveling show','A canvas curtain goes up across a wagon. The crowd wants to see the moving pictures.',['Stay for the reel','+14 rest · +8 heat','stamina',14,'heat',8],['Buy a ticket','$6 · +16 rest','cash',-6,'stamina',16]],
+ ['The quilting bee','A quilt auction is raising money for the school roof. The women need someone to call bids.',['Call the bids','−8 rest · −20 heat','stamina',-8,'heat',-20],['Buy a quilt','$14 · −20 heat','cash',-14,'heat',-20]],
+ ['A stray foxhound','A hound follows the car for a mile. The brass tag gives a name and a farm up the valley.',['Return him','−6 rig · +$22','rig',-6,'cash',22],['Feed him','−1 meal · −9 heat','meals',-1,'heat',-9]],
+ ['Red clay rut','The right wheel spins. A farmer offers his team, but he’s driving a hard bargain.',['Hire the team','$9 · +10 rig','cash',-9,'rig',10],['Dig out','−9 rest · −10 heat','stamina',-9,'heat',-10]],
+ ['A wet ledger','The ferry ledger is soaked. Names are fading into violet smears.',['Copy the page','−8 rest · +22 lead','stamina',-8,'lead',22],['Pay the clerk','$8 · +15 lead','cash',-8,'lead',15]],
+ ['Fire on the ridge','Smoke boils out of a hollow. A fire crew asks for every shovel in the county.',['Join the line','−12 rest · +$20','stamina',-12,'cash',20],['Carry water','−6 fuel · +16 lead','fuel',-6,'lead',16]],
+ ['A county fair','A mule race has drawn half the valley. The ticket taker recognizes your badge.',['Work the gate','−7 rest · +20 lead','stamina',-7,'lead',20],['Buy a plate','$5 · +2 meals','cash',-5,'meals',2]],
+ ['Wrong number','An operator connects you to a feed store by mistake. The proprietor sounds eager to talk.',['Hear him out','−6 rest · +15 lead','stamina',-6,'lead',15],['Order supplies','$12 · +4 meals','cash',-12,'meals',4]],
+ ['The borrowed jack','A touring car sits on three wheels. Its owner is a mechanic on his way to work.',['Lend a jack','−6 rest · +16 rig','stamina',-6,'rig',16],['Share breakfast','−1 meal · +12 lead','meals',-1,'lead',12]],
+ ['The empty pump','A handwritten sign reads “Dry until Friday.” A delivery truck idles across the street.',['Buy a can','$12 · +25 fuel','cash',-12,'fuel',25],['Unload crates','−9 rest · +18 fuel','stamina',-9,'fuel',18]]
+]
+const firstRoad=episodes.length
+roadside.forEach(([t,x,a,b],j)=>episodes.push([+(j>=6),'road',t,x,[a,b,['Move on','No cost']]]))
+const landmarkStories={
+ cove:['Fence day','A steer is loose in the corn. Three families are putting the split rails back before dark.',['Stack rails','−9 rest · +4 meals','stamina',-9,'meals',4],['Lend the car','−5 rig · −14 heat','rig',-5,'heat',-14]],
+ mill:['A miller’s measure','A flour-covered miller has a line of wagons waiting. He asks for a hand with the scales.',['Weigh sacks','−7 rest · +18 lead','stamina',-7,'lead',18],['Buy cornmeal','$6 · +4 meals','cash',-6,'meals',4]],
+ church:['Sunday best','A wedding party has taken over the churchyard. Somebody’s forgotten the flowers.',['Fetch the bouquet','−5 rig · −19 heat','rig',-5,'heat',-19],['Stay for cake','+2 meals · +5 heat','meals',2,'heat',5]],
+ elkmont:['The last excursion','A tourist bound for Knoxville left a valise by the track. The next train is already whistling.',['Chase the train','−7 rig · +$23','rig',-7,'cash',23],['Find a porter','$4 · −10 heat','cash',-4,'heat',-10]],
+ club:['The register','A cook has kept a list of every grocery wagon up to the clubhouse this week.',['Read the book','−8 rest · +21 lead','stamina',-8,'lead',21],['Help with dishes','−5 rest · +3 meals','stamina',-5,'meals',3]],
+ sinks:['A sodden suitcase','A suitcase spins in the eddy. A honeymoon couple watches from the bank.',['Borrow a pole','$4 · −16 heat','cash',-4,'heat',-16],['Fetch the ferryman','−8 rest · +$17','stamina',-8,'cash',17]],
+ tremont:['Bee tree','A beekeeper has a hollow log full of honey and a broken wagon tongue.',['Tow him home','−6 rig · +5 meals','rig',-6,'meals',5],['Buy a comb','$6 · +12 rest','cash',-6,'stamina',12]],
+ y:['Two sets of tracks','Fresh prints run down to the water. A boy with a cane pole says he saw the car.',['Walk the bank','−10 rest · +23 lead','stamina',-10,'lead',23],['Buy his catch','$5 · +3 meals','cash',-5,'meals',3]],
+ river:['A lost cant hook','A lumberman has dropped his tool in the shallows. He offers a day’s pay to get it back.',['Wade in','−10 rest · +$15','stamina',-10,'cash',15],['Lend a tool','−1 part · −21 heat','parts',-1,'heat',-21]],
+ town:['A trainload of bark','A brakeman offers a ride to the next siding. He says there’s news about a suspicious shipment.',['Ride along','−6 rest · +20 lead','stamina',-6,'lead',20],['Share his lunch','+15 rest','stamina',15]],
+ wall:['The tannery gate','A belt maker sets out a row of leather offcuts as the whistle blows. “Better than new,” he says.',['Buy a belt','$10 · +1 part','cash',-10,'parts',1],['Trade a jug','−1 jug · +26 rig','jugs',-1,'rig',26]],
+ bridge:['A cracked plank','A loose plank flips up. Two carpenters ask for help carrying lumber.',['Help carry','−9 rest · −22 heat','stamina',-9,'heat',-22],['Pay for wood','$9 · +12 rig','cash',-9,'rig',12]],
+ college:['The chemistry lecture','A professor is giving a public talk on the dangers of tainted liquor. The hall is packed.',['Listen in','+12 rest','stamina',12],['Interview guests','−8 rest · +25 lead','stamina',-8,'lead',25]],
+ court:['The dry docket','Case after case is called under the clock tower. A reporter offers a copy of her notes.',['Buy notes','$10 · +25 lead','cash',-10,'lead',25],['Wait for recess','+15 rest','stamina',15]],
+ alcoa:['Changing shifts','The night foreman points out a truck that came through twice. His crew remembers more.',['Talk to workers','−8 rest · +24 lead','stamina',-8,'lead',24],['Use the garage','$10 · +24 rig','cash',-10,'rig',24]],
+ gay:['A streetcar stalls','A streetcar blocks the steel span. The conductor begs for a push.',['Push together','−11 rest · −26 heat','stamina',-11,'heat',-26],['Wait in line','+14 rest · +8 heat','stamina',14,'heat',8]],
+ market:['Closing the stalls','The last grocer offers his day’s takings for a lift home. His cases are heavier than they look.',['Load the cases','−8 rig · +$29','rig',-8,'cash',29],['Buy supper','$6 · +17 rest','cash',-6,'stamina',17]],
+ depot:['The baggage room','A porter has a crated banjo with no ticket. A bandleader is waiting across town.',['Deliver it','−6 rig · +$22','rig',-6,'cash',22],['Find a cab','$6 · −14 heat','cash',-6,'heat',-14]],
+ pike:['The milk run','A dairy wagon has shed its load. A white stream runs down the pike.',['Help clean up','−7 rest · −20 heat','stamina',-7,'heat',-20],['Buy a can','$5 · +3 meals','cash',-5,'meals',3]]
+}
+const byPlace={}
+for(let [place,[title,x,a,b]] of Object.entries(landmarkStories)){
+ let i=['mill','club','y','town','college','court','alcoa'].includes(place)?1:0
+ byPlace[place]=episodes.push([i,'road',title,x,[a,b,['Pass by','No cost']]])-1
+}
+
+function selectStory(g,k){
+ let i=k%2
+ if(!g.cast)return k+pick(2)*7
+ let id=firstStory+i*16+2*g.cast[i]
+ if(k===g.meet[i])return id
+ if(k===g.reunion[i]&&g.helped[i])return id+1
+ let local=byPlace[g.route[k+1]]
+ if(local!=null&&roll(50))return local
+ if(!g.region&&roll(28))return k+pick(2)*7
+ let bag=[0,1,2,3,4,5].filter(j=>!g.drawn.includes(firstRoad+6*i+j))
+ let preferred=(i?g.orders[1][2]:g.last)+3*(g.w===1?1:0)
+ let n=firstRoad+6*i+(bag.includes(preferred)&&roll(55)?preferred:bag[pick(bag.length)])
+ g.drawn.push(n);return n
+}
+
+function stop(g){
+ let k=g.pending.shift(),n=selectStory(g,k),[i,key,title,text,rows]=episodes[n],s=g.stats[i]
+ event(g,i,key,title,text,rows.map(([a,b,k,x])=>[a,b,!!k&&x<0&&s[k]+x<(['stamina','rig','jugs'].includes(k)?1:0)]));g.event.story=n;g.event.at=k+1
+ if(n>=firstStory&&n<firstRoad){g.event.person=g.cast[i];g.event.late=!!((n-firstStory)%2)}
+}
+function storyChoice(g,e,o){
+ let [i,,, ,rows]=episodes[e.story],s=g.stats[i],row=rows[o]
+ for(let j=2;j<row.length;j+=2){let k=row[j],a=s[k]+row[j+1];s[k]=k==='cash'?a:clamp(a)}
+ if(e.person!=null&&!e.late){
+ g.helped[i]=o!==2
+ if(o!==2){trust(g,i?-1:1);news(g,roles[i]+' helped a neighbor. Local trust +1.')}
+ }
+ g.logs[i].unshift(g.shift+' · '+(e.person!=null?people[e.person][0]+' · ':'')+e.title+' — '+row[0]+' ('+row[1]+')')
+ finish(g)
+}
+
+const roads=['River Road','Ridge Trail','Old Turnpike'], places=historyNotes.map(x=>x[0])
+const choices=[
+[['Crawl','Steady','Flat-Out'],['Backroads','Blend In','Hot'],roads,['Push On','Repair','Lay Low','False Trail']],
+[['Grid Sweep','Standard','Blitz'],['Work Leads','Checkpoint','Pursuit'],roads,['Scan','Tip $20','Block $15','Refit $25']]]
+const roles=['Bootlegger','Revenuer'], weather=['Clear','Rain','Fog']
+const roll=n=>Math.random()*100<n, pick=n=>Math.floor(Math.random()*n), clamp=x=>Math.max(0,Math.min(100,x))
+const regions=[
+ ['Tennessee','Great Smoky Mountains','Little River','Knoxville','A logging train sheds a load of timber at the crossing.','Move timber','Call sawyers'],
+ ['North Carolina','Blue Ridge','French Broad','Asheville','The river has carried off the ferry rope. Families wait on both banks.','Haul rope','Send a boat'],
+ ['Virginia','Blue Ridge','Roanoke River','Roanoke','A fruit wagon breaks down on the grade. Apples roll under the horses.','Lift wagon','Find a team'],
+ ['Kentucky','Cumberland Plateau','Kentucky River','Louisville','A coal train stalls over the crossing. A doctor needs the road open.','Clear a path','Wire depot'],
+ ['West Virginia','Kanawha Valley','Kanawha River','Charleston','A coal barge grounds near the landing. Men call for help from the bank.','Carry lines','Get a tug'],
+ ['Georgia','Blue Ridge foothills','Chattahoochee','Atlanta','A cotton wagon overturns. A family is trying to save the bales from rain.','Stack bales','Fetch tarps']
+]
+const regionalRoutes=[[],
+ ['Balsam Gap','Waynesville','Lake Junaluska','Clyde','Canton','Hominy Creek','Enka Road','West Asheville','Asheville'],
+ ['Blue Ridge Hollow','Ferrum','Rocky Mount','Boones Mill','Back Creek','Cave Spring','Roanoke River','Gainsboro','Roanoke'],
+ ['Pine Mountain','Harlan','Pineville','Corbin','London','Richmond','Lexington','Shelbyville','Louisville'],
+ ['New River Gorge','Thurmond','Fayette Station','Hawks Nest','Gauley Bridge','Kanawha Falls','Montgomery','Malden','Charleston'],
+ ['Dawson County','Dawsonville','Etowah River','Coal Mountain','Cumming','Alpharetta','Roswell','Peachtree Road','Atlanta']]
+const localNotes=[
+ [],
+ ['The gap separates the headwaters of two mountain watersheds.','Rail service helped Waynesville develop a summer tourist trade.','The Methodist assembly opened here in 1913.','The Pigeon River runs through Clyde.','A pulp mill began operating here in 1908.','The creek runs east toward the French Broad.','The Enka rayon plant would arrive later, at the end of the decade.','West Asheville became part of Asheville in 1917.','The city’s architecture reflects a building boom in the 1920s.'],
+ ['Orchards and small farms dotted the slopes of Franklin County.','The Ferrum Training School opened in 1914.','Rocky Mount is the seat of Franklin County.','The town takes its name from a mill on Maggodee Creek.','Back Creek drains part of the Blue Ridge foothills.','Farms occupied much of this part of Roanoke County.','The river runs east through the Blue Ridge.','Gainsboro was a center of Black business and cultural life.','Norfolk & Western’s shops made Roanoke a major railroad city.'],
+ ['Pine Mountain stretches along the eastern Kentucky coalfields.','Coal mining shaped Harlan County’s economy.','Pineville grew near a Cumberland River crossing.','The Louisville & Nashville Railroad operated a major junction here.','London is the seat of Laurel County.','Richmond was the site of a Civil War battle in 1862.','Horse breeding was a major industry in the Bluegrass.','The road here connected two important Bluegrass cities.','River freight and railroads met at the Falls of the Ohio.'],
+ ['The Chesapeake & Ohio Railway carried coal along the New River.','Rail traffic made Thurmond a busy commercial center.','A river crossing here linked opposite sides of the gorge.','The cliffs overlook the New River gorge.','The Gauley and New rivers meet here to form the Kanawha.','The falls are a natural barrier to river navigation.','Rail and river traffic served the surrounding coalfields.','The Kanawha Valley was an important center of salt production.','West Virginia’s capital sits at the confluence of the Elk and Kanawha rivers.'],
+ ['Dawson County lies in the foothills of the southern Appalachians.','The town became the county seat in the 1850s.','The river runs west across north Georgia.','Farmers in northern Georgia grew cotton and food crops.','Cumming has been the seat of Forsyth County since the 1830s.','In 1924 Alpharetta was still the seat of Milton County.','Mill workers used power from Vickery Creek.','The road led south through Buckhead toward the city.','Atlanta grew around a junction of Southern railroads.']]
+const patterns=['farm farm falls church factory bridge mill college city','farm college court mill falls church iron market city','falls factory bridge train church court college farm city','falls train bridge farm iron falls factory mill city','farm court bridge farm church market mill train city']
+for(let a=1;a<6;a++) regionalRoutes[a].forEach((name,j)=>{
+ let type=patterns[a-1].split(' ')[j]
+ atlas['region'+a+j]=[name,type,['A lantern burns in a kitchen window.','A wagon passes in a cloud of red dust.','Cold mist beads on your coat.','A bell rings across the valley.','The shift whistle carries for miles.','The wheels rattle over the boards.','A dog barks at the passing cars.','The city lights come into view.','Somewhere a piano starts up.'][j],localNotes[a][j]]
+})
+const teams=[
+ [['Earl McCoy','Mechanic','Patch on the move','+12 rig','My boy wants this old car when he turns sixteen.'],['Ruby Lawson','Local guide','Call in a favor','−17 heat, −8 rival lead','Half the valley came to my wedding.'],['Silas Boone','Driver','Take the wheel','−7 wear, −6 fatigue','I promised Ma I’d get us home in one piece.'],['Doc Hensley','Physician','Tend the crew','+17 stamina, heal 1','I still owe the druggist for the last bottle.']],
+ [['Mabel Reed','Analyst','Check a witness','Verify trail, +14 lead','There are two versions of every story. I keep both.'],['Isaac Cole','Deputy','Rally volunteers','+1 patrol trust, +8 lead','These are my neighbors. I have to live here after you leave.'],['Lou Briggs','Motor officer','Service cruiser','+14 rig, +15 fuel','I can get another hundred miles out of her.'],['Nora Ellis','Medic','Rest the squad','+17 stamina, heal 1','You can give orders tomorrow. Tonight you sleep.']]
+]
+function newWorld(region=0,distance=8){
+ return {id:Date.now()+'-'+Math.random(),region,distance,limit:Math.ceil(distance*1.5),miles:0,trust:0,marks:0,need:distance===8?1:distance===20?3:6,
+ crews:teams.map(t=>t.map(()=>({hp:2,ready:1}))),intel:[],dispatch:[],tasks:[],bridge:0,watch:null,pressure:0,injury:0,restock:0,incident:0,ethics:0,bulletin:'',towns:0}
+}
+function news(g,msg){g.bulletin=msg;g.dispatch.unshift(g.shift+' · '+msg);note(g,msg)}
+function trust(g,d){g.trust=Math.max(-4,Math.min(4,g.trust+d))}
+function useCrew(g,i,n){
+ if(n==null||n<0)return
+ let m=g.crews[i][n],s=g.stats[i]
+ m.ready=g.shift+(m.loyal?2:3)
+ let amt=(m.hp===1?.5:1)*spirit(g,i,n),add=(k,x)=>s[k]=clamp(s[k]+Math.round(x*amt))
+ if(n===3){add('stamina',17);let patient=g.crews[i].find(a=>a.hp===1);if(patient)patient.hp=2}
+ else if(i===0){
+ if(!n)add('rig',12)
+ if(n===1){add('heat',-17);g.stats[1].lead=clamp(g.stats[1].lead-Math.round(8*amt))}
+ if(n===2){g.driver=amt}
+ }else{
+ if(!n)add('lead',14)
+ if(n===1){trust(g,-1);add('lead',8)}
+ if(n===2){add('rig',14);add('fuel',15)}
+ }
+ g.logs[i].unshift(g.shift+' · '+teams[i][n][0]+' — '+teams[i][n][2])
+}
+const bonds=[
+ ['Earl finds a letter from his son under the seat. School starts soon. He wants to send money for shoes.','Buy shoes'],
+ ['Ruby’s cousin has lost the farm. Ruby asks for enough to get the family through the week.','Help out'],
+ ['Silas spots the old garage where he learned to drive. His first boss needs a loan for a new jack.','Lend money'],
+ ['Doc’s old gambling debt has caught up with him. His hands shake as he opens the telegram.','Settle it'],
+ ['Mabel’s best witness has been evicted. She asks to put the family up at the boarding house.','Pay for beds'],
+ ['Isaac’s brother has lost a week’s work sitting in court. The sheriff says he will never be paid.','Cover wages'],
+ ['Lou’s apprentice wants to sit the mechanics exam but cannot afford the trip.','Buy a ticket'],
+ ['Nora is running short of bandages after tending to a sick family along the road.','Buy supplies']
+]
+const inquiryNames=['Conflicting accounts','Two sets of prints','A depot telegram','A missing receipt','The ferryman’s notes','An anonymous letter','A plate in the mud','Reports from the mill']
+const bureauNotes=['A councilman offers a donation if you leave his district alone.','A dealer offers free fuel if you ignore his warehouse.','A hotel owner offers to cover expenses in exchange for a favor.','A party boss promises campaign cash if you stop asking questions.','A judge’s cousin offers money to keep the family name out of court.']
+const offers=['The grocer will donate supplies to families on the road. A patrol clerk is copying his sales book.','A relief kitchen needs beans. The deputy at the door records every purchase.','A church pantry is running low. A local reporter is writing down the names of buyers.','A mill family needs food. A county clerk is checking sales at the company store.','A lunch counter offers a travel hamper. The sheriff is asking the cook about customers.']
+
+function schedule(g){
+ countySchedule(g)
+ if(g.distance>8&&g.miles>=6+10*(g.crossroads||0)&&g.miles<g.distance){
+ g.crossroads=(g.crossroads||0)+1
+ g.tasks.push('bond0','bond1')
+ }
+
+ if(g.miles>=g.distance)return
+ if(!g.masquerade&&g.miles>=Math.min(4,g.distance-1)&&(g.region===1||roll(32))){
+ g.masquerade=true;g.tasks.push('guise')
+ }
+ let stage=Math.floor((g.miles+1)/5)
+ if(stage>g.restock&&g.distance>8){
+ g.restock=stage
+ for(let s of g.stats){s.rig=clamp(s.rig+47);s.meals+=5;s.stamina=clamp(s.stamina+40);s.cash+=22}
+ g.stats[0].parts++;g.stats[1].fuel=clamp(g.stats[1].fuel+52)
+ news(g,'Way station. Both sides get repairs, meals, rest and $22.')
+ }
+ if(g.miles>=2+g.incident*9){g.tasks.push('shared');g.incident++}
+ if(g.miles>=3+g.injury*8){
+ let i=g.injury%2
+ g.tasks.push('hurt'+i,'hurt'+(1-i));g.injury++
+ }
+ if(g.miles>=5+g.ethics*8){g.tasks.push('bureau','offer');g.ethics++}
+ if(g.miles>=1+g.towns*5){g.tasks.push('case');g.towns++}
+}
+const incidents=[
+ ['The crossing',null],
+ ['The schoolhouse','A windstorm ripped the roof off the school. Rain is soaking the books.','Move books','Hire roofers'],
+ ['Flooded stalls','A swollen creek has flooded market day. Farmers are losing their stock.','Drive cattle','Send wagons'],
+ ['Mill fire','A spark in the sawdust has set the mill alight. Families form a bucket line.','Carry water','Bring pumps'],
+ ['The sick ward','The county nurse is out of beds. The church hall needs blankets before nightfall.','Haul bedding','Find a doctor']]
+function task(g){
+ let key=g.tasks.shift(),[b,r]=g.stats
+ if(['townA','townB','fair0','fair1','hearing','folk'].includes(key))return extraTask(g,key)
+ if(key==='guise'){
+ event(g,1,'guise','A face in the crowd','The hotel is full. Pick a cover for your deputy. Each brings a different reward if the runner guesses wrong.',[['Violinist','+24 lead'],['Grocer','+3 meals'],['Conductor','+2 patrol trust']])
+ }else if(key==='guess'){
+ event(g,0,'guise','The boarding house','The cook says a deputy is staying here. Which guest is playing a part? The patrol picked one in secret.',[['Violinist','Protect lead'],['Grocer','Deny meals'],['Conductor','Deny trust']])
+ }else if(key==='shared'||key==='reply'){
+ let i=+(key==='reply'),a=incidents[(g.incident-1)%5],d=a[1]?a:[a[0],...regions[g.region].slice(4)]
+ event(g,i,'bridge',d[0],d[1]+' Both sides decide separately.',[[d[2],'−8 stamina'],[d[3],'$12',g.stats[i].cash<12],['Keep moving','Risk delays']])
+ }else if(key.startsWith('bond')){
+ let i=+key[4],ids=g.crews[i].map((m,j)=>m.hp&&!m.story?j:-1).filter(j=>j>=0)
+ if(!ids.length)return finish(g)
+ let j=ids[pick(ids.length)],m=g.crews[i][j],a=bonds[i*4+j]
+ m.story=true
+ event(g,i,'bond',teams[i][j][0],a[0],[[a[1],'$15 · loyal',g.stats[i].cash<15],['Stay and listen','−9 rest · loyal'],['Refuse','Risk departure']])
+ g.event.member=j
+ }else if(key.startsWith('hurt')){
+ let i=+key[4],s=g.stats[i],ids=g.crews[i].map((a,n)=>a.hp?n:-1).filter(n=>n>=0)
+ if(!ids.length)return finish(g)
+ let j=ids[pick(ids.length)],m=g.crews[i][j]
+ event(g,i,'health',teams[i][j][0],['A fever sets in after the crossing.','A loose crate lands on a foot.','Days of broken sleep take their toll.','A wrist twists changing a tire.'][(g.injury+j+i)%4]+' '+(m.hp===1?'Another injury ends their run.':'An injury halves their skill.'),[['See doctor','$14 · full health',s.cash<14],['Stand down','Miss 2 shifts'],['Push on',m.hp===1?'Lose member':'Take injury'],['Send home','Leave for run']])
+ g.event.member=j
+ }else if(key==='case'){
+ event(g,1,'clues',inquiryNames[(g.towns-1)%8],g.seen==null?'Nobody agrees on the car. A county clerk offers you the toll book.':'A witness points to '+roads[g.seen]+'. A second witness disputes it.',[['Audit ledger','$10 · verify last road',r.cash<10],['Back witness','+16 lead or −12',g.seen==null],['Hear neighbors','+1 patrol trust'],['Post watch','25 lead · 1 shift',r.lead<25]])
+ }else if(key==='watch'){
+ event(g,1,'station','Choose a road','A county car can cover a second road next shift. The runner will hear where it is posted.',roads.map(x=>[x,'One shift']))
+ }else if(key==='bureau'){
+ event(g,1,'station','A wire from Treasury','Treasury wants results. '+bureauNotes[g.ethics-1],[['Request deputies','−$12 · pressure',r.cash<12],['Refuse the deal','+2 patrol trust'],['Take donation','+$36 · lose trust']])
+ }else{
+ event(g,0,'camp',['The grocer’s offer','A relief kitchen','The church pantry','The company store','A lunch counter'][g.ethics-1],offers[g.ethics-1],[['Help families','−1 meal · +2 trust',!b.meals],['Buy supplies','$8 · +4 meals',b.cash<8],['Decline','No record']])
+ }
+ g.event.task=key
+}
+function decide(g,e,o){
+ let i=e.i,s=g.stats[i],[b,r]=g.stats,k=e.task
+ if(k==='guise'){g.cover=o;g.tasks.unshift('guess')}
+ else if(k==='guess'){
+ let z=g.cover,name=['violinist','grocer','conductor'][z]
+ delete g.cover
+ if(z===o){b.heat=clamp(b.heat-15);trust(g,1);news(g,'The runner spotted the '+name+'. Heat −15 and runner trust +1.')}
+ else{
+ if(z===0)r.lead=clamp(r.lead+24)
+ if(z===1)r.meals+=3
+ if(z===2)trust(g,-2)
+ news(g,'The '+name+' went unnoticed. Patrol gains '+['24 lead','3 meals','2 trust'][z]+'.')
+ }
+ }
+ else if(k==='shared'){g.promise=o;g.tasks.unshift('reply')}
+ else if(k==='reply'){
+ let pair=[g.promise,o]
+ pair.forEach((x,j)=>{let t=g.stats[j];if(x===0)t.stamina=clamp(t.stamina-8);if(x===1)t.cash-=12})
+ let both=pair.every(x=>x!==2),none=pair.every(x=>x===2)
+ if(both){b.rig=clamp(b.rig+10);r.rig=clamp(r.rig+10);news(g,'Both crews helped. The town repairs both vehicles (+10).')}
+ else if(none){g.bridge=2;news(g,'Nobody helped. River Road costs both sides 12 extra rig for two shifts.')}
+ else{trust(g,o===2?2:-2);news(g,roles[o===2?0:1]+' helped alone. Neighbors swing two points their way.')}
+ delete g.promise
+ }else if(k.startsWith('bond')){
+ let m=g.crews[i][e.member]
+ if(o===0)s.cash-=15
+ if(o===1)s.stamina=clamp(s.stamina-9)
+ if(o!==2){m.loyal=true;m.ready=g.shift+1}
+ else if(roll(40)){m.hp=0;news(g,e.title+' quits. '+roles[i]+' loses a specialist.')}
+ g.logs[i].unshift(g.shift+' · '+e.title+(m.loyal?' became loyal. Rests only one shift.':m.hp?' stays, reluctantly.':' left the team.'))
+ }else if(k.startsWith('hurt')){
+ let m=g.crews[i][e.member]
+ if(o===0){s.cash-=14;m.hp=2}
+ if(o===1)m.ready=g.shift+3
+ if(o===2)m.hp--
+ if(o===3)m.hp=0
+ g.logs[i].unshift(g.shift+' · '+e.title+' — '+(m.hp?e.opts[o][0]:'left the team for this run.'))
+ }else if(k==='case'){
+ if(o===0){r.cash-=10;g.seen=g.last;r.lead=clamp(r.lead+10);g.intel.unshift([g.shift,g.last,true]);g.logs[1].unshift(g.shift+' · Ledger confirms '+roads[g.last]+'.')}
+ if(o===1){let right=g.seen===g.last;if(right)g.intel.unshift([g.shift,g.last,true]);r.lead=clamp(r.lead+(right?16:-12));g.logs[1].unshift(g.shift+' · Witness '+(right?'confirmed.':'discredited.'));if(!right)g.seen=null}
+ if(o===2){trust(g,-1);news(g,'The patrol heard local concerns. Patrol trust +1.')}
+ if(o===3){r.lead-=25;g.tasks.unshift('watch')}
+ }else if(k==='watch'){
+ g.watch=o;news(g,'County car posted on '+roads[o]+' next shift. Other roads remain open.')
+ }else if(k==='bureau'){
+ if(!o){r.cash-=12;g.pressure=2;news(g,'Extra deputies arrive. Runner heat +8 for two shifts.')}
+ if(o===1){trust(g,-2);news(g,'The patrol refused a payoff. Patrol trust +2.')}
+ if(o===2){r.cash+=36;trust(g,2);r.lead=clamp(r.lead-15);news(g,'A political deal leaks. Runner trust +2, patrol lead −15.')}
+ }else{
+ if(!o){b.meals--;trust(g,2);news(g,'The runner fed local families. Runner trust +2.')}
+ if(o===1){b.cash-=8;b.meals+=4;r.lead=clamp(r.lead+20);news(g,'A grocer reports a large purchase. Patrol lead +20.')}
+ if(o===2)g.logs[0].unshift(g.shift+' · Passed the store quietly.')
+ }
+ finish(g)
+}
+
+function journey(a,prior){return a?regionalRoutes[a].map((_,j)=>'region'+a+j):itinerary(prior)}
+function fresh(names,tier,kits,region=0,distance=8){
+ let b={rig:100,meals:5,jugs:12,cash:90,parts:2,stamina:95,heat:15},r={rig:100,meals:5,fuel:100,cash:100,stamina:95,lead:20}
+ if(kits[0]==1)Object.assign(b,{jugs:16,cash:55,parts:1})
+ if(kits[0]==2)Object.assign(b,{jugs:9,parts:4,heat:0,cash:120})
+ if(kits[1]==1)Object.assign(r,{lead:50,cash:70})
+ if(kits[1]==2)Object.assign(r,{cash:145,fuel:70})
+ return {...newWorld(region,distance),route:journey(region),cast:castTrip(),meet:[pick(2)*2,roll(65)?1:3],reunion:[roll(50)?4:6,5],drawn:[],helped:[false,false],visited:[],names,tier,stats:[b,r],shift:1,leg:0,w:0,logs:[['Deliver at least one jug before the deadline.'],['Find the runner and stop the shipment.']],art:['start','station'],orders:[],event:null,over:null,last:null,seen:null,pending:[],next:0}
+}
+function note(g,a,b=a){g.logs[0].unshift(g.shift+' · '+a);g.logs[1].unshift(g.shift+' · '+b)}
+function valid(g,i,o){
+ if(!Array.isArray(o)||![4,5].includes(o.length)||!choices[i].every((row,j)=>Number.isInteger(o[j])&&row[o[j]]))return false
+ let s=g.stats[i]
+ if(o.length===5&&o[4]!==-1&&(!Number.isInteger(o[4])||!g.crews[i][o[4]]?.hp||g.crews[i][o[4]].ready>g.shift))return false
+ return i?s.cash>=[0,20,15,25][o[3]]:o[3]!==1||s.parts>0||s.cash>=25
+}
+function ai(g,i){
+ let order=strategy(g,i),s=g.stats[i]
+ let prefs=i?(s.fuel<50||s.rig<55?[2,3,0,1]:[0,1,3,2]):(s.rig<60?[0,2,3,1]:[2,1,0,3])
+ if(s.stamina<44)prefs.unshift(3)
+ return [...order,prefs.find(j=>g.crews[i][j].hp&&g.crews[i][j].ready<=g.shift)??-1]
+}
+function strategy(g,i){
+ let s=g.stats[i],d=g.tier
+ if(i)return [s.fuel<35?0:roll(20*d)?2:1,roll(40-18*d)?0:1+pick(2),g.seen!=null&&roll([10,55,80][d])?g.seen:pick(3),s.fuel<30&&s.cash>=25?3:s.cash>=15&&roll(20*d)?2:0]
+ return [s.rig<30?0:roll(15+15*d)?2:1,s.heat>45?0:1,roll(30*d)?2:pick(3),s.rig<48&&(s.parts||s.cash>=25)?1:s.heat>60?2:roll(15*d)?3:0]
+}
+function event(g,i,key,title,text,opts){g.event={i,key,title,text,opts}}
+function finish(g,reason){
+ let [b,r]=g.stats
+ let cause=reason||(!b.rig?'Wrecked on the trail':!b.jugs?'Shipment lost':!b.stamina?'Crew exhausted':null)
+ if(!cause&&g.tasks.length)return task(g)
+ if(!cause&&g.pending.length)return stop(g)
+ if(cause||g.leg>=8||g.shift>=g.limit){
+ let winner=!cause&&g.leg>=8?0:1
+ g.over={winner,jugs:b.jugs,cash:b.cash,rig:b.rig,reason:cause||(winner?'Time ran out':'Shipment delivered'),score:winner?100*(g.limit+1-g.shift)+r.lead+r.rig+r.cash:45*b.jugs+b.cash+b.rig}
+ if(g.world)closeWorld(g)
+ g.event=null;note(g,g.over.reason);return
+ }
+ if(!r.fuel||!r.rig||!r.stamina){
+ if(!g.recovery){g.recovery=true;g.logs[1].unshift(g.shift+' · Patrol grounded. Refit now or miss one patrol for relief.')}
+ else{r.fuel=Math.max(38,r.fuel);r.rig=Math.max(38,r.rig);r.stamina=Math.max(38,r.stamina);g.recovery=false;news(g,'County relief sent a replacement cruiser and a fresh driver.')}
+ }else g.recovery=false
+ g.event=null;g.orders=[];g.shift++;g.w=pick(3)
+}
+function garageStop(g){
+ // Resolve each team's private service order before the shared travel tick.
+ if(g.region===1&&(!g.world||g.world.year===1924)){
+  g.garages??=[null,null]
+  for(let i=0;i<2;i++){
+   if(g.garages[i]||g.orders[i][3]!==[1,3][i])continue
+   let price=i?'Save $25':g.stats[0].parts?'Keep your spare part':'Save $25'
+   event(g,i,'blair','Bill Blair Sr.','A boy from High Point hears a knock the whole garage missed. Bill is thirteen. He has time for one job.',[
+    ['Salvage the belt',price],['Smooth the ride','−5 wear × 3 drives'],['Pack a spare','One roadside rescue']])
+   return
+  }
+ }
+ g.event=null
+ resolve(g)
+}
+function getWorkshop(g,i,n){
+ g.garages[i]={service:n,left:[1,3,1][n]}
+ g.logs[i].unshift(g.shift+' · Bill Blair Sr. — '+g.event.opts[n][0]+' ('+g.event.opts[n][1]+')')
+ garageStop(g)
+}
+function freeService(g,i){
+ let job=g.garages?.[i]
+ if(job?.service===0&&job.left){job.left=0;return true}
+ return false
+}
+function roadWear(g,i,cost){
+ let job=g.garages?.[i],s=g.stats[i]
+ if(job?.left&&job.service===1){
+  cost=Math.max(0,cost-5);job.left--
+ }
+ if(job?.left&&job.service===2&&s.rig>0&&cost>=s.rig){
+  job.left=0;s.rig=15
+  g.logs[i].unshift(g.shift+' · Bill’s spare saved the rig. Back on the road at 15%.')
+  return 0
+ }
+ s.rig=clamp(s.rig-cost)
+ return cost
+}
+
+function resolve(g){
+ let [[p,h,c,a],[q,f,t,u]]=g.orders,[b,r]=g.stats
+ g.last=c;g.driver=0;g.bulletin='';let watch=g.watch;g.watch=null
+ countyTick(g)
+ useCrew(g,0,g.orders[0][4]);useCrew(g,1,g.orders[1][4])
+ if(g.bridge){
+ if(!c&&a!==2)b.rig=clamp(b.rig-12)
+ if(!t)r.rig=clamp(r.rig-12)
+ g.bridge--
+ }
+ if(g.pressure){g.pressure--;b.heat=clamp(b.heat+8)}
+ if(g.trust>0)r.lead=clamp(r.lead-g.trust*3)
+ if(g.trust<0)b.heat=clamp(b.heat-g.trust*3)
+ for(let j of [0,1]){
+ let s=g.stats[j]
+ if(s.meals)s.meals--
+ else {s.stamina=clamp(s.stamina-8);g.logs[j].unshift(g.shift+' · No meals left. Stamina −8.')}
+ }
+ if(a===1){if(!freeService(g,0)){if(b.parts)b.parts--;else b.cash-=25;}b.rig=clamp(b.rig+32+repairGain(g,0))}
+ if(u===3){r.fuel=clamp(r.fuel+45);r.rig=clamp(r.rig+24+repairGain(g,1));r.stamina=clamp(r.stamina+24)}
+ if(!freeService(g,1))r.cash-=[0,20,15,25][u]
+ if(u===1)r.lead=clamp(r.lead+(g.world?.year===1932?18:28))
+ let mobile=r.rig>0&&r.fuel>0&&r.stamina>0
+ r.fuel=clamp(r.fuel-[7,11,18][q]);roadWear(g,1,driveCost(g,1,[4,7,13][q]));r.stamina=clamp(r.stamina-[4,6,10][q])
+ if(a===2){b.heat=clamp(b.heat-30);b.stamina=clamp(b.stamina+28);r.lead=clamp(r.lead-20);g.seen=null;g.art=['camp','station'];note(g,'Laid low. Crew rested and heat dropped.','No movement. The trail went cold.');return finish(g)}
+ let gain=p===2?2:1
+ g.miles=Math.min(g.distance,g.miles+gain)
+ g.leg=Math.floor(8*g.miles/g.distance)
+ schedule(g)
+ while(g.next<7&&g.next<g.leg)g.pending.push(g.next++)
+ let wear=[5,9,19][p]+[4,0,-2][h]+[1,3,0][c]+(g.w===1?3:0)+(b.jugs>12?2:0)
+ wear=Math.max(0,wear-Math.round(7*g.driver))
+ wear=roadWear(g,0,driveCost(g,0,wear));b.stamina=clamp(b.stamina+Math.round(6*g.driver)-[4,7,13][p]-(a===3?6:0))
+ b.heat=clamp(b.heat+[-8,2,11][p]+[-6,1,10][h]+[0,-5,5][c]-(g.w===2?6:0))
+ let verified=u===1||g.orders[1][4]===0
+ let match=c===t,signal=mobile&&(verified||match||u===1||f===0||p===2||h===2||roll(b.heat/2))
+ g.seen=signal?(a===3&&!verified?(c+1+pick(2))%3:c):null
+ if(signal)g.intel.unshift([g.shift,g.seen,verified])
+ r.lead=clamp(r.lead+(signal?10+(q===0?8:0)+(f===0?12:0):-10)-(a===3?15:0))
+ g.art=[['creek','ridge','road'][c],signal?'clues':'station']
+ note(g,roads[c]+' · Rig −'+wear+'%. '+(b.meals?'':'No meals left. '),!mobile?'Patrol grounded. Refit if funds allow.':signal?'Tracks point to '+roads[g.seen]+'. '+(verified?'Verified.':'Could be a decoy.'):'No fresh tracks. Try working leads.')
+ if(!b.rig||!b.stamina)return finish(g)
+ let intercept=mobile&&(watch===c||match&&(f||u===2||b.heat>=50)||!match&&f===2&&roll((q===2?22:0)+r.lead*.32+b.heat*.16-(g.w===2?18:0)))
+ if(intercept){
+ g.seen=c;g.intel=g.intel.filter(a=>a[0]!==g.shift);g.intel.unshift([g.shift,c,true]);note(g,'A patrol closes in on '+roads[c]+'.')
+ return event(g,1,'checkpoint','Headlights in sight',g.shift%3===0&&!g.lamp?'Night pursuit. A Spotlight beats Chase. Question counters it. Your choice stays secret.':'Choose your approach in secret. The runner must respond.',[['Search','Beats bluff'],['Question','Beats bribe'],['Chase','Beats dash'],['Wave through','+20 fuel']])
+ }
+ g.visited??=[]
+ if(b.rig<40&&roll(60))return event(g,0,'repair','A belt snaps','The engine coughs and the fan falls silent.',[['Patch up','+28 rig',!b.parts&&b.cash<25],['Limp on','−12 rig'],['Trade cargo','−2 jugs, +20 rig']])
+ if(c===0&&roll(g.w===1?90:45)&&!g.visited.includes(0))return g.visited.push(0),event(g,0,'creek','Mill Creek rises','Water sweeps across the ford. The ferry is still running.',[['Ferry','$15',b.cash<15],['Ford it','−9 rig, risk 2 jugs'],['Wait it out','+15 heat']])
+ if(c===1&&roll(55)&&!g.visited.includes(1))return g.visited.push(1),event(g,0,'ridge','Rockslide at the pass','Loose shale blocks the trail beneath the pines.',[['Clear rocks','−14 stamina'],['Ride the edge','−13 rig'],['Hire hands','$18',b.cash<18]])
+ if(c===2&&roll(45)&&!g.visited.includes(2))return g.visited.push(2),event(g,0,'train','Midnight freight','A freight train blocks the crossing. A depot hand offers a shortcut.',[['Take detour','−8 rig'],['Pay the hand','$12',b.cash<12],['Wait in line','+18 heat']])
+ if(mobile&&roll(52)&&!g.visited.includes(3))return g.visited.push(3),event(g,1,'clues','The night clerk','A clerk offers a page from the toll ledger.',[['Buy ledger','$15, +30 lead',r.cash<15],['Interview','−10 stamina, +18 lead'],['Rest squad','+16 stamina']])
+ finish(g)
+}
+function act(g,i,o){
+ if(g.over)return false
+ let e=g.event,[b,r]=g.stats
+ if(!e){
+ if(g.orders[i]||!valid(g,i,o))return false
+ g.orders[i]=o
+ if(g.orders[0]&&g.orders[1])garageStop(g)
+ return true
+ }
+ if(i!==e.i||!Number.isInteger(o)||!e.opts[o]||e.opts[o][2])return false
+ let key=e.key,reason
+ if(e.town){extraAct(g,e,o);return true}
+ if(key==='fair'){fairMove(g,o);return true}
+ if(key==='fairEnd'){finish(g);return true}
+ if(key==="blair"){getWorkshop(g,i,o);return true}
+ if(e.task){decide(g,e,o);return true}
+ if(e.story!=null){g.art[i]=key;storyChoice(g,e,o);return true}
+ g.art[i]=key
+ if(key==='checkpoint'&&i===1&&o!==3){
+ g.move=o
+ event(g,0,key,'Stopped at the line','Patrol orders are sealed. Low heat and Blend In help your bluff.',[['Bluff','Risk a search'],['Bribe','$35',b.cash<35],['Make a dash','−14 rig'],['Dump cargo','Lose 3 jugs']])
+ if(g.shift%3===0&&!g.lamp){
+ g.event.opts.push(['Spotlight','Once · +18 heat'])
+ g.event.text='One Spotlight card. Beats Chase, risks a stop against Question. Search costs you one jug.'
+ }
+ return true
+ }
+ if(key==='checkpoint'){
+ if(i){r.fuel=clamp(r.fuel+20);note(g,'Patrol waved the car through.')}
+ else{
+ let risk=4*Math.min(3,g.world?.seals||0)+[24,12,16,0,0][o]+(g.move===o?34:0)+b.heat*.28+r.lead*.19+(g.orders[1][3]===2?10:0)-(g.orders[0][1]===1&&o===0?16:0)-(g.orders[0][1]===2&&o===2?12:0)
+ if(o===1)b.cash-=35
+ if(o===2)b.rig=clamp(b.rig-14)
+ if(o===4){
+ g.lamp=true;b.heat=clamp(b.heat+18);r.lead=g.move===2?0:35
+ let line=['Search finds one jug.','Question earns a stop.','Chase loses contact.'][g.move]
+ if(g.move===0)b.jugs=Math.max(0,b.jugs-1)
+ if(g.move===1){
+ g.marks++
+ if(g.marks>=g.need)reason='Caught at the checkpoint'
+ else b.jugs=Math.max(0,b.jugs-1)
+ }
+ news(g,'Spotlight! '+line+' A hidden chapter opens in Scrapbook.')
+ finish(g,reason);return true
+ }
+ if(o===3){b.jugs=Math.max(0,b.jugs-3)}
+ else if(roll(Math.max(5,Math.min(95,risk+(g.distance===8?-9:g.distance===20?10:-2))))){
+ g.marks++
+ if(g.marks>=g.need)reason='Caught at the checkpoint'
+ else{b.jugs=Math.max(0,b.jugs-1);news(g,'Patrol seizes one jug. Case evidence '+g.marks+'/'+g.need+'.')}
+ }
+ note(g,['Search','Question','Chase'][g.move]+' vs '+e.opts[o][0]+'. '+(reason?'Busted!':'Runner slips through.'))
+ r.lead=o===3?30:10;b.heat=clamp(b.heat+10)
+ }
+ }else{
+ let change=(s,k,n)=>s[k]=clamp(s[k]+n)
+ let actions={
+ repair:[()=>{if(b.parts)b.parts--;else b.cash-=25;change(b,'rig',28)},()=>change(b,'rig',-12),()=>{b.jugs=Math.max(0,b.jugs-2);change(b,'rig',20)}],
+ creek:[()=>b.cash-=15,()=>{change(b,'rig',-9);if(roll(45))b.jugs=Math.max(0,b.jugs-2)},()=>change(b,'heat',15)],
+ ridge:[()=>change(b,'stamina',-14),()=>change(b,'rig',-13),()=>b.cash-=18],
+ train:[()=>change(b,'rig',-8),()=>b.cash-=12,()=>change(b,'heat',18)],
+ clues:[()=>{r.cash-=15;change(r,'lead',30);g.seen=g.last;g.intel.unshift([g.shift,g.last,true])},()=>{change(r,'stamina',-10);change(r,'lead',18)},()=>change(r,'stamina',16)]}
+ actions[key][o]();if(e.person!=null&&!e.late){
+ g.helped[i]=o!==2
+ if(o!==2){trust(g,i?-1:1);news(g,roles[i]+' helped a neighbor. Local trust +1.')}
+ }
+ g.logs[i].unshift(g.shift+' · '+(e.person!=null?people[e.person][0]+' · ':'')+e.title+' — '+e.opts[o][0]+(key==='clues'&&!o?' · '+roads[g.last]:''))
+ }
+ finish(g,reason);return true
+}
+function view(g,i){return {world:worldView(g,i),garage:g.garages?.[i]||null,lamp:!!g.lamp,id:g.id,region:g.region,distance:g.distance,miles:g.miles,limit:g.limit,trust:g.trust,marks:g.marks,need:g.need,bridge:g.bridge,watch:g.watch,pressure:g.pressure,dispatch:g.dispatch,bulletin:g.bulletin,crew:g.crews[i],intel:i?g.intel:undefined,route:g.route,names:g.names,shift:g.shift,leg:g.leg,w:g.w,s:g.stats[i],logs:g.logs[i],art:g.art[i],over:g.over,event:g.event?.i===i?g.event:null,wait:g.event?g.event.i!==i:!!g.orders[i]}}
+const years=[1920,1922,1924,1927,1929,1930,1932,1933]
+const era=[
+ ['The dry law begins','National Prohibition took effect in January. The new enforcement offices are still recruiting.','Patrol starts with 10 less lead.'],
+ ['A public argument','Dry campaigners and opponents of the Volstead Act compete for the attention of voters.','Community work earns an extra point of trust.'],
+ ['The valley changes','Railroad wages, farm income and money from the liquor trade circulate in the same small towns.','The fall harvest adds two meals to both outfits.'],
+ ['The bureau opens','A new Bureau of Prohibition takes shape in the Treasury Department. Local agents get new orders.','The patrol receives a $20 field allowance.'],
+ ['The market breaks','October brings a market panic. Country merchants wonder which accounts will be settled.','Merchants add $3 to the price of provisions.'],
+ ['The hard winter','The Depression deepens. Prohibition enforcement moves to the Justice Department.','Both crews start with $10 less. Goodwill matters at the store.'],
+ ['An election year','Repeal becomes a presidential campaign issue. There are fewer willing witnesses.','Tips add 18 lead instead of 28.'],
+ ['Last call','Congress has proposed repeal. The states are voting on the Twenty-first Amendment.','Each crew begins with another $15 for the final journey.']]
+const motors=[
+ ['Ford Model T','Affordable repairs','A repair adds 8 more rig. Flat-Out adds 4 fatigue.'],
+ ['Ford Model TT','Load carrier','Three extra jugs or 25 extra bureau dollars. Every drive costs 2 more rig.'],
+ ['Dodge Brothers Touring','Balanced','Two extra meals. No penalty on the road.'],
+ ['Buick Six','Fast cruiser','Fastest pace costs 5 less rig. Start with $10 less.'],
+ ['Chevrolet Superior','Economical','Start with $18 more and take one extra wear per drive.'],
+ ['Studebaker Special Six','Strong chassis','Two less wear on every drive. Start with $15 less.']]
+const fittings=[['Stock',0,'No extra cost'],['Tool roll',12,'Add 8 rig per service'],['Spring pack',18,'Save 2 wear per drive'],['Lunch box',9,'Carry 4 extra meals']]
+const tasksByOffice=[
+ ['Mill contract','Deliver at least 8 jugs','Keep the mill buyer happy for a $75 bonus.'],
+ ['Rival offer','Finish by the target shift','Beat the rival courier to earn $90.'],
+ ['Family account','Finish with trust on your side','A friendly county adds $65 to your earnings.'],
+ ['Evidence desk','File two verified reports','Show a documented trail to earn 75 points.'],
+ ['Court calendar','Win with a court seal','Pass a hearing for a 90 point bonus.'],
+ ['Relief office','Finish with trust on your side','Friendly towns add 65 points to your record.']]
+const sheriffs=[['Hale','Fair-minded','Pays $5 to each team that helps.'],['Tate','Strict','Extra 6 heat if the runner walks away.'],['Lowe','Skeptical','Patrol loses 8 lead when it puts the case first.'],['Banks','Practical','Both crews gain 6 stamina when both help.']]
+const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
+function clockLabel(s,month=9){
+ let day=new Date(Date.UTC(1924,month,14+Math.floor((s-1)/3)))
+ return months[day.getUTCMonth()]+' '+day.getUTCDate()+' · '+['Dawn','Noon','Night'][(s-1)%3]
+}
+function blankCounty(){return {years:[],towns:{},runs:[],crew:{},cars:{},folklore:[],news:[],next:0}}
+function configure(g,plans=[[2,0,0],[2,0,0]],campaign=false,county=blankCounty()){
+ let year=campaign?years[county.next]:1924
+ let x=g.world={year,month:campaign?[1,3,9,5,9,0,7,10][county.next]:9,campaign,county,plans,car:[],seals:0,market:0,paper:[],visited:[],seen:[],round:0,dues:[],districts:[],played:[[],[]],lore:null,challenge:0,notice:'',docket:0,nextTown:1,snapshot:[],bond:[],friends:[[],[]],rivals:[],losses:[]}
+ for(let i of [0,1]){
+ let [car,mod,job,alias]=plans[i],s=g.stats[i],k=i+'-'+car
+ x.car.push({name:alias||county.cars[k]?.name||motors[car][0],trips:county.cars[k]?.trips||0,wheels:100,engine:100})
+ x.bond.push(g.crews[i].map((m,j)=>{
+ let old=county.crew[i+'-'+j]
+ if(old?.loyal&&campaign)m.loyal=true
+ return {morale:old?.morale??65,courage:[75,55,90,65][(i+j)%4],ties:old?.ties||0,turns:0,friend:(j+1)%4}
+ }))
+ s.cash-=[0,12,18,9][mod]
+ if(mod===3)s.meals+=4
+ if(car===1){if(i)s.cash+=25;else s.jugs+=3}
+ if(car===2)s.meals+=2
+ if(car===3)s.cash-=10
+ if(car===4)s.cash+=18
+ if(car===5)s.cash-=15
+ if(year===1924)s.meals+=2
+ if(year===1930)s.cash=Math.max(0,s.cash-10)
+ if(year===1933)s.cash+=15
+ if(year===1927&&i)s.cash+=20
+ if(year===1920&&i)s.lead-=10
+ }
+ g.route.forEach((id,j)=>{
+ let t=county.towns[id]??={visits:0,good:0,shop:0,law:pick(4),story:'',work:0}
+ x.districts.push(t)
+ })
+ x.sheriff=x.districts[4].law
+ x.rivals=['Crow Creek Express','Slate & Sons','The Lonesome Line'][pick(3)]
+ x.target=Math.ceil(g.distance*.85)
+ if(county.runs.length)g.bulletin=county.runs[0].memorial
+ enterTown(g,0)
+ return g
+}
+function enterTown(g,k){
+ let x=g.world,t=x.districts[k]
+ if(x.visited.includes(k))return
+ x.visited.push(k)
+ if(t.visits){
+ let a=t.good>0?0:1
+ let tip=Math.min(8,2*Math.abs(t.good));if(t.good)g.stats[a].cash+=tip
+ press(g,site(g,k)[0]+' remembers',(t.good?roles[a]+' receives $'+tip+'. ':'')+(t.story||'Old friends come out to greet the travelers.'),k)
+ }
+ t.visits++
+}
+function press(g,title,body,k=g.leg){
+ let x=g.world
+ let row={title,body,place:site(g,k)[0],stamp:clockLabel(g.shift,x.month)+' · '+x.year}
+ x.paper.unshift(row);x.county.news.unshift(row);x.county.news.length=Math.min(x.county.news.length,36)
+ news(g,body)
+}
+function price(g,i){
+ let w=g.world,t=w.districts[g.leg]
+ return Math.max(3,10+t.shop*2+(w.year===1929?3:0)+(i?1:-1)*t.good)
+}
+function repairGain(g,i){
+ let w=g.world
+ if(!w)return 0
+ let [car,mod]=w.plans[i]
+ w.car[i].wheels=w.car[i].engine=100
+ return (car===0?8:0)+(mod===1?8:0)
+}
+function driveCost(g,i,cost){
+ let w=g.world
+ if(!w)return cost
+ let [car,mod]=w.plans[i],c=w.car[i],s=g.stats[i],p=g.orders[i][0],road=g.orders[i][2]
+ c.wheels=clamp(c.wheels-(road===1?14:6))
+ c.engine=clamp(c.engine-(p===2?15:7))
+ if(!c.wheels)cost+=3
+ if(!c.engine)s.stamina=clamp(s.stamina-4)
+ if(car===0&&p===2)s.stamina=clamp(s.stamina-4)
+ return Math.max(0,cost+[0,2,0,p===2?-5:0,1,-2][car]-(mod===2?2:0))
+}
+function spirit(g,i,n){
+ let w=g.world
+ if(!w)return 1
+ let b=w.bond[i][n],mate=w.bond[i][b.friend],s=g.stats[i]
+ b.turns++;b.ties++;mate.ties++;b.morale=clamp(b.morale+(s.meals?2:-10))
+ if(g.crews[i][b.friend].hp&&b.ties>=3){s.stamina=clamp(s.stamina+4);mate.morale=clamp(mate.morale+4)}
+ if(b.turns===2)g.logs[i].unshift(g.shift+' · '+teams[i][n][0]+' trusts '+teams[i][b.friend][0]+'.')
+ return b.morale<35?.7:b.morale>=85?1.2:1
+}
+function countyTick(g){
+ let x=g.world
+ if(!x)return
+ x.notice=''
+ for(let i of [0,1])for(let [j,b] of x.bond[i].entries()){
+ if(!g.crews[i][j].hp)continue
+ let risk=g.stats[i].stamina<30||!g.stats[i].meals
+ b.morale=clamp(b.morale+(risk?-(b.courage>=75?4:8):1))
+ if(!b.morale){g.crews[i][j].hp=0;press(g,'A seat left empty',teams[i][j][0]+' walked away, exhausted and out of hope.')}
+ }
+ for(let d of x.dues.filter(d=>d.due===g.shift)){
+ let s=g.stats[d.i],t=x.districts[d.at]
+ if(d.help){s.meals+=2;s.cash+=6;t.shop=Math.max(-2,t.shop-1)}
+ else{g.stats[1-d.i].stamina=clamp(g.stats[1-d.i].stamina+12);t.shop=Math.min(4,t.shop+1)}
+ press(g,d.title,d.help?roles[d.i]+' gets a parcel of two meals and $6. Prices fall.':roles[1-d.i]+' finds a bed for the night. Stamina +12. Prices rise.',d.at)
+ }
+ x.dues=x.dues.filter(d=>d.due>g.shift)
+}
+function countySchedule(g){
+ let w=g.world
+ if(!w)return
+ for(let j=1;j<=g.leg;j++)enterTown(g,j)
+ if(g.miles>=g.distance)return
+ if(g.miles>=w.nextTown){
+ w.nextTown+=g.distance===8?3:4
+ let n=drawCounty(g)
+ w.seen.push(n);w.current=n;g.tasks.push('townA')
+ }
+ if(g.miles>=3+7*w.challenge){
+ w.challenge++
+ g.tasks.push('fair0','fair1')
+ }
+ if(g.miles>=5+w.docket*8){
+ w.docket++;g.tasks.push('hearing')
+ }
+ if(!w.lore&&(roll(5)||g.shift%3===0&&roll(7))){
+ w.lore=pick(legends.length)+1;g.tasks.push('folk')
+ }
+}
+function drawCounty(g){
+ let w=g.world,zone=g.last
+ let unused=articles.map((a,j)=>j).filter(j=>!w.seen.includes(j))
+ let fresh=unused.filter(j=>!w.county.runs.slice(0,4).some(a=>a.seen.includes(j)))
+ let bag=fresh.length?fresh:unused,local=bag.filter(j=>articles[j][2]===(g.w===1?2:zone===1?1:zone===0?0:3))
+ if(local.length&&roll(58))bag=local
+ return bag[pick(bag.length)]
+}
+function townPrompt(g,key){
+ let x=g.world,i=+(key==='townB'),s=g.stats[i],bill=price(g,i),[title,text,kind,verb]=articles[x.current]
+ event(g,i,'county',title,text,[[verb,'−6 rest · favor',s.stamina<=6],['Buy provisions','$'+bill+' · +4 meals',s.cash<bill],i?['Interview','+16 lead']:['Take a contract','+$16 · +6 heat']])
+ Object.assign(g.event,{town:key,kind,tag:site(g,g.leg)[0]+' · '+(i?'Patrol':'Runner'),detail:'Both help and the road improves. Help alone for trust and a parcel later. If neither helps, prices rise.'})
+}
+function settleTown(g,a,b){
+ let x=g.world,t=x.districts[g.leg],k=g.leg,county=site(g,k)[0],pair=[a,b],both=!a&&!b,neither=a&&b
+ let [title,story,kind,verb]=articles[x.current]
+ for(let i of [0,1]){
+ let s=g.stats[i],o=pair[i]
+ if(!o){s.stamina-=6;t.work++;if(t.law===0)s.cash+=5}
+ if(o===1){s.cash-=price(g,i);s.meals+=4}
+ if(o===2){
+ if(i)s.lead=clamp(s.lead+16)
+ else{s.cash+=16;s.heat=clamp(s.heat+6)}
+ }
+ if(i&&o===2&&t.law===2)s.lead=clamp(s.lead-8)
+ if(!i&&o&&t.law===1)s.heat=clamp(s.heat+6)
+ if(!o)x.bond[i].forEach(b=>b.morale=clamp(b.morale+7))
+ }
+ let msg
+ if(both){
+ t.shop=Math.max(-2,t.shop-1);g.bridge=0
+ for(let s of g.stats){s.rig=clamp(s.rig+9);if(t.law===3)s.stamina=clamp(s.stamina+6)}
+ msg='Both teams pitched in. Road reopened, rigs +9 and prices down.'
+ }else if(neither){
+ t.shop=Math.min(4,t.shop+1);g.bridge=Math.max(g.bridge,1)
+ msg='Neither side stayed. Prices rise. River Road costs 12 rig next shift.'
+ }else{
+ let i=a===0?0:1,dir=i?-1:1
+ t.good=Math.max(-4,Math.min(4,t.good+dir*2));trust(g,dir*(x.year===1922?3:2))
+ msg=roles[i]+' alone helped. The town offers a discount and sends a parcel.'
+ }
+ t.story=title+' · '+msg
+ if(!both){
+ let recipient=neither?pick(2):a?1:0
+ x.dues.push({due:g.shift+2,i:recipient,at:k,title:county+' writes back',help:!neither})
+ }
+ press(g,title,msg)
+ x.snapshot.unshift({shift:g.shift,at:k,place:county,title,first:[verb,'Bought food','Contract'][a],second:[verb,'Bought food','Interview'][b],msg})
+}
+const legends=[
+ ['Brown Mountain lights','Lights drift above the dark ridge. A railroad man blames a headlamp, but the lights keep moving after his train is gone.','North Carolina'],
+ ['The Bell Witch','Three taps sound under the floorboards. The innkeeper tells a tale from the Bell farm, out in Adams.','Tennessee'],
+ ['A Wampus cat','A cry from the laurels stops the singing. Paw prints end at the edge of the creek.','Southern Appalachia'],
+ ['The moon-eyed people','A storyteller speaks of small night wanderers and old stone walls. No two tellings agree.','Appalachian folklore'],
+ ['Ghost train at Bostian Bridge','A passenger recalls the wreck of 1891. A whistle echoes from a stretch of empty track.','North Carolina'],
+ ['The Greenbrier Ghost','A woman recalls a mother who said her dead daughter returned to tell her how she died.','West Virginia']]
+function extraTask(g,key){
+ let x=g.world
+ if(key==='townA'||key==='townB')return townPrompt(g,key)
+ if(key.startsWith('fair'))return beginFair(g,+key[4])
+ if(key==='hearing'){
+ let count=new Set(g.intel.filter(x=>x[2]).map(x=>x[0])).size
+ event(g,1,'court','County court in session','The clerk wants witnesses. You have '+count+' verified shifts. Two verified shifts and 20 lead secure a court seal.',[['File the case','−20 lead · seal',count<2||g.stats[1].lead<20],['Ask for time','+14 lead'],['Call a deputy','−$10 · +22 fuel',g.stats[1].cash<10]])
+ g.event.detail='Each seal adds 4 points to future stop odds, up to 12. Filing clears old testimony.'
+ }else{
+ let l=legends[x.lore-1]
+ event(g,pick(2),'folklore',l[0],l[1],[['Record the tale','−5 rest · keepsake',false],['Listen by the fire','+12 stamina']])
+ g.event.detail='A campfire story from '+l[2]+'. Record it in your permanent folklore collection.'
+ }
+ g.event.town=key
+}
+function extraAct(g,e,o){
+ let x=g.world,k=e.town,s=g.stats[e.i]
+ if(k==='townA'){x.vote=o;g.tasks.unshift('townB')}
+ if(k==='townB'){settleTown(g,x.vote,o);delete x.vote}
+ if(k==='hearing'){
+ if(!o){x.seals++;g.intel=[];s.lead-=20;press(g,'Hearing ends','The clerk sealed the file. Patrol gains stronger evidence at future stops.')}
+ if(o===1)s.lead=clamp(s.lead+14)
+ if(o===2){s.cash-=10;s.fuel=clamp(s.fuel+22)}
+ }
+ if(k==='folk'){
+ if(!o){s.stamina=Math.max(1,s.stamina-5);if(!x.county.folklore.includes(x.lore))x.county.folklore.push(x.lore)}
+ else s.stamina=clamp(s.stamina+12)
+ }
+ finish(g)
+}
+function closeWorld(g){
+ let x=g.world,w=g.over.winner,c=x.county
+ let job=x.plans[w][2],qualifies=w?[new Set(g.intel.filter(x=>x[2]).map(x=>x[0])).size>=2||x.seals>0,x.seals>0,g.trust<0]:[g.stats[0].jugs>=8,g.shift<=x.target,g.trust>0]
+ g.over.bonus=qualifies[job]?[75,90,65][job]:0;g.over.score+=g.over.bonus
+ let place=site(g,g.leg)[0],who=roles[w],memorial=['A truck rests in the grass','Two initials on a bridge','A clipping at the store','A brass plate on a gate','A story by the stove'][pick(5)]
+ let title=who+' wins at '+place
+ let lost=[]
+ for(let i of [0,1]){
+ let car=x.car[i];car.trips++;c.cars[i+'-'+x.plans[i][0]]=car
+ g.crews[i].forEach((m,j)=>{
+ let b=x.bond[i][j];if(!m.hp)lost.push(teams[i][j][0])
+ c.crew[i+'-'+j]={morale:m.hp?clamp(b.morale+6):45,ties:m.hp?b.ties:0,loyal:!!m.hp&&m.loyal}
+ })
+ }
+ c.runs.unshift({id:g.id,year:x.year,place,title,memorial:memorial+' · '+place+' · '+x.year,driver:g.names[w],car:x.car[w].name,lost,seen:x.seen,score:g.over.score})
+ c.runs=c.runs.slice(0,30)
+ if(x.campaign){c.years.push({...c.runs[0],w});c.next++}
+ press(g,title,g.over.reason+'. '+(lost.length?lost.length+' crew members left the road.':'Both teams returned intact.'))
+}
+function worldView(g,i){
+ let x=g.world
+ if(!x)return {}
+ return {year:x.year,month:x.month,campaign:x.campaign,car:x.car[i],plan:x.plans[i],target:x.target,bond:x.bond[i],seals:x.seals,price:price(g,i),paper:x.paper,records:x.snapshot,town:x.districts[g.leg],rival:x.rivals,history:x.county.runs.slice(0,4),chapters:x.county.years.length}
+}
+function restoreLinks(g){g.world.districts=g.route.map(k=>g.world.county.towns[k])}
+const articles=[]
+function dispatches(kind,group){
+ for(let line of group.trim().split('\n')){
+ let [title,verb,text]=line.split('|')
+ articles.push([title,text,kind,verb])
+ }
+}
+dispatches(0,`
+A bell in the reeds|Ring it|The ferry bell lies in the mud. Two schoolteachers on the far bank wave white handkerchiefs.
+A piano on the water|Pull the rope|The church piano is halfway across on a raft. Its lowest note sounds every time the raft rocks.
+The high mark|Move sacks|The grocer draws a chalk line across the door. The water reaches it before he finishes.
+Blue glass|Rake the ford|Broken preserve jars glitter in the shallows. A line of barefoot children waits to cross.
+Three little pigs|Mend the pen|A broken gate sends three pigs swimming downstream. A boy in a feed sack gives chase.
+A box for the school|Find the box|The postmistress lost a crate of readers at the landing. One open book circles in the eddy.
+Red wool|Haul the nets|A dyer’s red yarn tangles in a fish net. He fears he’ll have to pay for the whole catch.
+The last chain|Take a turn|The ferryman’s shoulder gave out on the morning crossing. His daughter is winding the chain alone.
+A boat with no oars|Fetch a pole|A skiff drifts toward the shoals. A terrified spaniel stands stiff as a statue in the bow.
+Log jam|Carry hooks|A pile of poplar logs presses against the wagon bridge. The foreman needs hands on the bank.
+Lost ham|Find the barrel|A barrel of salt pork rolls off a cart. A boardinghouse keeper watches a month of dinners float away.
+Slippery steps|Lay grit|Frost coats the landing. A passenger steadies a wedding cake with both hands and waits for help.
+Silver fish|Move the catch|The ice wagon broke down. Fresh trout lie in the sun beside a stack of damp newspapers.
+The mill pond|Clear the grate|A mat of leaves has stopped the wheel. Two wagons loaded with corn wait at the mill.
+The wash line|Hang blankets|A sudden rise took the laundry line. The hotel’s best blankets hang like flags from a fallen oak.
+Sunken wheel|Dig a channel|A dray is stuck to its hubs in gravel. The driver offers his hat to anyone willing to dig.
+Old ferry tickets|Sort the stubs|A cigar tin spills into the water. The county still expects the ferryman to balance his books.
+Fog horn|Keep time|The landing is invisible in the mist. A man taps a skillet to guide his brother’s boat home.
+Sack of nails|Gather nails|A keg bursts on the plank bridge. Two cyclists have already walked their bicycles back.
+The picnic party|Lend a light|A family stayed too late. Their supper basket is on one bank and the children’s shoes on the other.
+Flour in the creek|Lift sacks|A waterlogged bag splits. The creek turns white while the miller counts what is left.
+Duck blind|Recover boards|An empty timber shelter floats past. The storekeeper recognizes lumber promised for his new porch.
+Stranded mare|Lead her up|A mare balks at the stepping stones. On the far bank her foal calls back.
+A rusty stove|Roll the stove|A boardinghouse stove lies across the gangplank. The cook is threatening to serve cold beans all week.
+Twine and cork|Mend floats|A basket maker’s cork floats keep slipping their knots. The fish market opens in an hour.
+The toll keeper|Read the list|A child stands in for his father at the crossing. He knows the coins but cannot read the tariff.
+Storm cellar|Carry lanterns|A family shelters beneath the store. Their lanterns are on the windowsill upstairs.
+A lost ring|Sift gravel|A new bride lost her ring while washing a cup. Her husband has removed both boots to search.
+Limestone spring|Move stones|A rockfall blocked the pipe from the spring. Travelers crowd the last working trough.
+The low bridge|Measure height|A circus wagon cannot clear the bridge. Someone suggests taking the painted crown off the roof.
+Orphaned calf|Carry milk|An orphaned calf waits in a riverside barn. The only bottle lies on the far side of the lane.
+Canoe race|Mark the line|The town’s two canoe clubs disagree about where the race ends. A judge offers you a spool of ribbon.
+Mail at midnight|Sort mail|Floodwater soaked a mail sack. The postmaster spreads envelopes across the warm stove.
+The little dam|Close the gate|The keeper has a fever. His daughter points at the rising water above the mill dam.
+A drifting hat|Row out|A straw hat bobs by a snag. The owner, safe on shore, swears his rent money is sewn inside.
+Under the trestle|Shore the path|A footpath has slipped beneath the trestle. Mill hands need to get across for the night shift.
+Two ferrymen|Settle accounts|Brothers running opposite landings have stopped speaking. Their wives ask you to compare the ledgers.
+A wedding crossing|Carry flowers|A flower girl refuses to let go of the rail. Someone must take her heavy basket.
+`)
+dispatches(1,`
+A bear in the orchard|Ring a bell|A black bear helps itself to pears. The grower has been stuck in his ladder for nearly an hour.
+A bent rim|Lift the axle|A wagon rim peeled off beside a switchback. The driver has a jack but no flat place to set it.
+The wild swarm|Fetch a veil|Bees cover a wooden milepost. The keeper waits for a spare veil before approaching.
+The timber tally|Count trees|A timber cruiser dropped his notebook down a ravine. Only one ridge remains to count.
+A broken fiddle|Carry the case|A fiddler fell on the trail. He asks for help getting his instrument to the next dance.
+Cold supper|Gather sticks|The charcoal men ran out of dry wood. A skillet of potatoes sits over a dead fire.
+Fox in the coop|Fix the latch|Feathers blow across the pass. The farmer’s wife says she is down to one very nervous rooster.
+Split oak|Clear limbs|Lightning split a white oak down the middle. One half still leans over the school road.
+The missing boot|Search the brush|A boy hopping beside a blackberry patch insists that a dog ran away with his other boot.
+Blackberries|Fill a pail|A cannery pays by the pound. Three sisters are a bucket short of enough money for a winter coat.
+A fresh survey|Hold the pole|Two neighbors argue over a corner stone. The surveyor wants an impartial pair of hands.
+The mountain doctor|Carry the bag|The doctor’s horse refuses the last steep climb to a cabin with a light in every window.
+A whiff of smoke|Check the ridge|A thin column rises from the dry woods. The fire warden is still down in the valley.
+Miner’s boots|Patch soles|A cobbler offers leather scraps to mend the boots of men walking home from a closed mine.
+Two lost hounds|Follow the bells|A fox hunter calls until his voice gives out. Two faint bells answer from a laurel thicket.
+White blazes|Mark trees|A trail crew needs someone to paint the new footpath markers before dusk.
+Grandfather’s clock|Steady the load|A tall clock is tied upright in a cart. The pendulum swings every time the road turns.
+Spring house|Fit a hinge|A door has fallen from the spring house. The milk is warm and the chickens have discovered the cream.
+A saddlebag|Carry it back|A leather bag hangs from a rhododendron. A name is stamped into the flap.
+The long way home|Guide the class|A teacher took a wrong turn with twelve pupils. They have eaten their lunches and lost the path.
+Loose slate|Stack stones|Shale slides under the hooves of every passing mule. A road hand is building a retaining wall.
+The oldest apple tree|Brace a limb|A prized apple tree has split under its crop. Four generations of the same family watch the repair.
+A chair on the grade|Carry the chair|A man carrying a rocking chair to his mother stops every twenty yards to sit in it.
+Raccoon tracks|Clean the pantry|A raccoon left little flour footprints across the shelf and tipped over a crock of sorghum.
+A steep bargain|Move a barrel|A cider barrel must go uphill before the horse can be hitched. The men are taking bets.
+The chestnut stump|Pull together|A stump blocks the new school foundation. Three men have worn out a rope and their patience.
+A map in pieces|Piece it together|A survey map tears in the wind. One corner comes to rest under your tire.
+The cold camp|Find bedding|A logging camp took on eight new men and six new blankets. Snow threatens.
+Whippoorwill|Sit a spell|A night watchman keeps falling asleep. A whippoorwill is the only company he’s had in days.
+Tracks in the dust|Lead the search|An old man wandered away from his porch. The family follows his walking stick marks.
+High pasture|Close the gap|The fence is down and cattle gather at the lip of the road. Nobody can find the hammer.
+Singing on the ridge|Carry benches|The outdoor singing draws twice the expected crowd. The closest spare benches are a hill away.
+Rhubarb pie|Carry the tray|A baker needs help walking a tray of pies along the rocky trail to a wedding.
+A broken yoke|Fit the spare|An ox team stands nose to tail while a young farmer tries to fit a replacement yoke alone.
+Downhill mail|Catch the cart|An empty mail cart has rolled into a patch of briars. The postman studies his Sunday suit.
+Turkey in the road|Herd the flock|A flock of turkeys surrounds the school wagon. The children have started naming them.
+Dry well|Carry buckets|A farm well has failed. An elderly couple is walking to the spring with tiny syrup cans.
+The bears’ supper|Hang supplies|Campers discover a claw mark on the flour chest. They would like their supper out of reach.
+`)
+dispatches(2,`
+The lightning rod|Fix the roof|A storm tears the tin from a church roof. The choir catches drips in hymnbook covers.
+Cold snap|Split wood|An early freeze emptied the wood box at the poorhouse. Supper is still an hour away.
+A fever upstairs|Deliver soup|A boardinghouse hangs a towel on the upstairs rail. Everyone inside has a fever.
+Wet coal|Bag the fuel|A dealer’s shed lost its roof. The school needs enough dry coal for the morning.
+A blown fuse|Carry lamps|The dance hall goes dark in the middle of a waltz. The band plays on.
+Lost laundry|Gather sheets|Wind tears a line of sheets loose. White shapes sail across a muddy ballfield.
+The doctor’s Ford|Turn the crank|A physician’s car refuses to start in the cold. A patient is waiting across the county.
+Sleeting sideways|Guide the sleigh|Ice rattles on the roof. A teamster has not seen a fence post in half a mile.
+Frozen pump|Warm the pump|The communal water pump has frozen solid. A line of enamel buckets circles the square.
+The red lantern|Trim the wick|A storm lantern gutters outside the clinic. Patients have begun knocking at the wrong door.
+A coughing fit|Fetch the nurse|A miner sits down hard on the store steps. His son points toward a house on the hill.
+Mud on the stairs|Scrub the steps|The post office has become a skating rink of red clay. The clerk is wearing socks over his shoes.
+Snow over corn|Gather ears|Snow covers the last rows before the harvest is in. The farmer has two sons away looking for work.
+A leaking radiator|Carry water|A touring party has stopped at the trough. A puddle grows beneath their motorcar.
+Fogbound|Walk the road|A wagon train crawls into a bank of fog. The driver calls for a guide on foot.
+Hailstones|Lift the canvas|Hail punches holes in a tobacco bed. A canvas cover hangs from one corner.
+Torn tent|Hold the pole|Rain collapses the revival tent. The preacher keeps his sermon going from a wagon.
+The widow’s quilt|Dry the quilt|A quilt made from wedding clothes lies soaked on the porch after the chimney leaked.
+Cold hands|Share mittens|The newsboy has blue fingers. He cannot make change without dropping coins in the snow.
+The sick bay|Move cots|A visiting health nurse has more patients than chairs. There are folding cots in the town hall.
+Spring flood|Stack sandbags|A creek reaches the bottom step of the bakery. Four hands are already filling sacks.
+Cracked chimney|Carry bricks|Smoke rolls out of the upstairs window of the depot. The stationmaster needs a mason.
+The shivering pup|Find a blanket|A child has wrapped a drenched puppy in her best coat. Neither has stopped shivering.
+Tin roof music|Hold a ladder|A loose sheet of tin wakes half the town. The boardinghouse offers a ladder and a free breakfast.
+A stranded band|Move drums|The bandstand floods before a concert. Two snare drums float toward the ditch.
+Icy rails|Spread cinders|A trolley cannot get moving on the grade. Passengers stamp their feet on the platform.
+The last dry socks|Find the parcel|A stack of army surplus socks has vanished from the relief office. The clerk suspects a labeling error.
+Heat lightning|Carry ice|The dairy’s last block of ice has melted. A new delivery waits a mile from the creamery.
+A lost prescription|Read the note|Rain has smudged a doctor’s handwriting. The pharmacist asks someone to walk back for a new slip.
+Rain on the press|Move the type|The newspaper roof is leaking above the press. The editor refuses to miss the morning edition.
+The soup wagon|Serve bowls|A long line curls around the relief wagon. The cook has a burned hand and one good ladle.
+Blown windows|Board the panes|A hailstorm knocked out the school windows. The teacher wants the room warm by morning.
+A frost warning|Light lanterns|The orchard keeper is calling in every neighbor. There may still be time to save the blossoms.
+Lightning strike|Lead horses|A charred tree leans across the paddock gate. Two frightened horses circle the pasture.
+A wet wedding|Carry chairs|The bride has agreed to move indoors. The groom is still outside counting chairs.
+Barefoot in snow|Find shoes|A child outgrew last winter’s boots. Her mother eyes a pair at the church clothing exchange.
+The convalescent|Read a chapter|An injured railway worker has heard the same page of his novel three times. His wife begs for a rest.
+Supper for six|Tend the stove|A sick cook sends word that six hungry boarders are returning from the mine.
+`)
+dispatches(3,`
+A quiet picket|Bring coffee|Textile workers stand outside the gate. One holds a sign asking for the return of Saturday pay.
+The ballot box|Stand witness|A poll clerk says the seal looks wrong. Each party wants an observer on hand.
+A dry parade|Carry water|Temperance marchers have walked since dawn. A line of children carries paper banners.
+A dance permit|Read the notice|The sheriff has posted new closing hours. Two musicians want to know if they can play an encore.
+The town ledger|Total the books|A tired clerk has counted the same column six times and found five different answers.
+A rival’s offer|Pay the porter|A second freight company has left its porter behind without wages. He still wears the uniform.
+A telegram for Ma|Find a reader|A woman at the depot grips a yellow envelope. Her reading glasses are on a train going east.
+The moving picture|Work the crank|The projectionist is late. A line of children has formed outside the theater.
+A missing trumpet|Search backstage|A brass band has a hole in its front row. Its best player cannot find his horn.
+The crooked scale|Test the weight|A grocer’s scale tips before the beans go in. The store owner asks for a public test.
+A store on credit|Stock shelves|A shopkeeper is opening late to extend credit to families waiting on wages.
+The last nickel|Run the booth|The fair cashier is out of change. A crowd waits to ride the wooden carousel.
+A new motorcar|Read the manual|A family has bought its first car. The salesman left town before showing them the controls.
+Wrong address|Walk the parcel|A crate of alarm clocks has been delivered to the jail instead of the hotel.
+Saturday pay|Count envelopes|A lumber company has a hundred pay envelopes to fill. Its bookkeeper has a broken thumb.
+Union hall supper|Set places|The mill whistle brings fifty hungry people to a room with thirty chairs.
+A dented badge|Return it|The deputy’s badge turns up under a theater seat. A child is trying it on.
+The jail kitchen|Bring bread|A delivery wagon missed the jail. The cook offers a receipt for any bread the town can spare.
+County auction|Mark the lots|Confiscated property has filled the courthouse yard. The auctioneer cannot read his own tags.
+The freight dispute|Check the bill|A merchant paid for ten cases and received nine. The freight agent swears all ten were weighed.
+The license line|Fill out forms|A new fee has drawn farmers to the courthouse. The clerk has run out of pens.
+An empty pulpit|Read a letter|The minister is snowed in across the ridge. He sent a sermon on the morning train.
+A traveling library|Sort books|The librarian needs a hand fitting three shelves of donated books into one wagon.
+A penny photograph|Hang a curtain|A photographer’s backdrop tore down the middle. A family in matching coats waits on a bench.
+Ball game|Keep score|An argument over the score stops a mill league game. Both teams think they are winning.
+Borrowed overalls|Deliver clothes|A prisoner due for release has nothing warm to wear. A tailor offers a bundle.
+The reporter’s pen|Take notes|A reporter asks someone to record the council vote while she interviews a departing councilman.
+A broken promise|Read the petition|A road bond passed two years ago. The town still waits for its first load of gravel.
+A faraway voice|String a wire|The hardware store is demonstrating a radio. The crowd hears only a whistle and a burst of static.
+A lost lunch pail|Check the names|Two hundred identical dinner pails sit by the mine entrance. One contains a wedding ring.
+The hungry jury|Carry trays|A jury has been out since breakfast. A café owner loads twelve plates onto two trays.
+A rival’s breakdown|Lend a hand|A rival hauler is stuck outside town. His usual grin has been replaced by a very polite request.
+The sheriff’s boots|Deliver a pair|A cobbler promises to pay if someone takes a parcel across the square before court opens.
+The bad check|Find the buyer|A furniture maker holds a worthless check. He needs a witness who remembers the sale.
+A misplaced banner|Hang the sign|Two rival clubs booked the same hall. Someone has hung the wrong banner over the stage.
+Cabbage by the ton|Unload carts|Farmers bring a bumper crop to market. The orphanage can use every unsold head.
+A crate of eggs|Check the straw|The hotel ordered two hundred eggs. Every turn of the cart produces a worrying sound.
+A new bell|Pull the rope|The school has a bell at last. Half the town has gathered to see it lifted into place.
+`)
+const attractions=[
+ ['Creek ferryman','Chart three safe landings.','river'],
+ ['The trading post','Buy before the dealer walks.','shop'],
+ ['Witness parade','Memorize the lineup.','court'],
+ ['Backroom draw','Make a pair or better.','poker'],
+ ['Boxcar dice','Bank 14 before you bust.','dice'],
+ ['The news desk','Answer two of three questions.','paper'],
+ ['Hill climb','Beat the pace car with six fuel.','race'],
+ ['Garage gauge','Hit the target in three adjustments.','garage'],
+ ['The missing word','Complete the headline.','press']]
+const quiz=[
+ ['Which amendment began national Prohibition?','18th','19th','21st'],
+ ['Which law defined federal enforcement?','Volstead Act','Homestead Act','Hatch Act'],
+ ['Where is Cades Cove?','Tennessee','Virginia','Kentucky'],
+ ['Which river runs through Asheville?','French Broad','Ohio','Kanawha'],
+ ['What powered Cable Mill?','Water','Steam','Gasoline'],
+ ['Which amendment ended national Prohibition?','21st','16th','20th'],
+ ['What industry made Thurmond a busy rail town?','Coal','Silk','Citrus'],
+ ['Which agent was famous for disguises?','Izzy Einstein','Earl McCoy','Will Crowder'],
+ ['Which city sits near the Falls of the Ohio?','Louisville','Atlanta','Roanoke'],
+ ['When did national Prohibition end?','1933','1930','1936'],
+ ['What city did the Gay Street Bridge serve?','Knoxville','Charleston','Atlanta'],
+ ['What did a company store often accept?','Scrip','Rail ties','Ballots']]
+const headlines=[
+ ['GRISTMILL FALLS SILENT AS ___ RUNS DRY','CREEK','POST','RAIL'],
+ ['___ MEETS TO HEAR TESTIMONY','JURY','OVEN','FERRY'],
+ ['SMOKIES CREW FLOATS ___ DOWNSTREAM','LOGS','COAL','GLASS'],
+ ['___ STRIKES MIDNIGHT IN COURTHOUSE','CLOCK','MILL','MARKET'],
+ ['NEW ___ CUTS TOLL AT LANDING','FERRY','SCHOOL','QUARRY'],
+ ['PRESS RUNS OUT OF ___ AT DAWN','INK','STEAMERS','HAY'],
+ ['___ OPENS WITH TWELVE NEW BOOKS','LIBRARY','MINE','FORGE'],
+ ['___ MAKES FIRST RUN ON CITY RAILS','TROLLEY','STAGECOACH','RAFT']]
+const namesAtFair=['Violinist','Merchant','Porter','Teacher','Nurse','Deputy','Driver','Clerk']
+function shuffle(a){let b=a.slice();for(let i=b.length-1;i;i--){let j=pick(i+1);[b[i],b[j]]=[b[j],b[i]]}return b}
+function beginFair(g,i,index){
+ let bag=g.world.played[i],n=index??(g.world.challenge===1&&roll(28)?(i?2:0):shuffle(attractions.map((_,k)=>k).filter(k=>!bag.includes(k)))[0]??pick(9))
+ bag.push(n)
+ let f=g.fair={i,n,step:0,points:0,report:'',stack:shuffle(Array.from({length:52},(_,k)=>k))}
+ if(n===0){f.boat=1;let pos=1;f.rows=Array.from({length:3},()=>{let lanes=[0,1,2].filter(j=>Math.abs(j-pos)<=1);pos=lanes[pick(lanes.length)];return shuffle([0,1,2].filter(j=>j!==pos))})}
+ if(n===1){f.floor=6+pick(6);f.ask=f.floor+2+pick(3)}
+ if(n===2){f.line=shuffle([0,1,2,3,4,5,6,7]).slice(0,4);f.spot=pick(4)}
+ if(n===3)f.cards=f.stack.splice(0,5)
+ if(n===4)f.rolls=[]
+ if(n===5||n===8)f.questions=shuffle(n===5?quiz:headlines).slice(0,3)
+ if(n===6){f.fuel=6;f.rival=shuffle([1,1,2,2,3]).slice(0,4)}
+ if(n===7){f.target=9+pick(8);f.value=f.target-shuffle([3,5,6,7,8,9,10,11,12])[0]}
+ fairPrompt(g)
+}
+function fairPrompt(g){
+ let f=g.fair,{i,n,step,points}=f,title=attractions[n][0],desc='',options=[],graphic={},detail=attractions[n][1],short=['Left','Center','Right']
+ if(n===0){
+ let [rock,log]=f.rows[step]
+ desc='Boat at '+short[f.boat]+'. Move at most one lane. Choose the open water between rocks and floating timber.'
+ options=short.map((x,j)=>[x,Math.abs(j-f.boat)>1?'Too far':'Paddle',Math.abs(j-f.boat)>1])
+ graphic={rock,log,boat:f.boat};detail='Crossing '+(step+1)+' of 3 · Clear water is striped. Land two safe crossings to win.'
+ }
+ if(n===1){
+ desc='The dealer asks $'+f.ask+'. The minimum starts $2–4 below asking. Buy for $9 or less. Each counteroffer lowers the minimum by $1.'
+ options=[6,8,9].map(x=>['Offer $'+x,x<9?'Bargain':'Last dollar'])
+ graphic={ask:f.ask};detail='Three offers. More than $2 below the current minimum ends the deal. Use practice chips.'
+ }
+ if(n===2){
+ desc=step?'Who stood in position '+(f.spot+1)+' from the left?':'Study these four visitors in order. Cover the picture when you’re ready.'
+ if(step){f.answers=shuffle(f.line);options=f.answers.map(j=>[namesAtFair[j],'Identify'])}
+ else{options=[['Cover picture','Test memory']];graphic={line:f.line}}
+ detail='No timer. Each visitor wears a different hat or badge.'
+ }
+ if(n===3){
+ let ranks=f.cards.map(c=>'23456789TJQKA'[c%13])
+ desc='Hold a pair or improve your hand. Exchange up to two single cards. Win with a pair or any stronger hand.'
+ graphic={cards:f.cards};options=ranks.map((a,j)=>['Trade '+(j+1),a,step>=2]);options.push(['Show','Hand'])
+ detail='Trades left · '+(2-step)+'   |   T is ten. The dealer uses a fresh deck each round.'
+ }
+ if(n===4){
+ desc='Score '+points+' · You have '+(6-step)+' rolls left. Bank at least 14. Rolling a six loses the pot.'
+ options=[['Roll','Add 1–5'],['Bank',points+' points',!step]];graphic={rolls:f.rolls}
+ detail='Decide when to stop. The sixth roll banks automatically.'
+ }
+ if(n===5||n===8){
+ let [question,...choices]=f.questions[step];desc=question;f.answers=shuffle(choices);options=f.answers.map(x=>[x,'Select'])
+ detail='Question '+(step+1)+' / 3 · Correct '+points+' · Get two right to win.'
+ }
+ if(n===6){
+ desc='Fuel '+f.fuel+' · Win two of four bends. Rival spends '+f.rival[step]+' here. Spend more to win the bend. A tie awards neither driver.'
+ options=[0,1,2,3].map(j=>[['Coast','Cruise','Push','Sprint'][j],j+' fuel',j>f.fuel]);graphic={progress:step,score:points}
+ detail='Rival plan · '+f.rival.join(' / ')+'    |    Bend '+(step+1)+' of 4 · Won '+points
+ }
+ if(n===7){
+ desc='Dial '+f.value+' · Target '+f.target+'. Adjust the dial in '+(3-step)+' moves or fewer. You can go above the target and come back.'
+ options=[-2,1,4,6].map(j=>[(j>0?'+':'')+j,'Adjust']);graphic={value:f.value,target:f.target}
+ detail='A tabletop number puzzle. Land exactly on the mark.'
+ }
+ if(!g.practice)options.push(['Skip','+3 rest'])
+ event(g,i,'fair',title,desc,options);Object.assign(g.event,{fair:n,graphic,detail,feedback:f.report})
+}
+function fairMove(g,o){
+ let f=g.fair,{n,i,step}=f
+ if(!g.practice&&o===g.event.opts.length-1)return endFair(g,false,'You took a break.',true)
+ f.step++
+ if(n===0){
+ let [rock,log]=f.rows[step],ok=o!==rock&&o!==log;f.boat=o;f.points+=+ok;f.report=ok?'Smooth water.':'You ran aground.'
+ if(f.step===3)return endFair(g,f.points>=2,f.points+' of three crossings clear.')
+ }
+ if(n===1){
+ let bid=[6,8,9][o]
+ if(bid>=f.floor)return endFair(g,true,'Sold at $'+bid+'.')
+ if(bid<f.floor-2||f.step>=3)return endFair(g,false,'The dealer wanted at least $'+f.floor+'.')
+ f.floor--;f.ask=Math.max(f.floor,f.ask-2);f.report='Counteroffer received.'
+ }
+ if(n===2&&step)return endFair(g,f.answers[o]===f.line[f.spot],'It was the '+namesAtFair[f.line[f.spot]].toLowerCase()+'.')
+ if(n===3){
+ if(o===5){
+ let a=f.cards.map(k=>k%13).sort((x,y)=>x-y),pair=new Set(a).size<5,flush=new Set(f.cards.map(k=>Math.floor(k/13))).size===1,straight=!pair&&(a[4]-a[0]===4||a.join()==='0,1,2,3,12')
+ return endFair(g,pair||flush||straight,flush?'Flush!':straight?'Straight!':pair?'Matching ranks!':'High card only.')
+ }
+ f.cards[o]=f.stack.pop()
+ }
+ if(n===4){
+ if(o===1)return endFair(g,f.points>=14,'Banked '+f.points+'.')
+ let die=pick(6)+1;f.rolls.push(die)
+ if(die===6)return endFair(g,false,'Six! The pot is gone.')
+ f.points+=die
+ if(f.step===6)return endFair(g,f.points>=14,'Final score '+f.points+'.')
+ }
+ if(n===5||n===8){
+ let answer=f.questions[step][1],ok=f.answers[o]===answer;f.points+=+ok;f.report=ok?'Correct!':'Answer · '+answer
+ if(f.step===3)return endFair(g,f.points>=2,f.report+' Score '+f.points+'/3.')
+ }
+ if(n===6){
+ f.fuel-=o;f.points+=+(o>f.rival[step])
+ if(f.step===4)return endFair(g,f.points>=2,f.points+' bends won.')
+ }
+ if(n===7){
+ f.value+=[-2,1,4,6][o]
+ if(f.value===f.target||f.step===3)return endFair(g,f.value===f.target,'Final dial '+f.value+' · goal '+f.target+'.')
+ }
+ fairPrompt(g)
+}
+function endFair(g,won,why,skip=false){
+ let {i,n}=g.fair
+ if(g.practice){g.done={won,why,n};return}
+ let s=g.stats[i]
+ if(won){s.cash+=12;s.meals+=2}
+ if(skip)s.stamina=clamp(s.stamina+3)
+ let outcome=won?'Won $12 and two meals.':skip?'Stamina +3.':'No prize.'
+ g.logs[i].unshift(g.shift+' · '+attractions[n][0]+' · '+why+' '+outcome)
+ delete g.fair
+ if(skip)return finish(g)
+ event(g,i,'fairEnd',won?'You won!':'So close',why+' '+outcome,[['Return to trail','Continue']])
+ g.event.fair=n;g.event.detail='Play again any time at the county fair on the title screen.';g.event.graphic={}
+}
+function scene(key='start',wide=false,day=2){
+ let seed=831,rand=n=>(seed=seed*16807%2147483647)%n
+ const rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join(''),K='#111',W='#fff',G='#666',L='#ccc'
+ const path=(d,f=K,s='none',w=1)=>`<path d="${d}" fill="${f}" stroke="${s}" stroke-width="${w}"/>`,line=(d,s=W,w=1)=>path(d,'none',s,w),circ=(x,y,r,f)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`,group=(x,y,z,d)=>`<g transform="translate(${x} ${y}) scale(${z})">${d}</g>`
+ function tree(x,y,z,f){return group(x,y,z,path('M-2 0v-55h4V0M0-100'+rep(10,j=>'L'+(5+j*2)+' '+(-80+j*8)+'l-'+(5+j)+' -3')+'L0-9'+rep(10,k=>'L-'+(23-k*2)+' '+(-8-k*8)+'l'+(10-k)+' -4')+'Z',f))}
+ let city=['win','station','clues'].includes(key),river=key==='creek',train=key==='train',hill=key==='ridge',block=['checkpoint','lost'].includes(key)
+ let sky=path('M0 0H800V260H0Z',K)+rep(145,()=>circ(rand(800),rand(124),rand(4)?0.65:1.3,W))+circ(640,65,45,W)+rep(17,()=>{let x=rand(390)+400,y=rand(85)+24;return path('M'+x+' '+y+'l'+(30+rand(80))+' -2 -26 4Z',rand(2)?G:L)})
+ if(day!==2)sky=path('M0 0H800V260H0Z',day===1?W:L)+circ(630,65,40,day===1?L:W)+rep(28,()=>path('M'+(rand(390)+400)+' '+(rand(75)+18)+'l'+(rand(90)+28)+' -3 -25 6Z',day===1?L:W))+rep(5,j=>line('M'+(520+rand(70))+' '+(30+rand(38))+'q4 -4 8 1q4 -5 9 -2',K,2))
+ let land=''
+ for(let j=0;j<3;j++){
+ let pts=Array.from({length:161},(_,i)=>[i*5,Math.round(103+j*27+Math.sin(i*.106+j*4)*20+Math.sin(i*.24+j)*11+rand(6))])
+ land+=path('M'+pts.join(' ')+'V260H0Z',[L,G,K][j])
+ land+=pts.map(([x,y])=>j===2?tree(x,y+15,(rand(24)+13)/100,K):line('M'+x+' '+(y+2)+'l-17 '+(rand(33)+10),j?K:G,1.4)).join('')
+ }
+ if(city)land+=rep(19,j=>{let h=rand(94)+40;return group(370+j*24,166-h,1,path('M0 0h25v150H0Z',K,L)+rep(18,k=>path('M'+(4+k%3*7)+' '+(6+Math.floor(k/3)*10)+'h3v5h-3Z',rand(3)?W:G)))})
+ land+=path('M0 175Q400 152 800 168V260H0Z',river?G:K)+path('M800 171Q560 174 480 202L250 260H800Z',river?L:G)+rep(210,()=>path('M'+(rand(451)+349)+' '+(rand(91)+169)+'l'+(rand(50)+4)+' -2 -12 3Z',[K,L,W][rand(3)]))
+ if(!city)land+=rep(11,j=>tree(724+rand(94),172+rand(28),.44+j*.115,K))
+ land+=tree(417,186,1.64,K)+tree(456,178,1.17,K)
+ const wheel=x=>group(x,0,1,circ(0,0,26,K)+circ(0,0,20,L)+circ(0,0,17,K)+rep(12,i=>line('M0 0L'+(16*Math.cos(i*.524))+' '+(16*Math.sin(i*.524)),W,1.6))+circ(0,0,6,L)+circ(0,0,3,K))
+ let car=path('M-22 15L192 12 235 21 166 24 0 24Z')+
+ path('M-9 -10L-6 -55 5 -57 9 -95Q10 -101 22 -101H98L113 -62 177 -59 184 -30 197 -29 197 -10Z',K,W,2)+
+ path('M16 -92H51V-64H13ZM58 -92H94L104 -64H58Z',L)+
+ path('M13 -64L37 -92H44L21 -64M68 -64L92 -92H95L75 -64',W)+
+ path('M66 -64Q66 -73 74 -75L72 -84 69 -84 75 -89 83 -88 88 -83 84 -83 85 -77 81 -75 89 -64')+
+ line('M7 -98H107M6 -57H174M57 -55V-15H107V-55M62 -49h11M112 -56V-21H124M-7 -10H195M42 -6H118',L,2)+rep(9,j=>line('M'+(124+j*4)+' -52v14',L,2))+
+ path('M180 -39L345 -12 339 8 180 -30',L)+path('M181 -36L329 -16 342 -3 181 -33',W)+
+ wheel(19)+wheel(157)+line('M-14 -6Q-12 -33 18 -33T51 -10H119Q125 -35 155 -35T193 -9',W,3)+circ(181,-36,9,K)+circ(182,-36,6,W)+line('M184 -12h23v4h-23',L,3)
+ let obj=''
+ if(block)obj=group(642,209,1,path('M0 0L12 -66H18L23 0H16L14 -36 6 0M90 0L98 -66H104L113 0H106L101 -36 97 0',K,W,2)+path('M-6 -57H117V-34H-6Z',W,K,2)+rep(6,j=>path('M'+(j*20-5)+' -35l11 -21h9l-11 21Z'))+circ(58,-66,13,W)+path('M54 -72h8v12h-8Z'))
+ else if(train)obj=rep(3,j=>group(420+j*123,149,1,path('M0 0v-54h118V0Z',K,W,2)+rep(6,k=>path('M'+(k*19+4)+' -44h13v19h-13Z',W))+circ(17,6,8,K)+circ(99,6,8,K)))
+ else if(river)obj=rep(5,j=>line('M380 '+(210+j*7)+'q20 -5 40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0',W,3))
+ else if(hill)obj=rep(16,()=>group(615+rand(145),200+rand(32),.3+rand(90)/100,path('M0 0L4 -24 25 -34 43 -9 37 1Z',K,L,2)))
+ else if(city||['repair','camp'].includes(key))obj=group(625,184,1,path('M0 0V-63L64 -88 137 -63V0Z',K,W,2)+path('M10 -48H125V-22H10Z',W)+`<text x="67" y="-29" text-anchor="middle" font-family="monospace" font-weight="bold" font-size="18">${({win:'JAZZ CLUB',station:'BUREAU',clues:'HOTEL',repair:'GARAGE',camp:'INN'})[key]}</text>`)
+ else obj=group(694,164,.66,path('M0 0V-46L46 -75 115 -46V0Z',K,L,2)+line('M-12 -40L46 -79 125 -44M86 -60v-19',W,5)+path('M18 -35h24v22H18ZM78 -35h22v22H78Z',W))
+ function person(x,y,z,hat){
+ return group(x,y,z,path('M-21 0L-13 -8 -11 -52 -19 -53 -14 -87 -7 -98 7 -98 16 -88 23 -60 17 -56 11 -76 17 -48 11 -49 15 -5 21 0 5 0 0 -43 -7 0Z',K,W,1.6)+path('M-7 -99L-12 -107 -9 -118 7 -120 9 -107 5 -97Z',L,K,2)+path(hat?'M-20 -114L-10 -118 -8 -128 8 -127 10 -119 17 -116Z':'M-10 -99Q-23 -125 -4 -125Q11 -127 9 -116L-3 -109Z',K,W)+line('M-7 -94L0 -74 6 -94M-12 -56H12',W,2)+(hat?circ(7,-82,4,W):path('M-10 -77H10L21 -24H-22Z',L,K,2)))
+ }
+ if(['camp','repair','clues','station'].includes(key)){
+ let label={camp:'WEBB FARM',repair:'SUPPLIES',clues:'TELEGRAPH',station:'TREASURY'}[key]
+ obj=group(448,208,1,path('M0 0V-115L135 -161 274 -113V0Z',K,W,3)+rep(15,j=>line('M0 '+(-110+j*7)+'h274',G))+path('M10 -110H264V-77H10Z',W)+`<text x="137" y="-86" text-anchor="middle" font-family="serif" font-weight="bold" font-size="25">${label}</text>`+path('M24 -64h48v43H24ZM190 -64h48v43H190ZM108 -70h52V0H108Z',L,K,2)+line('M48 -65v45M24 -44h50M214 -65v45M190 -44h50M112 -68v68',K,4))+person(604,234,1.08,true)+person(522,233,.98,key==='station')+rep(3,j=>group(654+j*37,235,1,path('M0 0Q-6 -21 0 -44H32Q38 -21 32 0Z',G,K,3)+line('M0 -35H32M0 -10H32',W,3)))
+ }
+ if(block)obj+=person(612,226,1,true)
+ if(train)obj+=person(673,227,1,true)
+ if(key==='win')obj+=person(686,220,.78,true)+person(730,225,.8,false)
+ return `<svg aria-hidden="true" viewBox="${wide?'0 0 800 260':'375 0 425 260'}" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">${sky+land+group(wide?477:418,wide?211:209,wide?1.14:.91,car)+obj}${wide?'<path fill="#111" d="M0 0H388L415 54 418 123 440 176 412 211 459 243 382 260H0Z"/>':''}</svg>`
+}
+function plate(id,person=null,phase=1,weather=0){
+ let seed=Array.from(id).reduce((a,c)=>a*3+c.charCodeAt(0),19),rnd=n=>(seed=seed*16807%2147483647)%n
+ let A=atlas[id]||atlas.hollow,type=A[1],K='#111',M='#666',S='#ccc',W='#fff',night=phase===2
+ const rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join(''),path=(d,f=K,s='none',w=1)=>`<path d="${d}" fill="${f}" stroke="${s}" stroke-width="${w}"/>`,l=(d,s=K,w=1)=>path(d,'none',s,w),r=(x,y,w,h,f=K)=>path('M'+x+' '+y+'h'+w+'v'+h+'h-'+w+'Z',f),c=(x,y,z,f=K)=>`<circle cx="${x}" cy="${y}" r="${z}" fill="${f}"/>`,g=(x,y,z,h)=>`<g transform="translate(${x} ${y}) scale(${z})">${h}</g>`,text=(x,y,size,t,f=K)=>`<text x="${x}" y="${y}" font-family="Georgia,serif" font-weight="900" font-size="${size}" text-anchor="middle" fill="${f}">${t}</text>`
+ let b=r(0,0,480,288,night?K:phase?W:S)+c(385,57,34,phase===1?S:W)
+ if(night)b+=rep(80,()=>c(rnd(480),rnd(119),rnd(2)+.4,W))
+ b+=rep(42,()=>{let x=rnd(510)-40,y=rnd(94);return path('M'+x+' '+y+'l'+(rnd(83)+26)+' -2 -26 3Z',night?M:phase?S:W)})
+ for(let j=0;j<3;j++){
+ let f=[S,M,K][j],pts=Array.from({length:121},(_,i)=>[i*4,Math.round(99+35*j+24*Math.sin(i*.077+j*2)+9*Math.cos(i*.21+j)+rnd(6))])
+ b+=path('M'+pts.join(' ')+'V240H0Z',f)
+ b+=pts.map(([x,y])=>l('M'+x+' '+(y+2)+'l-'+(4+rnd(12))+' '+(4+rnd(24)),[M,K,M][j],.8)).join('')
+ }
+ function pine(x,y,z,f=K){return g(x,y,z,r(-2,-109,4,110,f)+rep(13,j=>path('M0 '+(j*7-134)+'l'+(6+j*2)+' '+(12+rnd(10))+' -5 -2 5 5 -'+(6+j*2)+' -4 -'+(6+j*2)+' 4 5 -7 -6 3Z',f)))}
+ b+=rep(50,j=>pine(j*10,204,.25+rnd(55)/100))
+ let water=['mill','falls','bridge','iron'].includes(type)
+ b+=path('M0 193Q160 206 480 189V288H0Z',water?M:S)+rep(280,()=>path('M'+rnd(480)+' '+(194+rnd(94))+'l'+(rnd(41)+5)+' -2 -14 3Z',[W,K,M,S][rnd(4)]))
+ if(!water)b+=path('M300 194Q435 215 275 247L132 288H364Q461 208 300 194',W)+rep(44,()=>l('M'+(236+rnd(125))+' '+(247+rnd(40))+'l-19 5',S,1.4))
+ const windowAt=(x,y,z=1)=>g(x,y,z,r(-2,-2,22,32,W)+r(0,0,18,28)+r(2,2,14,24,night?W:S)+l('M9 0V28M0 10H18M0 19H18',K,2))
+ const dial=c(0,0,15,K)+c(0,0,13,W)+rep(12,j=>`<g transform="rotate(${30*j})">${r(-.75,-12,1.5,3)}</g>`)+l('M-7 -5L0 0V-9',K,2)
+ function house(church=false){
+ return r(91,1,158,85,M)+rep(19,j=>l('M91 '+(j*4+4)+'h158',K,1.2))+path('M0 86V0L48 -51 98 0V86Z',W,K,3)+rep(18,j=>l('M1 '+(j*4+5)+'H96',S,2))+
+ path('M48 -51H196L260 2H98Z',K,W,2)+rep(11,j=>l('M'+(56+j*13)+' -48l48 46',M,2))+l('M-7 4L48 -54 103 3',K,6)+r(33,28,31,58)+r(38,34,21,52,M)+l('M48 34V86M38 54H59',K,2)+c(55,60,2,W)+windowAt(8,24,.9)+windowAt(71,24,.9)+rep(4,j=>windowAt(113+j*35,18,1.2))+r(-5,85,260,7)+rep(3,j=>r(27-j*5,87+j*4,45+j*10,3,W))+
+ (church?g(48,-41,.83,r(-16,-45,32,53,W)+path('M-22 -45L0 -107 22 -45Z',K,W,2)+r(-8,-36,16,24)+l('M0 -38v28',W,2)):r(155,-72,18,24)+r(152,-76,24,6))
+ }
+ if(['farm','lodge','church','mill'].includes(type)){
+ b+=g(102,type==='church'?129:117,1,house(type==='church'))
+ if(type==='mill'){
+ b+=g(307,174,1,c(0,0,61,K)+c(0,0,56,S)+c(0,0,49,K)+rep(24,j=>`<g transform="rotate(${15*j})">${r(-3,-62,7,13)+r(-1,-48,3,48,W)}</g>`)+c(0,0,13,W)+c(0,0,8,K))+path('M356 121L480 101V114L360 133Z',K,W,2)+rep(55,()=>c(332+rnd(72),221+rnd(21),1+rnd(3),W))
+ }else if(type==='lodge')b+=path('M82 157H361L381 173H62Z',K,W,2)+rep(7,j=>r(79+47*j,173,5,40,W))+r(65,204,316,5)
+ else b+=rep(6,j=>g(j*46,227+j*5,1,r(0,-23,6,44)+l('M0 -14l46 5M0 1l46 5',K,6)))
+ }
+ if(type==='falls'){
+ b+=rep(33,()=>{let x=rnd(480),y=140+rnd(70);return path('M'+x+' '+y+'l-32 -3 5 -23 15 -7 36 5 29 20Z',K,M,2)})
+ b+=rep(95,()=>{let x=149+rnd(151),y=128+rnd(15);return l('M'+x+' '+y+'q-36 33 -10 49t-35 48',[W,S,M][rnd(3)],1+rnd(4))})+rep(155,()=>c(81+rnd(218),211+rnd(25),rnd(6)+1,W))
+ }
+ if(['bridge','iron'].includes(type)){
+ b+=rep(4,j=>g(j*153-53,167,1,path('M-12 62L-7 0H5L13 62Z',M,K,3)+l('M0 0L28 -58H122L153 0H0L76 -58 153 0M28 -58V0L76 -58V0L122 -58V0',K,6)+l('M0 0L28 -58H122L153 0H0',W,1.5)))+r(0,171,480,10)+rep(48,j=>r(j*10,160,2,11))
+ if(type==='iron')b+=g(217,128,1,r(0,0,82,33,W)+r(-4,-4,90,6)+rep(7,j=>r(4+11*j,5,8,14))+r(0,23,82,8)+c(16,34,6)+c(65,34,6)+l('M48 0l26 -31',K,3))
+ }
+ if(type==='train'){
+ b+=r(0,222,480,6)+rep(26,j=>r(j*19,228,13,6))
+ let wheel=x=>g(x,0,1,c(0,0,28)+c(0,0,25,W)+c(0,0,22)+rep(12,a=>`<g transform="rotate(${30*a})">${r(-1,-22,2,22,W)}</g>`)+c(0,0,5,W))
+ b+=rep(25,j=>c(344-j*9,64-Math.sqrt(j)*10+rnd(16),8+rnd(13),j%2?M:S))
+ b+=g(57,196,1,path('M12 0V-112H117V-74H307V-11L331 20H278V0Z',K,W,3)+r(1,-119,127,9)+r(21,-100,82,43,W)+rep(3,j=>r(24+j*27,-96,22,35,M))+r(115,-70,189,6,S)+rep(6,j=>r(127+j*30,-70,3,47,M))+path('M264 -73V-100L254 -132H300L290 -100V-73Z',K,W,2)+c(172,-77,16)+c(221,-77,12)+c(310,-64,10,W)+r(0,-20,322,8,W)+wheel(46)+wheel(111)+wheel(176)+wheel(241)+c(296,5,15)+l('M44 6H245L264 -8',S,7)+text(62,-32,18,'L R',W))
+ }
+ if(['court','college','market','city','factory'].includes(type)){
+ let factory=type==='factory',clock=['court','college'].includes(type)
+ if(factory)b+=rep(3,j=>r(282+j*38,29+j*12,17,144)+rep(7,n=>r(282+j*38,35+j*12+n*12,17,3,S)))
+ b+=g(66,104,1,r(0,0,352,101,M)+rep(24,j=>l('M0 '+j*4+'H352',K,.7))+rep(2,i=>rep(10,j=>windowAt(10+j*34,11+i*45,1.1)))+path('M-9 0L25 -27H318L360 0Z',K,W,2)+r(-7,0,365,6,W)+r(0,98,352,9)+
+ (clock?g(176,0,1,r(-25,-63,50,66,W)+path('M-34 -63L0 -96 34 -63Z',K,W,2)+g(0,-41,1.18,dial)+path('M-63 14L0 -18 63 14Z',W,K,3)+r(-58,13,116,6)+rep(4,j=>r(-49+30*j,19,9,82,W))+r(-59,94,118,8,W)):r(78,-2,194,29,W)+text(175,19,18,factory?(id==='wall'?'TANNERY':'ALCOA'):type==='market'?'MARKET HOUSE':'KNOXVILLE')))
+ if(type==='market'||type==='city')b+=rep(3,j=>g(43+j*142,176,1,rep(7,k=>path('M'+(k*15)+' 0h15l8 22h-15Z',k%2?K:W,K))+r(6,22,4,35)+r(105,22,4,35)+r(1,48,114,21)+rep(24,()=>c(9+rnd(95),41+rnd(7),4,rnd(2)?S:W))))
+ }
+ b+=pine(14,240,1.71)+pine(46,228,1.15)+pine(475,253,1.9)+pine(439,234,.88)
+ b+=rep(96,()=>{let x=rnd(100)+(rnd(2)?380:0);return path('M'+x+' 288l-'+rnd(19)+' -'+rnd(46)+' 20 38Z')})
+ if(weather===1)b+=rep(116,()=>l('M'+rnd(480)+' '+rnd(280)+'l-6 13',S,1.4))
+ if(weather===2)b+=rep(27,()=>path('M'+(rnd(480)-60)+' '+(114+rnd(97))+'l150 -4 -52 6Z',S))
+ if(id.startsWith('region')){
+ const a=+id[6],j=+id[7]
+ if(a===2||a===5)b+=rep(3,j=>g(284+j*50,240+j*6,.9,r(-4,-44,8,53)+c(0,-52,29,K)+rep(17,k=>c(rnd(40)-20,rnd(28)-68,2+rnd(3),S))))
+ if(a===3||a===4)b+=g(247,217,1,rep(2,j=>g(105*j,0,1,c(13,28,10)+c(80,28,10)+path('M-4 -10L18 -22 42 -19 62 -28 88 -14 99 -9 89 24H8Z',K,W,2)+l('M0 -8H96M5 12H92',S,2)+text(48,7,12,'COAL',W))))
+ if(a===1)b+=g(352,219,1,l('M-50 -99V50M-72 -87h44M-65 -95v9M-37 -95v9',K,5)+l('M-65 -96Q-192 -50 -368 -96M-37 -96Q36 -50 159 -108',K,1.6))
+ b+=g(13,217,1,r(12,0,6,68)+r(119,0,6,68)+r(0,0,137,31,W)+r(2,2,133,27)+text(69,21,Math.min(16,202/A[0].length),A[0],W))
+ }
+ if(person!=null){
+ let n=person,hat=[1,3,5,7,8,10,11,13,14].includes(n),face=[1,4,7,10,13,15].includes(n)?M:S
+ let head=path('M-135 83L-117 17 -42 -14 -33 -59 29 -59 34 -19 102 8 134 84Z',K,W,4)+path('M-38 -28L2 55 36 -26 9 -48Z',W)+path('M-45 -38L-76 3 -46 8 -63 25 -7 80 0 57ZM38 -33L71 -1 48 9 66 24 5 76 0 56Z',M,W,2)+path('M-10 -7L9 -7 3 3 10 32 1 51 -7 31 -4 3Z')+
+ c(-4,-101,69,K)+(!hat?c(-53,-64,33)+c(40,-57,27):'')+
+ path('M-48 -130Q-3 -173 40 -136L49 -87 35 -42 20 -26 -1 -23 -34 -51 -48 -94Z',face,K,4)+
+ path('M-45 -126Q-24 -121 -5 -139L35 -131 46 -101 25 -122 -6 -124 -37 -102 -42 -70Z')+
+ path('M-34 -99L-8 -104 -3 -99 -35 -94ZM15 -101L33 -102 41 -97 13 -96Z')+
+ path('M-32 -89Q-23 -98 -7 -89Q-18 -82 -32 -89M14 -89Q25 -98 37 -89Q25 -82 14 -89',W,K,2)+c(-17,-90,4)+c(26,-90,4)+l('M7 -90L12 -69 3 -66 -2 -68M-12 -53Q0 -47 23 -55M-1 -42h13',K,2.6)+
+ rep(9,j=>l('M'+(-39+j*2)+' '+(-78+j*4)+'l8 -6',K,1.1))+
+ (n===3||n===5||n===8||n===11||n===13?path('M-26 -49Q-15 -66 6 -61Q24 -66 32 -50L5 -56Z'):'')+
+ ([0,4,7,11,12].includes(n)?l('M-35 -92a16 14 0 1 0 32 0a16 14 0 1 0 -32 0M10 -92a16 14 0 1 0 32 0a16 14 0 1 0 -32 0M-3 -92H10',K,3):'')+
+ (hat?path('M-89 -124L-59 -137 -50 -177 -18 -189 44 -179 58 -134 87 -124 73 -116 -64 -115Z',K,W,3)+l('M-56 -138Q0 -124 56 -138',S,6):n===0?path('M-47 -134L-61 -176H58L38 -136Z',W,K,3)+r(-10,-166,6,22)+r(-18,-158,22,6):n===6?path('M-93 -129Q-58 -221 53 -153L85 -126Z',S,K,4)+l('M-86 -135H70',K,9):c(-52,-132,17,W)+c(-52,-132,8,K))
+ if(n===1)head+=path('M-63 -145L-72 -179Q-10 -199 64 -174L56 -141Z',K,W,3)+r(-55,-155,108,6,S)+text(0,-163,15,'PORTER',W)
+ if(n===3)head+=path('M-39 -55L-11 -33 23 -33 42 -61 32 -15 4 7 -25 -14Z',M,K,3)+rep(8,j=>l('M'+(-24+j*7)+' -32l3 15',W))
+ if(n===4)head+=path('M-73 -122Q-62 -203 0 -188Q58 -184 69 -117Z',K,W,3)+l('M-61 -141L59 -135',S,7)+g(43,-152,.75,r(-22,-21,44,29,W)+text(0,0,13,'PRESS'))
+ if(n===5)head+=path('M-88 24L66 82H99L-78 11Z',S,K,3)+text(-70,65,13,'MAIL',W)
+ if(n===7)head+=g(5,45,.9,r(-52,-24,104,64,S)+r(-48,-20,96,56)+c(0,8,26,W)+c(0,8,21)+c(-5,3,8,M)+c(-9,0,3,W))
+ if(n===2)head+=path('M-55 20L-10 33 40 19V89H-55Z',W,K,4)+rep(5,j=>l('M-48 '+(38+j*6)+'l38 7 43 -9',K,1.2))+text(-3,59,22,'♫')
+ if(n===8||n===14)head+=path('M-66 -137L-60 -167Q-22 -203 40 -180L68 -146 55 -132Z',M,W,3)+rep(6,j=>l('M'+(-48+17*j)+' -174l15 36',S,2))+path('M-72 -135L79 -137 43 -118H-49Z',K,W,2)+path('M-57 0L-44 32H28L42 -4 55 2 47 84H-56L-70 4Z',M,W,2)+l('M-42 48H34V73H-42Z',W,2)
+ if(n===9)head+=path('M-75 -134Q-65 -210 33 -184L69 -136 83 -94 39 -115 -3 -140 -67 -111Z',S,K,3)+rep(13,j=>l('M'+(-47+j*7)+' -170l29 33',M,1.5))+path('M-58 -25Q4 25 49 -19L46 8 -2 32 -66 0Z',W,K,3)+c(0,17,9,M)
+ if(n===10)head+=g(0,-144,1,l('M-82 -7H74',S,9)+[-27,25].map(x=>c(x,0,22,W)+c(x,0,17,K)+c(x,0,12,M)+l('M'+(x-6)+' 6l10 -12',W,3)).join(''))
+ if(n===11||n===15)head+=l('M-39 -29C-73 44 50 47 31 -25',W,5)+c(39,14,13,W)+c(39,14,8,M)+r(-62,16,28,29,W)+r(-51,19,6,22)+r(-59,27,22,6)
+ if(n===12)head+=path('M-73 -110Q-87 -179 -13 -191Q51 -201 64 -122L20 -144 -6 -139Z',K,W,3)+l('M-72 -132L46 -157',S,7)+g(41,-160,1,c(0,0,15,W)+c(0,0,9,M))
+ if(n===12||n===13||n===14)head+=g(58,26,.7,path('M0 -28L10 -14 28 -13 19 2 22 23 0 16 -20 23 -17 4 -28 -15 -9 -14Z',W,K,2)+c(0,0,11,K)+c(0,0,7,W))
+ b+=g(116,220,.99,head)
+ }
+ return '<svg viewBox="0 0 480 288" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">'+b+'</svg>'
+}
+const engrave=(n,fn)=>Array.from({length:n},(_,k)=>fn(k)).join('')
+function autoPrint(n,w=360){
+ const truck=n===1,roof=[40,21,30,24,39,25][n],ink=['#111','#666','#ccc','#111','#666','#111'][n]
+ let wheel=x=>`<g transform="translate(${x} 136)"><circle r="36" fill="#111" stroke="white"/><circle r="26" fill="white" stroke="#666" stroke-width="3"/>${engrave(14,j=>`<path transform="rotate(${360*j/14})" d="M0 0V25" stroke="#111" stroke-width="3"/>`)}<circle r="9" fill="#111"/><circle r="5" fill="#ccc"/></g>`
+ return `<svg viewBox="0 0 420 180" width="${w}" role="img" aria-label="${motors[n][0]}">
+ <ellipse cx="209" cy="160" rx="190" ry="9" fill="#666"/>
+ <g stroke="#111" stroke-width="4" stroke-linejoin="round">
+ <path d="M29 99L47 77H210L267 72L362 76 369 122H389V134L46 137Z" fill="${ink}"/>
+ <path fill="#111" d="M${truck?156:47} 85L${truck?156:55} ${roof}Q150 ${roof-10} 238 ${roof}L258 81Z"/>
+ <path fill="white" d="M166 ${roof+3}H233L246 76H166Z${truck?'':'M66 '+(roof+3)+'H155V76H59Z'}"/>
+ <path d="M223 75L233 60M226 56l16 9M174 76q-9-33 17-18l7 18" fill="#666"/>
+ ${truck?'<path d="M24 57H149V98H24Z" fill="#ccc"/><path d="M24 70H148M24 84H148M39 55V98M134 55V98"/>':''}
+ <path d="M34 134C34 76 116 79 129 127H270C279 79 354 79 366 125H394" fill="none" stroke="white" stroke-width="12"/>
+ <path d="M34 134C34 76 116 79 129 127H270C279 79 354 79 366 125H394" fill="none" stroke-width="8"/>
+ <path d="M121 139H278M353 75V102M361 76V109"/>
+ <circle cx="369" cy="91" r="11" fill="white"/><circle cx="372" cy="91" r="6" fill="#ccc" stroke-width="1"/>
+ <path d="M162 81V121H247V81M172 88H191M125 88H143M258 81H339" fill="none" stroke="${n===2?'#111':'white'}" stroke-width="2"/>
+ ${engrave(8,j=>`<path d="M${265+j*5} 85l-3 11" stroke="white" stroke-width="2"/>`)}
+ <path d="M205 91l11 7-11 8-11-8Z" fill="white" stroke-width="1"/>
+ </g>${wheel(81)}${wheel(318)}</svg>`
+}
+function dispatchArt(e){
+ let n=[...e.title].reduce((a,b)=>a+b.charCodeAt(0),0),kind=e.kind??(e.key==='court'?3:1)
+ let base=plate(v.route[v.leg],null,(v.shift-1)%3,v.w)
+ let house=`<g stroke="#111" stroke-width="3"><path d="M0 104V30L65 0 130 30V104Z" fill="#ccc"/><path d="M-10 31L65 -6 140 31H-10" fill="white"/><circle cx="65" cy="16" r="9" fill="white"/><path d="M65 9v7h6"/><path d="M50 104V54H80V104" fill="#111"/>${engrave(6,j=>`<path d="M${4+j*23} 36h7v62h-7Z" fill="white"/>`)}<path d="M-9 105H138M-16 112H145" stroke-width="6"/></g>`
+ let raft=`<path fill="#ccc" stroke="#111" stroke-width="4" d="M0 53H172L149 77H24Z"/><path d="M23 54V28H121V54M74 30V-17" fill="none" stroke="#111" stroke-width="6"/><path d="M74-20l39 9-39 11Z"/>${engrave(6,j=>`<path d="M${j*23+21} 48v-18" stroke="#111" stroke-width="3"/>`)}`
+ let pine=(x,h)=>`<path transform="translate(${x} 250) scale(${h})" d="M-4 0V-28H-55L-22-72H-44L-18-106H-33L0-177 33-106H18L44-72H22L55-28H4V0Z" fill="#111" stroke="#ccc"/>`
+ let overlay=kind===0?`<path fill="#ccc" d="M0 193Q180 222 480 170V288H0Z"/>${engrave(65,j=>`<path d="M${j*97%465} ${210+j*31%74}h${6+j%30}" stroke="#666"/>`)}<g transform="translate(${35+n%160} 158)">${raft}</g>`:kind===3?`<g transform="translate(289 94) scale(1.17)">${house}</g>`:pine(18,1.22)+pine(72,.8)+pine(453,1.08)
+ if(kind)overlay+=`<g transform="translate(${35+n%123} 151)">${autoPrint(v.world.plan[0],304)}</g>`
+ if(kind===2||v.world.month<2)overlay+=engrave(115,j=>v.world.month<2?`<circle fill="white" cx="${j*89%477}" cy="${j*j%283}" r="${1+j%3}"/>`:`<path d="M${j*79%485} ${j*17%289}l-6 16" stroke="white" stroke-width="2"/>`)
+ return base.replace('</svg>',overlay+'</svg>')
+}
+function fairPrint(e){
+ let d=e.graphic,n=e.fair
+ let label=(x,y,a,s=25,color='white')=>`<text x="${x}" y="${y}" text-anchor="middle" font-family="Georgia" font-size="${s}" font-weight="bold" fill="${color}">${a}</text>`
+ let b='<rect width="740" height="140" fill="#111"/>'
+ if(e.key==='fairEnd')b+=label(370,83,e.title,48)
+ else if(n===0)b+=engrave(3,j=>`<g transform="translate(${123+247*j} 0)"><rect x="-121" y="2" width="241" height="136" fill="#ccc"/>${engrave(9,k=>`<path d="M-117 ${9+k*15}q12 7 24 0t24 0t24 0t24 0t24 0t24 0t24 0t24 0t24 0" fill="none" stroke="white" stroke-width="3"/>`)}${j===d.rock?'<path d="M-76 67L-48 25 4 12 32 42 54 36 77 67Z"/><path d="M-62 59L-40 30 2 20-26 55Z" fill="#666"/>':j===d.log?'<g transform="rotate(-12)"><rect x="-73" y="25" width="146" height="38" rx="16"/><ellipse cx="55" cy="44" rx="12" ry="15" fill="white"/><path d="M-61 35H24M-51 49H33" stroke="#ccc"/></g>':''}${j===d.boat?'<path d="M-72 96H72L48 125H-48Z"/><path d="M-25 80l50 37" stroke="black" stroke-width="7"/>':''}</g>`)
+ else if(n===2)b+=d.line?d.line.map((a,j)=>`<g transform="translate(${94+j*184} 0)"><circle cy="56" r="35" fill="white"/><path d="M-43 102Q0 43 43 102M-13 55h6m14 0h6" stroke="#111" stroke-width="4" fill="#ccc"/><path d="M-48 40H48L${25+a} ${8+a*3}H-31Z" fill="${['white','#666','#111'][a%3]}" stroke="#ccc" stroke-width="3"/>${label(0,33,['♫','$','P','A','+','★','D','C'][a],20,a%3?'white':'black')}${label(0,128,namesAtFair[a],21)}</g>`).join(''):label(370,86,'?　　 ?　　 ?　　 ?',47)
+ else if(n===3)b+=d.cards.map((c,k)=>`<g transform="translate(${100+135*k} 8)"><rect x="-49" width="98" height="124" rx="8" fill="white"/>${label(-25,35,'23456789TJQKA'[c%13],28,'black')}${label(6,91,'♠♥♦♣'[Math.floor(c/13)],55,'black')}</g>`).join('')
+ else if(n===4)b+=d.rolls.length?d.rolls.map((a,k)=>`<g transform="translate(${79+k*117} 70)"><rect x="-46" y="-46" width="92" height="92" rx="10" fill="white"/>${['','4','08','048','0268','02468'][a].split('').map(i=>`<circle cx="${(i%3-1)*25}" cy="${(Math.floor(i/3)-1)*25}" r="8"/>`).join('')}</g>`).join(''):label(370,96,'⚀  ⚁  ⚂  ⚃  ⚄  ⚅',78)
+ else if(n===6)b+='<path stroke="white" stroke-dasharray="18 8" d="M0 69H740"/>'+[d.score,d.progress].map((p,i)=>`<g transform="translate(${130+p*99} ${i*69})"><rect width="154" height="68" fill="#ccc"/>${autoPrint(i?3:0,153)}</g>${label(61,44+i*69,i?'Pace':'You')}</g>`.replace('</text></g>','</text>')).join('')
+ else if(n===7)b+=engrave(21,k=>`<path stroke="white" stroke-width="3" d="M${50+32*k} 48v22"/>${label(50+32*k,96,k-3,17)}${k-3===d.value?'<path fill="white" d="M'+(40+32*k)+' 15h20l-10 26Z"/>':''}${k-3===d.target?'<path fill="white" d="M'+(40+32*k)+' 128h20l-10-25Z"/>':''}`)
+ else if(n===1)b+=engrave(5,j=>`<circle cx="${72+j*149}" cy="70" r="54" fill="#ccc"/><circle cx="${72+j*149}" cy="70" r="46" stroke="#111" stroke-width="3" fill="white"/>${label(72+j*149,82,j===2?'$'+d.ask:'★',34,'black')}`)
+ else b+='<path d="M20 15H720M20 23H720M20 116H720M20 124H720" stroke="white" stroke-width="2"/>'+label(370,87,n===5?'The Mountain Almanac':'The Evening Dispatch',52)
+ return '<svg style="display:block" viewBox="0 0 740 140">'+b+'</svg>'
+}
+const $=id=>document.getElementById(id),app=$('app')
+function scale(){app.style.transform='translate(-50%,-50%) scale('+Math.min(innerWidth/800,innerHeight/480)+')'}
+onresize=scale;scale()
+function read(k,f=null){try{return JSON.parse(localStorage.getItem('trail280'+k))??f}catch{return f}}
+function save(k,x){try{localStorage.setItem('trail280'+k,JSON.stringify(x));return true}catch{return false}}
+let mode=0,tier=1,kits=[0,0],names=['Runner','Marshal'],seat=0,g,v,draft=[1,1,0,0,-1],screen='',returnTo,hidden=false,haptic=read('h',true),net=null,busy=false,stored=true
+const esc=s=>String(s).replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';')
+const btn=(s,a,c='',off=false)=>`<button class="${c}" onclick="${a}" ${off?'disabled':''}>${s}</button>`
+const header=(s='',a='home()')=>`<header><strong>◩ AMUSLATE</strong><span>${s}</span><div>${btn('HAPTICS '+(haptic?'ON':'OFF'),'toggle(this)')}${btn('↻ REFRESH','flash()')}${a?btn('‹ BACK',a):''}</div></header>`
+function toggle(el){haptic=!haptic;save('h',haptic);el.textContent='HAPTICS '+(haptic?'ON':'OFF')}
+function flash(){app.animate([{filter:'invert(1)'},{filter:'invert(0)'}],300)}
+app.addEventListener('click',e=>{if(haptic&&e.target.closest('button'))navigator.vibrate?.(18)},true)
+const symbols=['<path d="M18 3h12v8l4 5q10 -5 11 6t-7 10v10H9V23q0-7 10-10Z"/><path fill="white" d="M36 19q9-4 5 8l-3 1ZM12 24h23v11H12ZM20 6h8v3h-8Z"/>','<path d="M24 1L31 12 45 13 39 25 45 37 31 37 24 47 17 37 3 37 9 25 3 13 17 12Z"/><circle cx="24" cy="24" r="11" fill="white"/><circle cx="24" cy="24" r="8"/>','<circle cx="15" cy="15" r="8"/><circle cx="34" cy="15" r="8"/><path d="M1 40Q1 24 15 24T29 40ZM27 26Q46 20 47 40H32Z"/>']
+function home(){
+ screen='home';net=null;moonCount=0
+ let old=read('game'),room=read('room')
+ app.innerHTML=header(btn('COUNTY','archive()')+btn('FAIR','midway()')+(portal?btn('LIBRARY',"location.href='/player.html#library'"):''),'')+`<div class="hero">${scene('start',true)}<svg class="title" viewBox="0 0 380 215" fill="white" text-anchor="middle">
+ <path d="M14 20H136M244 20H366M36 186H344" stroke="white" stroke-width="2"/>
+ <text x="190" y="26" font-family="monospace" font-size="19" font-weight="bold" letter-spacing="5">THE</text>
+ <text x="190" y="93" font-size="66" font-family="Georgia,serif" font-weight="1000" textLength="373" lengthAdjust="spacingAndGlyphs" stroke="white" stroke-width="1.5">MOONSHINE</text>
+ <text x="190" y="165" font-size="81" font-family="Georgia,serif" font-weight="1000" letter-spacing="5" stroke="white" stroke-width="2">TRAIL</text>
+ <path d="M10 138l28 -7v14ZM370 138l-28 -7v14Z"/>
+ <text x="190" y="209" font-size="14" font-family="monospace" font-weight="bold" letter-spacing="2">APPALACHIA ◆ 1920–33</text></svg><button id="moon" aria-label="Moon" onclick="moon()"></button></div>
+ <div class="label">CHOOSE YOUR SIDE</div><div class="cards">${['Bootlegger','Revenuer','Two players'].map((s,i)=>btn('<svg width="44" height="44" viewBox="0 0 48 48" fill="#111">'+symbols[i]+'</svg><span>'+s+'<small>'+['SOLO · DELIVER','SOLO · PURSUE','VERSUS · LOCAL'][i]+'</small></span>','setup('+i+')')).join('')}</div>
+ <footer>${btn("CAREER","career()","plain")}${btn('SCRAPBOOK','album()','plain')}${btn('RULES','rules(home)','plain')}${old?btn('RESUME '+old.g.shift,'resume()','plain'):''}${room&&location.protocol.startsWith('http')?btn('REJOIN ROOM','rejoin()','plain'):''}<b>BEST RUN · $${read('best',0)}</b></footer>`
+}
+const kitList=[[['Standard','12 jugs · $90 · 2 parts'],['Heavy haul','16 jugs · $55 · 1 part'],['Low profile','9 jugs · $120 · 4 parts']],[['Standard','20 lead · $100'],['Detective','50 lead · $70'],['Reserve','70 fuel · $145']]]
+function setup(m){
+ screen='setup';mode=m
+ let players=m===2?[0,1]:[m]
+ app.innerHTML=header('THE MOONSHINE TRAIL')+`<div class="pad"><div class="bar"><h2>${m===2?'Pass & play':roles[m]+' · Solo'}</h2>${btn(regions[region][0]+' · '+distance+' legs ▾','tripSettings()')+(m===2&&!portal?btn('Two devices →','lobby()'):'')}</div>`+players.map(i=>`<div class="flex" style="margin-top:10px"><b>${roles[i]}</b><input aria-label="${roles[i]} name" maxlength="12" value="${esc(names[i])}" oninput="names[${i}]=this.value"></div><div class="row">${kitList[i].map(([k,d],j)=>btn(k+'<small>'+d+'</small>','kits['+i+']='+j+';setup(mode)','kit '+(kits[i]===j?'on':''))).join('')}</div>`).join('')+(m===2?'':`<br><b>Opponent difficulty</b><div class="row">${['Beginner','Intermediate','Pro'].map((x,i)=>btn(x,'tier='+i+';setup(mode)',i===tier?'on':'')).join('')}</div><p>${m?'Predict the runner’s route. Match it with a checkpoint to force a stop.':'Get at least one jug to the city. Each intact jug pays $45.'}</p>`)+`<div class="bar bottom">${btn('Garage · '+(campaign?years[read('county',blankCounty()).next]+' series':'1924 trip'),'garageMenu(mode===1?1:0)')}<small>${read('game')?'Starting replaces your saved run':'Saves automatically on this device'}</small>${btn('Start run →','start()','solid')}</div></div>`
+}
+function start(){
+ let n=names.map((s,i)=>s.trim()||roles[i])
+ if(mode!==2)n[1-mode]=['Beginner','Intermediate','Pro'][tier]+' AI'
+ g=fresh(n,tier,kits,region,distance)
+ let last=read('lastTrip')
+ g.route=journey(region,last?.start)
+ let county=read('county',blankCounty())
+ if(county.next>=years.length)campaign=false
+ configure(g,plans.map((a,i)=>mode===2||mode===i?[...a]:[2,0,0]),campaign,county)
+ if(last)for(let i=0;i<16&&g.cast.some((id,j)=>id===last.cast[j]);i++)g.cast=castTrip()
+ save('lastTrip',{start:g.route[1],cast:g.cast});sync()
+}
+function resume(){if(!read('game'))return home();({g,mode}=read('game'));if(!g.crews){Object.assign(g,newWorld(),{miles:g.leg});g.route??=itinerary()}restoreLinks(g);campaign=g.world.campaign;region=g.region;distance=g.distance;sync()}
+function sync(prior=-1){
+ if(mode!==2){
+ let other=1-mode
+ while(!g.over&&((g.event&&g.event.i===other)||(!g.event&&g.orders[mode]))){
+ let e=g.event,options=e?.opts.map((x,j)=>x[2]?null:j).filter(x=>x!==null)
+ let move=e?options[pick(options.length)]:ai(g,other)
+ if(e?.key==='checkpoint'&&other===1)move=pick(3)
+ if(e?.key==='checkpoint'&&other===0&&g.stats[0].jugs<=3&&move===3)move=0
+ act(g,other,move)
+ }
+ }
+ seat=mode===2?(g.event?.i??(g.orders[0]?1:0)):mode
+ v=view(g,seat);draft=[1,1,0,0,-1]
+ if(g.over&&g.over.winner===0)save('best',Math.max(g.over.score,read('best',0)))
+ if(g.over){stored=save('county',g.world.county);if(g.world.county.next===8)campaign=false}
+ stored=save('game',g.over?null:{mode,g})&&(!g.over||stored)
+ if(mode===2&&!g.over&&prior!==seat)shield();else play()
+}
+function shield(){screen='hidden';app.innerHTML='<div class="shield"><b>Orders concealed · Shift '+v.shift+'</b><h1>Pass to '+esc(v.names[seat])+'</h1><h2>'+roles[seat]+'</h2>'+btn('Reveal turn','play()')+'</div>'}
+function submit(o){if(net){if(busy){let id=net;let rev=id.rev;setTimeout(()=>{if(net===id&&net.rev===rev&&screen==='play')submit(o)},75);return}return send(o)}if(act(g,seat,o))sync(seat)}
+function play(){
+ screen='play';if(v.lamp||v.garage||v.event?.key==='blair')save('blair',true);collect()
+ if(v.over){award();return result()}
+ let e=v.event,s=v.s
+ if(e?.fair!=null)return booth(e,false)
+ let labels=seat?['Sweep','Focus','Route','Tactic']:['Pace','Posture','Route','Tactic']
+ let hint=seat?['Grid builds leads','Standard sweep','Blitz extends pursuit'][draft[0]]:['Quiet · 1 leg','Balanced · 1 leg','High wear · 2 legs'][draft[0]]
+ let msg=e?e.text:v.wait?'Orders sealed. Waiting for the other player…':v.shift===1?(site(v,1)[0]+' route. '+(!seat?'Deliver a jug to '+site(v,8)[0]+' by shift '+v.limit+'.':'Stop the '+site(v,8)[0]+' run. Build a case with '+v.need+' stop'+(v.need===1?'':'s')+'.')):v.watch!=null?'County car on '+roads[v.watch]+'. A second road may be patrolled.':(v.world.records[0]?.shift===v.shift-1?v.world.records[0].msg:'')||v.bulletin||v.logs[0].replace(/^\d+ · /,'')
+ let stats=Object.entries(s).map(([k,x])=>'<div><small>'+k+'</small>'+(k==='cash'?'$':'')+x+'</div>').join('')
+ let disabled=j=>seat?s.cash<[0,20,15,25][j]:j===1&&!s.parts&&s.cash<25
+ app.innerHTML=header(esc(v.names[seat])+' · '+roles[seat].toUpperCase(),'menu()').replace('‹ BACK','MENU')+
+ `<div class="bar route"><span>${clockLabel(v.shift,v.world.month).toUpperCase()} · ${v.shift}/${v.limit}</span><div class="dots">${places.map((x,j)=>(j?'<em></em>':'')+'<i style="background:'+(j<=v.leg?'white':'none')+'"></i>').join('')}</div><span>Trust · ${standing()}</span><span>LEG ${v.miles}/${v.distance} · ${weather[v.w].toUpperCase()}</span></div>
+ <div class="scene"><button class="picture glance" aria-label="Enlarge illustration" onclick="field(${e?.at??v.leg},'play',${e?.person??null})">${picture()}<em>＋</em></button><div class="story"><b>${e?(e.tag|| (e.key==='blair'?'North Carolina · A hidden mechanic':e.person!=null?people[e.person][0]+' · '+people[e.person][1]:e.at?site(v,e.at)[0]:'Decision required')):v.wait?'Waiting':v.garage?.left?(v.garage.service===1?'Blair tune · '+v.garage.left+' drives left':'Blair spare · Ready'):hint+' · '+(seat?['Gather leads','Force a stop','Cover nearby roads'][draft[1]]:['Lower heat','Better bluff','Better dash'][draft[1]])}</b><h2>${e?.title||site(v,v.leg)[0]}</h2><p>${msg}</p><div class="stats">${stats}</div></div></div>
+ <div class="deck">`+(e?`<div class="row">${e.opts.map(([title,sub,off],j)=>btn(title+'<small>'+sub+'</small>','submit('+j+')','kit',off)).join('')}</div><p class="center" style="font-size:15px;padding:0 8px">${(e.key==='county'?'<b>Sheriff '+sheriffs[v.world.town.law][0]+' · '+sheriffs[v.world.town.law][2]+'</b><br>':'')+(e.detail|| (e.story!=null?(e.person!=null?'<b>'+site(v,e.at)[0]+' · '+(e.late?'A favor returned':'A new acquaintance')+'</b><br>“'+people[e.person][2]+'”':'<b>From the hills</b><br>'+site(v,e.at??e.story%7+1)[3]):e.key==='blair'?'<b>Hidden mechanic · Fictional cameo</b><br>Salvage makes this service free. Tuning starts now. The spare restores 15 rig if travel wear would disable your vehicle.':e.key==='bond'?'Loyal specialists need one shift off instead of two. Refusal gives a 40% chance they leave.':e.member!=null?'“'+teams[seat][e.member][4]+'”':e.task==='shared'||e.task==='reply'?'If both help, both get repairs. Helping alone earns trust. If neither helps, River Road suffers.':e.key==='guise'?'Inspired by agent Izzy Einstein. A correct guess lowers heat by 15 and earns the runner one trust.':e.key==='checkpoint'&&e.opts.length===5?'Spotlight adds 18 heat. Win against Chase, lose one jug to Search, or concede a stop to Question.':e.key==='checkpoint'?'Successful stops needed · '+v.marks+' / '+v.need+' · A seizure takes one jug.':e.task==='case'?'An audit checks the last road. Backing an unreliable witness may cost you lead.':'Choose once to resolve this encounter.'))}</p>`:v.wait?'<h2 class="center" style="height:142px;padding-top:50px">Waiting for '+esc(v.names[1-seat])+'…</h2>':choices[seat].map((row,k)=>`<div class="order"><b>${labels[k]}</b>${row.map((x,j)=>btn(x,'draft['+k+']='+j+';play()',draft[k]===j?'on':'',k===3&&disabled(j))).join('')}</div>`).join(''))+
+ `<div class="bar">${btn(draft[4]>=0?teams[seat][draft[4]][0].split(' ')[0]:'Crew','roster()',draft[4]>=0?'on':'')+btn('Map','mapPage()')+btn(seat?'Casebook':'Reports','board()')}${btn(v.world.records[0]?.shift===v.shift-1?'County ★':'County','gazette()')}${mode===2&&!net?btn('Hide','shield()'):''}<small>${!stored?'Save unavailable':net?net.code:mode!==2?'Stops '+v.marks+'/'+v.need:''}</small>${!e&&!v.wait?btn(mode===2?'Lock orders →':seat?'Start patrol →':'Hit the road →','submit(draft)','solid'):''}</div></div>`
+}
+function menu(){screen='menu';app.innerHTML=header('PAUSED','play()')+'<div class="pad"><h1>The Moonshine Trail</h1><br><p>'+(net?'Your opponent can still play. Rejoin from the title screen.':stored?'Your last turn is saved on this device.':'Storage unavailable. Leaving will lose this run.')+'</p><br>'+btn('Continue','play()','solid')+' '+btn('Title screen','home()')+'</div>'}
+function logs(page=0){screen='logs';app.innerHTML=header('FIELD JOURNAL','play()')+'<div class="pad"><h2>'+roles[seat]+' · Shift '+v.shift+'</h2>'+v.logs.slice(page,page+6).map(x=>'<div class="log">'+x.replace(/^(\d+) · /,(_,n)=>clockLabel(+n,v.world.month)+' · ')+'</div>').join('')+'<div class="bottom bar">'+btn('Newer','logs('+(page-6)+')','',!page)+btn('Older','logs('+(page+6)+')','',page+6>=v.logs.length)+'</div></div>'}
+function result(){
+ let {winner,reason,score}=v.over
+ app.innerHTML=header('END OF RUN')+'<div class="result"><div class="center"><h2 style="border-block:3px double;margin:0 12px 10px">The '+site(v,8)[0]+' Dispatch</h2><div class="picture">'+scene(winner?'lost':'win')+'</div><br><b>'+clockLabel(v.shift,v.world.month)+' · '+v.world.year+'</b></div><div class="pad"><b>'+roles[winner]+' victory</b><h1>'+esc(v.names[winner])+' wins</h1><p>'+reason+' · Leg '+v.miles+'<br>Shift '+v.shift+' of '+v.limit+' · Stops '+v.marks+'/'+v.need+'</p><h2>'+(winner?'Patrol score · ':'Payout · $')+score+'</h2><b>Includes '+v.over.bonus+' contract bonus</b><p>'+(winner?'The buyer closes the door. The patrol files its report.':v.over.jugs+' jugs × $45 + $'+v.over.cash+' cash + $'+v.over.rig+' rig bonus.')+'</p>'+btn(v.world.records[0]?.shift===v.shift-1?'County ★':'County','gazette()')+' '+btn('Reports','board(0)')+' '+btn(net?'New room':'Play again',net?'home();lobby()':'setup(mode)','solid')+'</div></div>'
+}
+function rules(back,n=0){
+ screen='rules';returnTo=back
+ let pages=[['The run','Deliver a jug before the shift limit. Choose 8, 20 or 40 legs in setup. Losing the rig, crew or shipment ends the run. Delivery pays $45 per jug plus cash and rig condition.','One shift costs one meal. An empty larder costs 8 extra stamina per shift. Travel, patrols and encounters resolve before delivery. In pass & play, hand over the device behind the privacy screen. Each side gets a private journal.','River Road can flood. Ridge Trail cools heat but wears the rig. The turnpike draws attention and freight trains. Rain adds wear. Fog hides movement.'],['Bootlegger','Crawl saves the rig. Steady covers one leg. Flat-Out covers two but leaves tracks. Heavy cargo adds wear. Backroads reduce heat, Blend In helps a bluff, and Hot helps a dash.','Repair adds 32 rig before moving for one part or $25. Lay Low skips movement, restores 28 stamina and sheds 30 heat. False Trail costs 6 extra stamina and misdirects clues.','A search counters bluffing, questioning counters bribery and a chase counters a dash. Lead and heat increase capture risk. Dumping three jugs guarantees escape if cargo remains.'],['Revenuer','Work Leads to spot tracks. Checkpoint stops a matching route. Pursuit can also catch nearby traffic, especially with Blitz and high lead. Grid Sweep saves fuel and builds lead.','A tip adds 28 lead and sees through decoys. Block forces a checkpoint on a match and raises capture odds. Refit adds 45 fuel, 24 rig and 24 stamina. Empty fuel, rig or stamina grounds the patrol until refit.','Search, question or chase in secret. Wave through to recover 20 fuel. Win by stopping the shipment 1, 3 or 6 times depending on length, exhausting the runner or delaying delivery.']]
+ pages.push(['Teams','Use Crew to choose one specialist before locking orders. After working, a specialist needs two shifts off. Injured members can recover with a medic. Losing a member removes their skill for the run.','Both sides face the same county emergencies. Check Reports or Casebook for public consequences, trust, private sightings and the journal.','Long trips resupply at way stations every five legs starting at leg four. A successful stop costs the runner a jug. The patrol wins when the required stops are reached.'])
+ pages.push(['County','Both sides respond privately to the same appeal. When the answers are in, see County → Both sides for the outcome. Helping alone earns a parcel two shifts later. Both helping clears the road. Ignoring the town makes River Road harder.','Sheriffs set local terms. Friendly towns cut prices and offer cash on return visits. After each completed trip the archive saves the news, crew ties and town conditions in this browser.','Verify two shifts with Mabel or tips. File them in court for 20 lead. Each seal adds four percentage points to future stop chances, up to twelve.'])
+ pages.push(['Garage','Pick a vehicle, equipment and job before starting. Chronicle advances one chapter per completed trip. In 1924 look for a mechanic on the North Carolina route. The vehicles are game pieces drawn from across the era.','Good morale improves crew bonuses at 85. Below 35 they shrink. A teammate leaves at zero. Work together three times and a friend on the team helps restore four stamina.','At the fair, win $12 and two meals or skip for three stamina. Practice on the title screen costs nothing. The archive holds stories and markers from completed runs.'])
+ let [t,...ps]=pages[n]
+ app.innerHTML=header('HOW TO PLAY · '+(n+1)+'/'+pages.length,'returnTo()')+'<div class="pad rules"><h1>'+t+'</h1>'+ps.map(x=>'<p>'+x+'</p>').join('')+'<div class="bottom row">'+pages.map(([x],i)=>btn(x,'rules(returnTo,'+i+')',i===n?'on':'')).join('')+'</div></div>'
+}
+
+function mapPage(j=v.leg){
+ screen='map'
+ let fork=['cove','tremont','elkmont'].indexOf(v.route?.[1])
+ let trail=[[47,241],...([[108,193],[181,135],[251,190]]),[328,204],[397,142],[486,109],[574,135],[691,57]]
+ if(fork===1)trail.splice(1,3,[106,150],[174,199],[241,115])
+ if(fork===2)trail.splice(1,3,[109,164],[181,88],[258,138])
+ if(v.route?.[5]==='wall')trail[5]=[413,185]
+ if(v.route?.[6]==='alcoa')trail[6]=[494,159]
+ if(v.route?.[7]==='gay')trail[7]=[585,84]
+ let [place,kind,text,info]=site(v,j)
+ app.innerHTML=header('TRAIL · '+clockLabel(v.shift,v.world.month).toUpperCase()+' '+v.world.year,'play()')+
+ `<div style="position:relative;height:280px;background:#fff"><svg width="800" height="280">
+ <path fill="#ccc" d="M0 180L90 66 134 114 222 19 303 123 337 90 450 217 0 280Z"/>
+ <path fill="#666" d="M0 224L84 133 118 166 181 99 204 132 229 100 290 174 337 136 412 235 0 280Z"/>
+ <path fill="#fff" d="M0 261Q175 231 235 256T500 210L580 280H0Z"/>
+ <path d="M80 285Q203 175 335 228T613 84T822 27" stroke="#ccc" stroke-width="18" fill="none"/>
+ <path d="M80 285Q203 175 335 228T613 84T822 27" stroke="#666" stroke-width="2" fill="none"/>
+ <text x="22" y="30" font-family="Georgia" font-style="italic" font-size="20">${regions[v.region][1]}</text>
+ <text x="565" y="235" font-family="Georgia" font-style="italic" font-size="18">${regions[v.region][2]}</text><text x="394" y="31" font-family="monospace" font-size="15" font-weight="bold">${site(v,1)[0].toUpperCase()} → ${site(v,8)[0].toUpperCase()}</text>
+ <path d="M${trail.join(' ')}" stroke="#fff" stroke-width="8" fill="none"/><path d="M${trail.join(' ')}" stroke="#111" stroke-width="3" stroke-dasharray="6 4" fill="none"/>
+ <path d="M${trail.slice(0,v.leg+1).join(' ')}" stroke="#111" stroke-width="5" fill="none"/></svg>
+ ${trail.map(([x,y],k)=>`<button style="position:absolute;left:${x-22}px;top:${y-22}px;border-radius:50%;${k===j?'outline:3px double #111;outline-offset:3px':''}" class="${k<=v.leg?'on':''}" onclick="mapPage(${k})">${k}</button>`).join('')}
+ <b style="position:absolute;right:60px;top:90px">${site(v,8)[0]}</b><small style="position:absolute;right:12px;bottom:8px">Fictional route · tap a stop</small></div>
+ <div class="bar" style="padding:10px 14px;border-top:2px solid;gap:14px"><button class="glance" style="width:216px;height:130px" onclick="field(${j},'map')">${plate(v.route?.[j]||'hollow')}<em>＋</em></button><div style="flex:1"><div class="bar"><h2>${j} · ${place}</h2><b>${v.leg===j?'You are here':j<v.leg?'Passed':'Ahead'}</b></div><p style="font-size:15px;margin-top:6px">${info}</p></div></div>`
+}
+function picture(){
+ let e=v.event,idx=e?.at??v.leg
+ if(e?.town)return dispatchArt(e)
+ if(e?.key==='blair')return bench()
+ if(e?.key==='guise')return plate('club',2,(v.shift-1)%3,v.w)
+ if(e?.member!=null)return plate(v.route[v.leg],8+4*seat+e.member,(v.shift-1)%3,v.w)
+ if(e?.task)return plate(v.route[v.leg],null,(v.shift-1)%3,v.w)
+ if(!v.route||e&&e.story==null)return scene(e?.key||v.art,false,(v.shift-1)%3)
+ return plate(v.route[idx],e?.person,(v.shift-1)%3,v.w)
+}
+function field(j,origin='play',n=null){
+ if(v.event?.key==='blair'&&origin==='play')return workshopCard()
+ if(v.event?.member!=null&&origin==='play')return roster()
+ screen='field'
+ let [place,kind,words,history]=site(v,j),character=n==null?null:people[n]
+ let back=origin==='map'?'mapPage('+j+')':'play()'
+ app.innerHTML=header('FIELD GUIDE · '+j+' / 8',back)+
+ `<div class="spread"><div><div class="print">${origin==='play'&&v.event?.town&&v.leg===j?dispatchArt(v.event):plate(v.route?.[j]||'hollow',n,(v.shift-1)%3,v.w)}</div><div class="bar" style="margin-top:12px">${btn('‹ Prev','field('+(j-1)+',\''+origin+'\')','',j===0)}<b>${j===v.leg?'Current stop':j<v.leg?'Visited':'Up ahead'}</b>${btn('Next ›','field('+(j+1)+',\''+origin+'\')','',j===8)}</div></div><div><b>${character?character[1]:'Appalachia · '+v.world.year}</b><h2>${character?character[0]:place}</h2><p>${character?'“'+character[2]+'”':words}</p><hr><b>${character?place:'Local history'}</b><p>${history}</p></div></div>`
+}
+function collect(){
+ if(!v.route)return
+ let book=read('book',{})
+ for(let id of v.route.slice(0,v.leg+1)){
+ if(id===v.route[8]&&!v.over)continue
+ book[id]??=[id,null,(v.shift-1)%3,v.w]
+ }
+ if(v.event?.person!=null){
+ let n=v.event.person
+ book['p'+n]??=[v.route[v.event.at],n,(v.shift-1)%3,v.w]
+ }
+ save('book',book)
+}
+function album(page=0){
+ screen='album'
+ let book=read('book',{}),keys=Object.keys(book).reverse(),total=Object.keys(atlas).length+people.length
+ let items=keys.slice(page,page+6).map((id,k)=>{
+ let [place,n,phase,w]=book[id]
+ return btn('<div style="height:114px">'+plate(place,n,phase,w)+'</div><div style="padding:6px">'+(n==null?atlas[place][0]:people[n][0])+'</div>','postcard('+(page+k)+')','postcard')
+ }).join('')
+ app.innerHTML=header('SCRAPBOOK · '+keys.length+' / '+total)+
+ (items?'<div class="album">'+items+'</div>':'<div class="pad"><h1>Postcards from Appalachia</h1><br><p>Start a run to collect illustrated places and meet the people of Appalachia. Your discoveries stay in this browser between trips.</p></div>')+
+ '<div class="bottom bar">'+btn('‹ Newer','album('+(page-6)+')','',!page)+(read('blair')?btn((read('finish53')?'★ ':'')+'Bill Blair Sr. · The Last Lap','tribute()','solid'):'<b>Places & people · '+(Math.floor(page/6)+1)+' / '+Math.max(1,Math.ceil(keys.length/6))+'</b>')+btn('Older ›','album('+(page+6)+')','',page+6>=keys.length)+'</div>'
+}
+function postcard(k){
+ let book=read('book',{}),list=Object.values(book).reverse(),[id,n,phase,w]=list[k]
+ let [place,,words,history]=atlas[id],a=people[n]
+ app.innerHTML=header('SCRAPBOOK · '+(k+1)+' / '+list.length,'album('+6*Math.floor(k/6)+')')+
+ `<div class="spread"><div><div class="print">${plate(id,n,phase,w)}</div><div class="bar" style="margin-top:12px">${btn('‹ Prev','postcard('+(k-1)+')','',!k)}<b>Appalachia · Dry years</b>${btn('Next ›','postcard('+(k+1)+')','',k+1===list.length)}</div></div><div><b>${a?a[1]:'On the trail'}</b><h2>${a?a[0]:place}</h2><p>${a?'“'+a[2]+'”':words}</p><hr><b>${a?place:'Local history'}</b><p>${history}</p></div></div>`
+}
+let region=0,distance=8
+function tripSettings(){
+ screen='settings'
+ app.innerHTML=header('PLAN THE JOURNEY','setup(mode)')+`<div class="pad"><div class="bar"><h2>Choose your territory</h2><b>${campaign?years[read('county',blankCounty()).next]:'October 1924'}</b></div><div class="regionGrid">${regions.map(([state,a,b,city],j)=>btn(state+'<small>'+city+'</small>','region='+j+';tripSettings()','kit '+(region===j?'on':''))).join('')}</div>
+ <b>Length · nine landmarks per route</b><div class="row">${[8,20,40].map((d,j)=>btn(['Midnight Run','Mountain Run','Prohibition Campaign'][j]+'<small>'+d+' legs · '+(1.5*d)+' shifts</small>','distance='+d+';tripSettings()','kit '+(distance===d?'on':''))).join('')}</div>
+ <p>${regions[region][2]} · ${regions[region][1]} to ${regions[region][3]}. ${distance===8?'One successful stop wins.':'Way stations resupply both sides. Patrol needs '+(distance===20?3:6)+' successful stops.'}</p>
+ <div class="bar bottom">${btn('Career ledger','career(1)')}${btn('Use this journey →','setup(mode)','solid')}</div></div>`
+}
+function roster(){
+ screen='crew'
+ let j=draft[4],open=!v.event&&!v.wait&&!v.over
+ app.innerHTML=header(seat?'PATROL ROSTER':'ROAD CREW','play()')+`<div class="pad"><div class="bar"><h2>${open?'Assign a specialist':'Team condition'}</h2><b>Shift ${v.shift} · One per turn</b></div>
+ <div class="crewGrid">${teams[seat].map(([name,job,skill,benefit,quote],k)=>{
+ let m=v.crew[k],status=!m.hp?'Left team':m.ready>v.shift?'Back on shift '+m.ready:m.hp===1?'Injured':m.loyal?'Loyal':'Ready'
+ return btn('<div class="headshot">'+portrait(seat,k)+'</div><div><b>'+job+' · '+status+'</b><h3>'+name+'</h3><span>'+skill+'</span><small>'+benefit+'</small><small>Morale '+v.world.bond[k].morale+' · Ties '+v.world.bond[k].ties+'</small></div>','draft[4]='+k+';play()','crewCard '+(j===k?'on':''),!open||!m.hp||m.ready>v.shift)
+ }).join('')}</div>
+ <div class="bar"><p style="max-width:510px;font-size:15px">Choose before committing. Rest lasts two shifts. Injuries halve numeric bonuses. Medics heal one injured teammate.</p>${open?btn('No assignment','draft[4]=-1;play()'):btn('Return','play()')}</div></div>`
+}
+function portrait(i,j){
+ let n=8+i*4+j
+ return plate(i?'depot':'cove',n,1).replace('0 0 480 288','9 8 204 265')
+}
+function standing(){
+ return v.trust?(v.trust>0?'Runner':'Patrol')+' +'+Math.abs(v.trust):'Even'
+}
+function board(tab=seat?1:0,page=0){
+ screen='board'
+ let info=tab===1?v.intel.map(([s,c,verified])=>clockLabel(s,v.world.month)+' · '+roads[c]+' · '+(verified?'VERIFIED':'Unconfirmed')):tab===0?v.dispatch:v.logs
+ app.innerHTML=header('TRAIL REPORT','play()')+`<div class="pad" style="padding-top:4px">
+ <div class="row">${['County news',seat?'Casebook':null,'Private journal'].map((t,j)=>t?btn(t,'board('+j+')',tab===j?'on':''):'').join('')}</div>
+ <div class="bar"><b>Trust · ${standing()}</b><b>Stops · ${v.marks}/${v.need}</b><b>River delay · ${v.bridge}</b><b>Deputies · ${v.pressure}</b></div>
+ <p class="notice" style="font-size:15px;margin:9px 0">${tab===1?'Sightings describe past routes. Work Leads to collect reports. Mabel or a paid tip verifies the next sighting. Spend 25 lead during an inquiry to post a visible county car.':tab===0?'Each point of runner trust cuts patrol lead by 3 per shift. Each point of patrol trust adds 3 heat. River delay costs 12 rig on River Road. Deputies add 8 heat.':'Only your side sees this journal. The county news records consequences that affect both sides.'}</p>
+ ${info.slice(page,page+4).map(line=>'<div class="log">'+esc(line)+'</div>').join('')||'<p>No reports yet.</p>'}
+ <div class="bar bottom">${btn('Newer','board('+tab+','+(page-4)+')','',page===0)}<b>${page/4+1} / ${Math.max(1,Math.ceil(info.length/4))}</b>${btn('Older','board('+tab+','+(page+4)+')','',page+4>=info.length)}</div></div>`
+}
+function ledger(){return read('ledger',{ids:[],runs:[0,0],wins:[0,0],points:[0,0],regions:[[],[]]})}
+function award(){
+ let a=ledger()
+ if(!v.id||a.ids.includes(v.id))return
+ a.ids.push(v.id)
+ for(let s of mode===2&&!net?[0,1]:[seat]){
+ a.runs[s]++;a.points[s]+=1
+ if(v.over.winner===s){a.wins[s]++;a.points[s]+=v.distance===8?3:v.distance===20?6:10;if(!a.regions[s].includes(v.region))a.regions[s].push(v.region)}
+ }
+ save('ledger',a)
+}
+function career(back=0){
+ screen='career'
+ let a=ledger()
+ app.innerHTML=header('CAREER LEDGER',back?'tripSettings()':'home()')+'<div class="pad"><h1>Two sides of the mountains</h1><div class="row">'+roles.map((name,i)=>{
+ let pts=a.points[i],level=[4,12,25,50].filter(t=>pts>=t).length
+ return '<div style="padding:15px;border:2px solid"><b>'+name+' · '+pts+' pts</b><h2 style="margin:7px 0">'+[['New driver','Hauler','Route boss','King of the hills','Mountain legend'],['Recruit','Deputy','Investigator','Chief agent','District chief']][i][level]+'</h2><p>'+a.wins[i]+' wins in '+a.runs[i]+' trips</p><br><b>Territories won · '+a.regions[i].length+'/6</b><p>'+ (a.regions[i].map(k=>regions[k][0]).join(', ')||'None yet')+'</p><br><b>'+(level===4?'Top rank':'Next rank at '+[4,12,25,50][level]+' points')+'</b></div>'
+ }).join('')+'</div><p>Earn one point per completed trip and 3, 6 or 10 more for a win. Ranks stay in this browser and give no competitive advantage.</p></div>'
+}
+const portal=location.pathname.includes('/assets/games/')
+let campaign=false,plans=read('plans',[[2,0,0],[2,0,0]]),practice
+function plan(i,k,n){plans[i][k]=n;if(k===0)plans[i][3]='';save('plans',plans);garageMenu(i)}
+function garageMenu(i){
+ let [car,mod,job,alias]=plans[i],county=read('county',blankCounty()),j=campaign?county.next:2,a=era[j],old=county.cars[i+'-'+car],c=tasksByOffice[i*3+job]
+ app.innerHTML=header('MOTOR POOL · '+roles[i].toUpperCase(),'setup(mode)')+`<div class="pad">
+ <div class="bar">${btn('Single trip · 1924','campaign=false;garageMenu('+i+')',!campaign?'on':'')}${btn(county.next===8?'Series complete':'Chronicle · '+years[county.next]+' · '+(county.next+1)+'/8','campaign=true;garageMenu('+i+')',campaign?'on':'',county.next===8)}${mode===2?btn(roles[1-i]+' garage','garageMenu('+(1-i)+')'):''}${btn('Done','setup(mode)','solid')}</div>
+ <div style="display:grid;grid-template-columns:310px 1fr;gap:22px;margin-top:12px"><div class="center">
+ <div class="bar">${btn('‹','plan('+i+',0,'+((car+5)%6)+')')}<strong>${motors[car][0]}</strong>${btn('›','plan('+i+',0,'+((car+1)%6)+')')}</div>
+ ${autoPrint(car,286)}<input aria-label="Vehicle nickname" maxlength="14" placeholder="Name your car" value="${esc(alias||old?.name||'')}" oninput="plans[${i}][3]=this.value.trim();save('plans',plans)"><p style="font-size:15px;margin-top:9px">${motors[car][2]}</p><br><b>Car ${car+1}/6 · ${old?.trips||0} trips</b></div>
+ <div><h2>${years[j]} · ${a[0]}</h2><p style="font-size:15px;min-height:80px;margin:4px 0">${a[1]} <strong>${a[2]}</strong></p>
+ <b>Equipment · ${fittings[mod][2]}</b><div class="row">${fittings.map(([name,cost],k)=>btn(name+'<small>$'+cost+'</small>','plan('+i+',1,'+k+')','part '+(k===mod?'on':''))).join('')}</div>
+ <div class="bar">${btn('‹','plan('+i+',2,'+((job+2)%3)+')')}<b>Job ${job+1}/3 · ${c[0]}</b>${btn('›','plan('+i+',2,'+((job+1)%3)+')')}</div>
+ <p style="margin-top:6px;font-size:15px"><strong>${c[1]}${!i&&job===1?' '+Math.ceil(distance*.85):''}.</strong> ${c[2]} Paid on victory.</p></div></div></div>`
+}
+function midway(){
+ screen='midway'
+ let wins=read('ribbons',{})
+ app.innerHTML=header('COUNTY FAIR · PRACTICE')+'<div class="pad"><div class="bar"><h2>Try your hand</h2><b>Practice leaves your trip untouched</b></div><div class="fairGrid">'+attractions.map(([name,desc],n)=>btn('<b>'+(wins[n]?'★ '+wins[n]+' wins':'Booth 0'+(n+1))+'</b><div>'+name+'</div><small>'+desc+'</small>','practiceGame('+n+')','stand')).join('')+'</div></div>'
+}
+function practiceGame(n){practice={practice:true,world:{played:[[],[]]}};beginFair(practice,0,n);booth(practice.event,true)}
+function practiceMove(o){
+ fairMove(practice,o)
+ if(!practice.done)return booth(practice.event,true)
+ let {n,won,why}=practice.done,wins=read('ribbons',{})
+ if(won){wins[n]=(wins[n]||0)+1;save('ribbons',wins)}
+ app.innerHTML=header('COUNTY FAIR','midway()')+'<div class="pad center"><br><b>'+attractions[n][0]+'</b><br>'+fairPrint({key:'fairEnd',title:won?'Blue ribbon':'Try again'})+'<br><h2>'+why+'</h2><br>'+btn('Other booths','midway()')+' '+btn('Play again','practiceGame('+n+')','solid')+'</div>'
+}
+function booth(e,p){
+ app.innerHTML=header(p?'PRACTICE · COUNTY FAIR':roles[seat].toUpperCase()+' · COUNTY FAIR',p?'midway()':'menu()')+`<div class="pad"><div class="bar"><h2>${e.title}</h2><b>${e.feedback|| (p?'Practice':'Win $12 and two meals')}</b></div><p style="height:55px;padding-top:6px;font-size:17px">${e.text}</p>
+ ${fairPrint(e)}<p class="center" style="font-size:15px;margin-top:10px">${e.detail}</p><div class="row bottom">${e.opts.map(([name,info,off],k)=>btn(name+'<small>'+info+'</small>',(p?'practiceMove(':'submit(')+k+')','kit',off)).join('')}</div></div>`
+}
+function gazette(tab=v.world.records[0]?.shift===v.shift-1?1:0,j=0){
+ screen='county'
+ let x=v.world,t=x.town,a=sheriffs[t.law],c=x.car,job=tasksByOffice[x.plan[2]+3*seat],r=x.records[j],news=x.paper[j],h=x.history[0]
+ let content=[
+ `<div class="columns"><div><b>${x.year} · ${site(v,v.leg)[0]} · Visit ${t.visits}</b><h2>Sheriff ${a[0]} · ${a[1]}</h2><p>${a[2]}</p><p>Four meals cost $${x.price}. ${t.good?'Locals favor the '+roles[t.good>0?0:1]+'.':'The town is neutral.'} ${v.bridge?'River Road costs 12 extra rig.':'River Road is open.'}</p><p>${t.story||'No local dispatch yet.'}</p></div><div><b>Latest news</b><h2>${news?.title||era[years.indexOf(x.year)][0]}</h2><p>${news?.body||era[years.indexOf(x.year)][1]}</p><p>${h?esc(h.memorial):'Your first trip will leave a marker here.'}</p></div></div>`,
+ r?`<div class="columns"><div><b>${r.place}</b><h2>${r.title}</h2><p>Bootlegger · ${r.first}</p><p>Revenuer · ${r.second}</p><p>${r.msg}</p></div><div>${plate(v.route[r.at],null,1,v.w)}</div></div>`:'<p>After both crews answer a town appeal, you’ll see the two decisions and their combined effect here.</p>',
+ `<div class="columns"><div><b>${motors[x.plan[0]][0]} · ${fittings[x.plan[1]][0]}</b><h2>${esc(c.name)}</h2>${autoPrint(x.plan[0],255)}<p>Wheels ${c.wheels} · Engine ${c.engine}</p></div><div><b>${job[0]} · ${x.seals} seals</b><h2>${job[1]}${!seat&&x.plan[2]===1?' '+x.target:''}</h2><p>${job[2]} Paid on victory.</p><p>Rival courier · ${x.rival} aims for shift ${x.target}.</p><p>Empty wheels add 3 wear. An exhausted engine costs 4 stamina. Service restores both.</p></div></div>`,
+ news?`<div class="columns"><div><b>${news.stamp}</b><h2>${news.place}</h2><p>${news.title}</p><p>${news.body}</p></div><div>${plate(v.route.find(id=>atlas[id][0]===news.place)||v.route[v.leg],null,2,0)}</div></div>`:'News will appear as you travel.'
+ ][tab]
+ let count=tab===1?x.records.length:tab===3?x.paper.length:0
+ app.innerHTML=header('THE COUNTY GAZETTE','play()')+'<div class="pad"><div class="row">'+['Town','Both sides','Motor & job','Newspaper'].map((a,k)=>btn(a,'gazette('+k+')',tab===k?'on':'')).join('')+'</div>'+content+'<div class="bar bottom">'+btn('Rules','rules(play)')+(count?btn('‹ Newer','gazette('+tab+','+(j-1)+')','',!j)+'<b>'+(j+1)+' / '+count+'</b>'+btn('Older ›','gazette('+tab+','+(j+1)+')','',j+1>=count):'')+btn('Return','play()','solid')+'</div></div>'
+}
+function archive(tab=0,j=0){
+ let c=read('county',blankCounty()),n=c.next,items=[c.runs,c.news,c.folklore,c.years][tab],r=items[j],l=legends[r-1]
+ let pages=[['No trips yet','Finish a trip to leave your mark on a town.'],['No clippings yet','Your last 36 dispatches will be saved here.'],['Stories by the fire','Record a rare tale on the road to save it here.'],['Eight trips to repeal','Select Chronicle in the garage to play eight chapters from 1920 to 1933. Towns remember past decisions.']]
+ let [title,info]=!r?pages[tab]:tab===1?[r.title,r.place+' · '+r.stamp+'<p>'+r.body+'</p>']:tab===2?[l[0],l[2]+'<p>'+l[1]+'</p>']:[r.title,r.memorial+'<p>'+esc(r.driver)+' · '+esc(r.car)+' · '+r.score+' points</p><p>Left the trail · '+(r.lost.join(', ')||'Nobody')+'</p>']
+ if(tab===3&&n===8){title='December 5, 1933 · Repeal';info='The Twenty-first Amendment ends national Prohibition. Local dry laws can still apply. Your crews split the series '+c.years.filter(a=>!a.w).length+' to '+c.years.filter(a=>a.w).length+'.<p>'+(c.future||'Where do they go next?')+'</p>'+(!c.future?btn('Open a garage','afterTrail(0)')+' '+btn('Go racing','afterTrail(1)'):btn('New series','afterTrail(2)'));items=[]}
+ app.innerHTML=header('COUNTY ARCHIVE')+`<div class="pad"><div class="row">${['Markers','News','Folklore '+c.folklore.length+'/6','Chronicle '+n+'/8'].map((s,k)=>btn(s,'archive('+k+')',tab===k?'on':'')).join('')}</div><div class="columns"><div>${plate(Object.keys(atlas).find(id=>atlas[id][0]===r?.place)||'hollow',null,tab===2?2:1,0)}</div><div><b>Appalachia · The dry years</b><h2>${title}</h2><p>${info}</p></div></div><div class="bar bottom">${btn('‹ Newer','archive('+tab+','+(j-1)+')','',!j)}<b>${items.length?(j+1)+' / '+items.length:'Saved on this device'}</b>${btn('Older ›','archive('+tab+','+(j+1)+')','',j+1>=items.length)}</div></div>`
+}
+function afterTrail(n){
+ let c=read('county',blankCounty())
+ if(n===2){c.years=[];c.next=0;delete c.future}
+ else c.future=n?'The old rivals meet again at a dirt track. One drives, the other keeps time.':'The two crews hang a hand-painted sign over a shared repair shop.'
+ save('county',c);archive(3)
+}
+let moonCount=0,garage=null
+function moon(){
+ if(++moonCount===3||read('blair')){
+  save('blair',true);tribute()
+ }else $('moon').innerText=moonCount===1?'◆':'◆ ◆'
+}
+function beach(kind='car'){
+ let seed=1953,rand=max=>(seed=seed*16807%2147483647)%max
+ const many=(n,f)=>Array.from({length:n},(_,j)=>f(j)).join(''),p=(d,f='#111',s='none',w=1)=>`<path d="${d}" fill="${f}" stroke="${s}" stroke-width="${w}"/>`,line=(d,s='#fff',w=2)=>p(d,'none',s,w),c=(x,y,r,f='#111')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`,group=(x,y,z,b)=>`<g transform="translate(${x} ${y}) scale(${z})">${b}</g>`
+ const K='#111',W='#fff',M='#666',L='#ccc'
+ const wheel=x=>c(x,0,36)+c(x,0,30,W)+c(x,0,24)+c(x,0,18,L)+c(x,0,14,M)+c(x,0,10,W)+p('M'+(x-8)+' 0l8 -4 8 4 -8 3Z')
+ const car=p('M-2 25L387 19 452 29 249 37 30 34Z')+p('M3 -10L5 -58Q8 -68 67 -77L135 -118Q149 -133 222 -129L254 -125 315 -79Q402 -74 415 -58L425 -34 420 -6 383 0H369Q358 -53 328 -43Q292 -42 290 -2H126Q121 -44 84 -43Q50 -42 45 0L6 -2Z',K,W,3)+p('M9 -53L95 -71 311 -72 413 -57 412 -36Q364 -52 317 -48L280 -29H132Q109 -61 53 -45L10 -33Z',W)+p('M99 -79L146 -113Q155 -121 194 -118V-80ZM202 -118L245 -115 294 -81H202Z',L)+p('M211 -82L243 -114 250 -110 218 -82M125 -80L163 -116H175L138 -80',W)+line('M150 -119H245L306 -79M124 -9H290M23 -37L105 -65H381',M,2)+line('M188 -73V-17H285L302 -66M198 -62H215',K,2)+p('M4 -64H29L8 -51ZM384 -61L416 -55V-42H396Z',L,K,2)+wheel(85)+wheel(332)+line('M10 -13H38M383 -14H427M123 -5H289',L,5)+c(405,-51,8,K)+c(405,-51,5,W)+many(5,i=>line('M392 '+(-36+i*4)+'h30',L,1.5))+'<text x="156" y="-42" text-anchor="middle" font-family="serif" font-size="17" font-style="italic" font-weight="bold">Blair</text>'
+ let flags=many(8,i=>many(5,j=>p('M'+i*11+' '+(j*11+5*Math.sin(i*.84))+'h11v11h-11Z',(i+j)%2?K:W)))
+ let b=p('M0 0H480V300H0Z',L)+c(354,58,41,W)+many(26,()=>p('M'+rand(480)+' '+rand(98)+'l77 -3 -18 4Z',W))+p('M0 108H480V175H0Z',M)+many(90,()=>p('M'+rand(480)+' '+(111+rand(58))+'l32 -2 -6 3Z',W))+p('M0 174L480 153V300H0Z',W)+many(135,()=>p('M'+rand(480)+' '+(167+rand(124))+'l32 -3 -9 4Z',rand(2)?L:M))
+ b+=many(68,j=>{let y=rand(12)+130;return c(j*4,y,3)+p('M'+(j*4-3)+' '+(y+4)+'h6v15h-6Z')})+line('M0 147H292',K,4)+line('M49 165V26',K,4)+group(50,30,1,flags)
+ if(kind==='cup'){
+ b+=p('M0 0H480V300H0Z')+many(42,j=>line('M240 148L'+(240+350*Math.sin(j*.15))+' '+(148+350*Math.cos(j*.15)),M,1))+group(152,36,2,flags)+p('M174 96H306Q304 151 256 170V198L290 221H190L224 198V170Q176 151 174 96Z',L,W,3)+line('M180 104Q118 88 171 147L212 160M300 104Q362 88 309 147L268 160',W,6)+p('M182 101Q189 151 236 162L218 134 206 101Z',M)+p('M154 218H326V277H154Z',K,W,3)+p('M162 225H318V269H162Z',W)+group(184,83,.26,p('M0 -9L7 -54 83 -75Q161 -155 264 -111L317 -72 412 -60 426 -19 416 -5H6Z',K,W,6)+p('M105 -76Q148 -115 201 -110V-76ZM216 -110Q255 -112 295 -76H216Z',W)+line('M6 -50H413',W,5)+wheel(81)+wheel(345))+'<text x="240" y="254" text-anchor="middle" font-family="Georgia" font-weight="bold" font-size="22">DAYTONA ’53</text>'
+ }else if(kind==='dyno'){
+ b=p('M0 0H480V300H0Z',L)+many(18,j=>line('M0 '+(j*17)+'h480',M,1))+p('M9 10H471V118H9Z')+
+ many(3,j=>group(62+j*100,62,1,c(0,0,43,W)+c(0,0,38)+c(0,0,36,W)+many(13,k=>'<g transform="rotate('+(k*20-120)+')">'+line('M0 -33v7',K,2)+'</g>')+line('M0 0l'+[14,22,-17][j]+' -22',K,4)+c(0,0,5)+ '<text x="0" y="20" text-anchor="middle" font-size="11" font-family="monospace">'+['GRIP','POWER','LOAD'][j]+'</text>'))+
+ '<text x="386" y="56" font-size="23" font-family="Georgia" font-weight="bold" fill="#fff" text-anchor="middle">BLAIR</text><text x="386" y="79" font-size="15" font-family="monospace" fill="#fff" text-anchor="middle">DYNO ROOM</text>'+
+ p('M0 259H480V300H0Z')+many(4,j=>group([93,143,324,374][j],273,1,c(0,0,19,W)+c(0,0,16,M)+c(0,0,7,K)))+group(39,227,.94,car)
+ }else b+=group(22,218,1.02,car)
+ return '<svg viewBox="0 0 480 300" width="100%" height="100%">'+b+'</svg>'
+}
+function tribute(page=0){
+ screen='tribute';moonCount=0
+ const pages=[
+ ['A son keeps the story','Bill Blair Sr.','Daytona Beach · February 15, 1953','Fonty Flock led 38 laps. Bill Blair Sr. led one. On the last trip around the beach and road course, Blair put his Oldsmobile in front.','For Bill Blair Jr., who kept his dad’s stories alive.','The trophy →'],
+ ['Look closely','The wrong car','A note from the NASCAR Hall of Fame','The car on top of Blair’s trophy was a Hudson. The winning car was an Oldsmobile. Bill Blair Jr. lent the trophy to the Hall of Fame, where that little mismatch became part of the story.','The drawings here are original interpretations.','The spotlight →'],
+ ['From the family stories','A light in the dark','An oral account · retold for the trail','A friend of Bill Blair Jr. remembers a story about his dad’s bootlegging days. With a revenuer close behind, Bill Sr. flashed a spotlight and slipped away. That tale inspired the Spotlight card.','The story comes from a personal recollection. The card’s effects are fictional.','Garage challenge →']]
+ let [strap,title,sub,copy,note,next]=pages[page]
+ app.innerHTML=header('HIDDEN CHAPTER · '+(page+1)+' / 3',page?'tribute('+(page-1)+')':'home()')+
+ `<div class="keepsake"><div><div class="engraving">${page===2?scene('checkpoint'):beach(page===1?'cup':'car')}</div><div class="label">HIGH POINT ◆ NORTH CAROLINA</div></div><div><b>${strap}</b><h1>${title}</h1><small>${sub}</small><p>${copy}</p><p class="dedicate">${note}</p></div></div><div class="bottom bar">${btn('Title screen','home()')}${btn('History & sources','credits('+page+')')}${btn(next,page===2?'newGarage()':'tribute('+(page+1)+')','solid')}</div>`
+}
+function credits(page){
+ screen='credits'
+ app.innerHTML=header('TRAIL ARCHIVE','tribute('+page+')')+`<div class="pad rules"><h2>The stories behind the cards</h2><p><b>Daytona, 1953</b><br>The NASCAR Hall of Fame documents Blair’s final-lap pass and the trophy loan from Bill Blair Jr. The dyno challenge is a fictional nod to a family friend’s account of Blair’s engine work.</p><p><b>New York, 1920s</b><br>The ATF recounts how Prohibition agent Izzy Einstein changed identities between investigations. He once posed as a violinist. Our fictional patrol borrows his flair for disguise.</p><p><b>Appalachia, 1924</b><br>The main adventure imagines earlier characters facing their own choices. The bonus chapter looks forward to racing’s later years.</p><div class="row"><a href="https://www.nascarhall.com/blog/bill-blairs-daytona-beach-triumph" target="_blank" rel="noopener">NASCAR Hall of Fame ↗</a><a href="https://www.atf.gov/our-history/isador-izzy-einstein" target="_blank" rel="noopener">ATF archives ↗</a></div></div>`
+}
+function newGarage(){
+ garage={lap:0,grip:0,power:0,reserve:5,gap:4,track:pick(2),log:'Pick a dyno card for the last three laps. Keep an eye on the sand and pavement ahead.'}
+ race()
+}
+function tune(n){
+ let s=garage
+ if(!s||s.lap)return
+ s.power=[2,1,0][n];s.grip=2-s.power;s.reserve=n===1?6:5;s.lap=1
+ s.log='Three laps left. Save enough reserve to pass on lap 39.'
+ race()
+}
+function drive(n){
+ let s=garage
+ if(!s||!s.lap||s.lap>3||s.reserve<n)return
+ let sand=(s.lap+s.track)%2,bonus=sand?s.grip:s.power
+ let delta=n+bonus-1
+ s.reserve-=n;s.gap-=delta
+ s.log=(sand?'Sand':'Pavement')+' · '+(delta>0?'Gained '+delta:delta===0?'Held position':'Lost 1')+' car length'+(Math.abs(delta)===1?'':'s')+'.'
+ if(s.lap<3&&s.gap<1){s.gap=1;s.log+=' The leader holds you behind until the last lap.'}
+ s.lap++
+ if(s.lap===4&&s.gap<0)save('finish53',true)
+ race()
+}
+function race(){
+ screen='race'
+ let s=garage,n=s.lap,end=n===4,won=s.gap<0
+ let name=j=>(j+s.track)%2?'Sand':'Pavement'
+ app.innerHTML=header('BONUS · THE LAST LAP','tribute(2)')+
+ `<div class="pad"><div class="bar"><h2>${end?won?'Victory by '+(-s.gap)+' length'+(s.gap===-1?'':'s')+'!':s.gap===0?'A dead heat':'The leader held on':!n?'Blair’s garage':'Lap '+(35+n+1)+' of 39 · '+name(n)}</h2><b>Fictional race challenge</b></div>
+ <div class="flex" style="gap:20px;margin:12px 0"><div style="width:313px;height:195px;border:2px solid">${beach(end&&won?'cup':!n?'dyno':'car')}</div><div style="flex:1">
+ <b>${[1,2,3].map(j=>(n===j?'◆ ':'')+name(j)).join(' / ')}</b>
+ <p style="margin:8px 0">${s.log}</p><h3>${end?'Bill Blair Sr. · Daytona 1953':s.gap+' lengths behind · '+s.reserve+' reserve'}</h3>
+ <p style="margin-top:8px;font-size:15px">${end?'In the real race, Blair won on lap 39. Your challenge is separate from your trail save.':n?'Gain = spend + surface bonus − 1. Sand +'+s.grip+', pavement +'+s.power+'. You can only pass on the final lap.':'Grip helps on sand. Power helps on pavement. Balanced gives one extra reserve point.'}</p></div></div>
+ <div class="row">${end?btn('Back to tribute','tribute()')+btn('Race again','newGarage()','solid'):n?[0,1,2,3].map(x=>btn(['Coast','Hold','Push','Sprint'][x]+'<small>Spend '+x+' · gain '+(x+((n+s.track)%2?s.grip:s.power)-1)+'</small>','drive('+x+')','kit',x>s.reserve)).join(''):['Power','Balanced','Grip'].map((x,j)=>btn(x+'<small>Sand +'+j+' · Road +'+(2-j)+'</small>','tune('+j+')','kit')).join('')}</div><p class="center">${end?'Finish first to earn the star in your scrapbook.':'Finish ahead of the leader. A tie won’t win the trophy.'}</p></div>`
+}
+function workshopCard(){
+ screen='workshop'
+ app.innerHTML=header('GARAGE NOTE · 1924','play()')+`<div class="spread"><div><div class="print">${bench()}</div><div class="label">A fictional visit · North Carolina</div></div><div><b>From High Point</b><h2>Bill Blair Sr.</h2><p>While the men argue over the repair bill, a young mechanic sets a worn belt on the bench. He has circled one spot in chalk.</p><hr><b>Twenty-nine years later</b><p>In 1953, Bill would win on the last lap at Daytona Beach. Finish this turn and find his story in the title screen’s Scrapbook.</p></div></div>`
+}
+function bench(){
+ const rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
+ return `<svg viewBox="0 0 480 288" width="100%" height="100%" aria-label="A mechanic’s workbench with a belt, tools and a signed repair slip">
+ <rect width="480" height="288" fill="#666"/>${rep(10,i=>'<path d="M0 '+i*30+'h480" stroke="#111" stroke-width="3"/>')}
+ <path fill="#111" d="M0 0H480V84H0Z"/><path d="M12 9H468V74H12Z" fill="none" stroke="#ccc" stroke-width="2"/>
+ <text x="240" y="51" text-anchor="middle" fill="white" font-family="Georgia,serif" font-size="30" letter-spacing="3" font-weight="900">MOTOR SERVICE</text>
+ <g transform="rotate(-6 122 180)"><rect x="23" y="105" width="200" height="165" fill="#111"/><rect x="18" y="99" width="200" height="165" fill="white"/><path d="M32 141H205M32 148H205M32 197H205M32 241H205" stroke="#111" stroke-width="2"/>
+ <text x="117" y="130" text-anchor="middle" font-family="monospace" font-weight="bold" font-size="20">REPAIR TICKET</text>
+ <text x="36" y="181" font-family="monospace" font-size="18">OCT. 1924</text><text x="115" y="232" text-anchor="middle" font-style="italic" font-size="34" font-family="Georgia">Bill Blair</text></g>
+ <g transform="translate(340 182) rotate(23)"><ellipse rx="103" ry="63" fill="none" stroke="#111" stroke-width="23"/><ellipse rx="103" ry="63" fill="none" stroke="#ccc" stroke-width="2"/><circle cx="103" cy="0" r="22" fill="none" stroke="#fff" stroke-width="3"/></g>
+ <path d="M274 246l88 -116q-6 -31 30 -37l-12 19 14 12 19 -16q4 30 -29 37l-89 116a14 14 0 0 1 -21 -15Z" fill="#ccc" stroke="#111" stroke-width="4"/><circle cx="286" cy="253" r="6" fill="#111"/><path d="M298 235l70 -92" stroke="white" stroke-width="4"/>
+ </svg>`
+}
+function lobby(){
+ screen='lobby';mode=2
+ app.innerHTML=header('TWO DEVICES','setup(2)')+'<div class="pad"><h1>Local network</h1><br>'+(location.protocol==='file:'?'<p>Use the multiplayer package to run the included Node server. Open its address on both devices using the same trusted Wi-Fi network. Pass & play works here offline.</p>':'<p>Open this same address on both devices. The host runs the cargo. The second player joins as the Revenuer.</p><br><input id="nick" maxlength="12" placeholder="Your name"><div class="row">'+btn('Host as Bootlegger','connect(0)','solid')+'<input id="code" maxlength="6" placeholder="Room code">'+btn('Join as Revenuer','connect(1)')+'</div><p>Host route · '+regions[region][0]+' · '+distance+' legs. Both use standard equipment.</p><br><p id="err"></p>')+'</div>'
+}
+async function api(body){
+ let res=await fetch('/trail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(6000)})
+ if(!res.ok)throw Error((await res.json()).error)
+ return res.json()
+}
+async function connect(i){
+ if(busy)return
+ busy=true
+ try{
+ let data=await api({op:i?'join':'host',region,distance,name:$('nick').value,code:$('code').value.trim().toUpperCase()})
+ if(screen!=='lobby')return
+ stored=save('room',data);begin(data)
+ }catch(e){if($('err'))$('err').textContent=e.message}finally{busy=false}
+}
+function rejoin(){begin(read('room'))}
+function begin(data){net=data;mode=2;seat=net.i;net.rev=-1;screen='play';app.innerHTML='<div class="shield">Connecting…</div>';setTimeout(()=>send(),10)}
+async function send(o){
+ if(busy||!net)return
+ let room=net;busy=true
+ try{
+ let data=await api({...room,op:o===undefined?'poll':'act',o})
+ if(room!==net)return
+ if(data.rev===net.rev)return
+ net.rev=data.rev
+ if(!data.v){screen='room';app.innerHTML=header('LOCAL NETWORK')+'<div class="pad center"><br><h2>Waiting for the Revenuer</h2><br><p>Join from another device with this room code</p><br><h1>'+net.code+'</h1></div>';return}
+ v=data.v;region=v.region;distance=v.distance;draft=[1,1,0,0,-1]
+ if(v.over)save('room',null)
+ if(['room','play','error'].includes(screen))play()
+ }catch(e){
+ if(net!==room)return
+ screen='error';net.rev=-1;app.innerHTML=header('LOCAL NETWORK')+'<div class="pad"><p>'+esc(e.message)+'</p><br>'+btn('Reconnect','send()')+'</div>'
+ }finally{busy=false}
+}
+setInterval(()=>{if(net&&screen!=='error'&&!busy)send()},1100)
+if(location.hash==='#blair'){save('blair',true);tribute()}else home()
+</script></html>

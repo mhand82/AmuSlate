@@ -154,11 +154,11 @@ def main():
         page.on("dialog", lambda dialog: dialog.accept() if dialog.message.startswith("Start a new game") else dialog.dismiss())
         page.goto(root + "/player.html")
         links = page.locator(".game-shelf a").evaluate_all("(links) => links.map(link => link.href)")
-        assert len(links) == len(set(links)) == 30
-        expect(page.locator(".console-shelf li:visible")).to_have_count(30)
+        assert len(links) == len(set(links)) == 31
+        expect(page.locator(".console-shelf li:visible")).to_have_count(31)
         expect(page.locator(".library-group h2:visible")).to_have_text(["Grid & strategy","Cards, tiles & dice","Daily puzzles"])
         expect(page.locator("#library-next,#library-prev,.library-pager")).to_have_count(0)
-        for category, total in [("Grid & strategy",10),("Cards, tiles & dice",15),("Daily puzzles",5)]:
+        for category, total in [("Grid & strategy",11),("Cards, tiles & dice",15),("Daily puzzles",5)]:
             page.get_by_role("button", name=category, exact=True).click()
             expect(page.locator(".library-group h2:visible")).to_have_text(category)
             expect(page.locator(".console-shelf li:visible")).to_have_count(total)
@@ -178,6 +178,11 @@ def main():
             page.wait_for_function("!document.body.inert")
             assert page.title().strip()
             expect(page.locator("#haptics-toggle,#haptics-btn,#btn-haptic-toggle")).to_be_hidden()
+            if link.endswith('/moonshine-trail.html'):
+                expect(page.locator('.cards button')).to_have_count(3)
+                page.get_by_text('Bootlegger', exact=False).last.click()
+                expect(page.get_by_text('Start run', exact=False)).to_be_visible()
+                continue
             controls = page.locator(".modal-backdrop:is(.active,.open) button:visible")
             if link.endswith('/tidebreak.html'):
                 controls = page.locator('dialog[open] button')
@@ -224,6 +229,18 @@ def main():
         });""")
         for link in links:
             phone.goto(link)
+            if link.endswith('/moonshine-trail.html'):
+                phone.get_by_text('Revenuer', exact=False).last.click()
+                phone.get_by_text('Start run', exact=False).click()
+                expect(phone.locator('.order')).to_have_count(4)
+                phone.reload()
+                phone.get_by_text('RESUME', exact=False).click()
+                expect(phone.locator('.order')).to_have_count(4)
+                phone.get_by_text('MENU', exact=True).click()
+                phone.get_by_text('Title screen', exact=True).click()
+                phone.get_by_text('LIBRARY', exact=True).click()
+                phone.wait_for_url('**/player.html#library')
+                continue
             if link.endswith('/tidebreak.html'):
                 phone.get_by_text('Play computer',exact=True).click()
                 phone.get_by_text('Shuffle',exact=True).click()

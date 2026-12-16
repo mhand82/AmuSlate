@@ -9,10 +9,10 @@ import { adaptGameHaptics } from '../game-haptics-build.mjs';
 const source = new URL('../src/', import.meta.url);
 const read = path => readFile(new URL(path, source), 'utf8');
 
-test('each of the 30 library links resolves to a distinct game with valid scripts', async () => {
+test('each of the 31 library links resolves to a distinct game with valid scripts', async () => {
   const page = await read('pages/player.html');
   const paths = [...page.matchAll(/href="(assets\/games\/[^"]+\.html)"/g)].map(match => match[1]);
-  assert.equal(paths.length, 30);
+  assert.equal(paths.length, 31);
   assert.equal(new Set(paths).size, paths.length);
   for (const path of paths) {
     const html = await read(path);
@@ -38,6 +38,9 @@ test('all 29 original game exports adapt to one shared controller without changi
   const standalone = paths.indexOf('assets/games/tidebreak.html');
   assert.notEqual(standalone, -1);
   paths.splice(standalone, 1);
+  const moonshine = paths.indexOf('assets/games/moonshine-trail.html');
+  assert.notEqual(moonshine, -1);
+  paths.splice(moonshine, 1);
   assert.equal(paths.length, 29);
   await read('assets/games/browser-haptics.js');
   for (const path of paths) {
