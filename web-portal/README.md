@@ -8,7 +8,7 @@ node web-portal/build.mjs
 python3 -m http.server 8080 --bind 127.0.0.1 --directory web-portal/dist
 ```
 
-The [player page](http://127.0.0.1:8080/player.html) opens the 29 local game exports, the console tour and the practice table. The practice table keeps its nine-cell board and two display names in page memory. The default build serves the local games and shows account services as offline.
+The [player page](http://127.0.0.1:8080/player.html) opens the 30 local game exports, the console tour and the practice table. The practice table keeps its nine-cell board and two display names in page memory. The default build serves the local games and shows account services as offline.
 
 ## Shared matches
 
@@ -22,7 +22,7 @@ The preview build workflow runs the Node tests and uploads the static site as an
 
 If Chrome is installed outside your shell's search path, set `AMUSLATE_CHROME` to the full path to its executable before running the tests.
 
-The browser and console workflow builds a separate account-enabled site and runs GoTrue, PostgREST and PostgreSQL on the runner. It applies the pinned development SQL contracts and the preview review drafts to this disposable database. The workflow also opens all 29 game pages in Chromium. The firmware integration compiles the pinned `AuthoritativeMatchClient` and identifier routines with ArduinoJson. Host files stand in for LittleFS flash. The pinned firmware transport runs over certificate-verified loopback HTTPS using libcurl. Tests reject an unrelated certificate, oversized responses and excessive JSON nesting. This exercises command serialization, durable retries and acknowledgements. The ESP32 Wi-Fi/TLS stack, physical flash, touch and panel refresh still require a console.
+The browser and console workflow builds a separate account-enabled site and runs GoTrue, PostgREST and PostgreSQL on the runner. It applies the pinned development SQL contracts and the preview review drafts to this disposable database. The workflow also opens all 30 game pages in Chromium. The firmware integration compiles the pinned `AuthoritativeMatchClient` and identifier routines with ArduinoJson. Host files stand in for LittleFS flash. The pinned firmware transport runs over certificate-verified loopback HTTPS using libcurl. Tests reject an unrelated certificate, oversized responses and excessive JSON nesting. This exercises command serialization, durable retries and acknowledgements. The ESP32 Wi-Fi/TLS stack, physical flash, touch and panel refresh still require a console.
 
 Account-enabled builds use `AMUSLATE_PREVIEW_AUTH_ORIGIN` and `AMUSLATE_PREVIEW_PUBLISHABLE_KEY`. CI supplies an isolated origin and a public fixture key. Public artifacts use the default offline configuration.
 
@@ -44,4 +44,4 @@ Before inviting the group, rehearse with two disposable accounts on iPhone Safar
 
 ### Mobile game haptics
 
-Generated game pages keep the existing catalog URLs and adapt the original semantic haptic hooks at build time; the 29 source HTML exports are not rewritten. Compatible coarse-pointer touch devices use the Vibration API, with a browser-local on/off preference shared across games and defaulting on. Desktop and unsupported browsers hide the toggle; unsupported mobile devices use a brief grayscale border instead of vibration. Browser permissions and user activation can limit vibration. No audio is added. Real Android and iPhone testing remains necessary.
+Generated game pages keep the existing catalog URLs and adapt the original semantic haptic hooks at build time; the 29 original source HTML exports are not rewritten. Compatible coarse-pointer touch devices use the Vibration API, with a browser-local on/off preference shared across games and defaulting on. Desktop and unsupported browsers hide the toggle; unsupported mobile devices use a brief grayscale border instead of vibration. Browser permissions and user activation can limit vibration. No audio is added. Real Android and iPhone testing remains necessary.

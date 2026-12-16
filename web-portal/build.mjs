@@ -9,9 +9,9 @@ const output = new URL('./dist/', import.meta.url);
 const read = (path) => readFile(new URL(path, source), 'utf8');
 const inviteOnly = process.env.AMUSLATE_PREVIEW_INVITE_ONLY === '1';
 const pages = [
-  { file: 'index.html', title: 'Game Night Everyday', description: 'Explore 29 games and play online with friends and family, one turn at a time.' },
+  { file: 'index.html', title: 'Game Night Everyday', description: 'Explore 30 games and play online with friends and family, one turn at a time.' },
   { file: 'about.html', title: 'About Amuslate', description: 'Meet the upcoming Amuslate E-ink console for tabletop games with friends and family.' },
-  { file: 'player.html', title: 'Game library', description: 'Browse and play the 29 local Amuslate games.' },
+  { file: 'player.html', title: 'Game library', description: 'Browse and play the 30 local Amuslate games.' },
   { file: 'matches.html', title: 'Online matches', description: 'Open a shared Amuslate match and manage your player profile.' },
   { file: 'admin.html', title: 'Catalog administration', description: 'Open the Amuslate site owner’s catalog controls.' },
   { file: 'beta-invite.html', title: 'Accept a beta invitation', description: 'Set up your Amuslate beta account.' },
@@ -65,7 +65,10 @@ try {
   for (const path of gamePaths) {
     if (!/^assets\/games\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.html$/.test(path)) throw new Error('Invalid game path: ' + path);
     const target = new URL(path, staging);
-    const html = gameDisplay(adaptGameHaptics(await readFile(target, 'utf8'), path), path);
+    const sourceHTML = await readFile(target, 'utf8');
+    // Tidebreak owns its menu, room protocol and per-player saves.
+    const html = path === 'assets/games/tidebreak.html' ? sourceHTML
+      : gameDisplay(adaptGameHaptics(sourceHTML, path), path);
     // A copied HTML export can still render its setup screen without its rules.
     for (const [, ref] of html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)=["']([^"']+)["']/gi)) {
       const asset = new URL(ref, target);

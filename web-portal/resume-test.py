@@ -24,6 +24,13 @@ with sync_playwright() as pw:
   try:
    url=root+p.as_posix()
    page.goto(url)
+   if p.stem=='tidebreak':
+    page.get_by_text('Play computer',exact=True).click()
+    page.get_by_text('Shuffle',exact=True).click()
+    page.get_by_text('Start battle',exact=True).click()
+    page.reload()
+    page.get_by_text('Select a square',exact=True).wait_for()
+    continue
    page.wait_for_function('!document.body.inert')
    page.evaluate("""()=>{const modal=document.querySelector('#setupModal,#modal-setup,#setup-modal');const btn=[...modal.querySelectorAll('button')].find(b=>/start|deal|begin|play match/.test(b.textContent.trim().toLowerCase())&& /start|init|deal/i.test(b.getAttribute('onclick')));if(btn)btn.click();else{modal.classList.remove('open','active');document.body.click()}}""")
    page.wait_for_function('document.querySelector("#save-label").textContent.includes("Saved")')

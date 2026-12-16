@@ -105,7 +105,7 @@ with sync_playwright() as pw:
  assert a.evaluate("board[3][3]==='p' && moves.length===4")
  print('cross-device, both conflict choices, retry and lost receipt passed',flush=True)
  for p in sorted(Path('assets/games').rglob('*.html')):
-  if p.stem=='chess_game':continue
+  if p.stem in ('chess_game','tidebreak'):continue  # Tidebreak keeps fleets on the device.
   url=root+p.as_posix()
   open_game(a,url)
   a.evaluate("""()=>{const modal=document.querySelector('#setupModal,#modal-setup,#setup-modal');const btn=[...modal.querySelectorAll('button')].find(b=>/start|deal|begin|play match/.test(b.textContent.trim().toLowerCase())&& /start|init|deal/i.test(b.getAttribute('onclick')));if(btn)btn.click();else{modal.classList.remove('open','active');document.body.click()}}""")

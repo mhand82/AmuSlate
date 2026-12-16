@@ -1,0 +1,13 @@
+{
+  "project": "amuslate-preview",
+  "deployment": "f20746c2-fb85-4fce-8c2b-0bf4f0b7f667",
+  "baseDeployment": "5a860740-9e03-4d79-b21c-5c400d840d6c",
+  "files": {
+    "/about.html": "1a99779a324930f20f755babb4c8b2b5",
+    "/assets/game-icons.svg": "93624735d055bc26f9025322b04e27a0",
+    "/assets/games/tidebreak.html": "6923993c3593dab2c95c0e452113e381",
+    "/index.html": "ed3d830cd705b7f41f00bc78b6a4a9bf",
+    "/matches.html": "986999f5458277a2a78ec2d74065880e",
+    "/player.html": "1043b209ca04d125a8777da61884ac54"
+  }
+}

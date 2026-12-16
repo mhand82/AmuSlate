@@ -154,11 +154,11 @@ def main():
         page.on("dialog", lambda dialog: dialog.accept() if dialog.message.startswith("Start a new game") else dialog.dismiss())
         page.goto(root + "/player.html")
         links = page.locator(".game-shelf a").evaluate_all("(links) => links.map(link => link.href)")
-        assert len(links) == len(set(links)) == 29
-        expect(page.locator(".console-shelf li:visible")).to_have_count(29)
+        assert len(links) == len(set(links)) == 30
+        expect(page.locator(".console-shelf li:visible")).to_have_count(30)
         expect(page.locator(".library-group h2:visible")).to_have_text(["Grid & strategy","Cards, tiles & dice","Daily puzzles"])
         expect(page.locator("#library-next,#library-prev,.library-pager")).to_have_count(0)
-        for category, total in [("Grid & strategy",9),("Cards, tiles & dice",15),("Daily puzzles",5)]:
+        for category, total in [("Grid & strategy",10),("Cards, tiles & dice",15),("Daily puzzles",5)]:
             page.get_by_role("button", name=category, exact=True).click()
             expect(page.locator(".library-group h2:visible")).to_have_text(category)
             expect(page.locator(".console-shelf li:visible")).to_have_count(total)
@@ -179,6 +179,9 @@ def main():
             assert page.title().strip()
             expect(page.locator("#haptics-toggle,#haptics-btn,#btn-haptic-toggle")).to_be_hidden()
             controls = page.locator(".modal-backdrop:is(.active,.open) button:visible")
+            if link.endswith('/tidebreak.html'):
+                controls = page.locator('dialog[open] button')
+                expect(controls.first).to_be_visible()
             sizes = controls.evaluate_all("buttons => buttons.map(b => [b.getBoundingClientRect().width, b.getBoundingClientRect().height])")
             assert sizes and all(min(size) >= 44 for size in sizes), (link, sizes)
             # A correctly sized button may still be clipped or covered.
@@ -221,6 +224,18 @@ def main():
         });""")
         for link in links:
             phone.goto(link)
+            if link.endswith('/tidebreak.html'):
+                phone.get_by_text('Play computer',exact=True).click()
+                phone.get_by_text('Shuffle',exact=True).click()
+                phone.get_by_text('Start battle',exact=True).click()
+                expect(phone.locator('#sea button')).to_have_count(100)
+                assert phone.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                phone.reload()
+                expect(phone.locator('#action')).to_have_text('Select a square')
+                phone.locator('#fresh').click()
+                phone.get_by_text('Return to library',exact=True).click()
+                phone.wait_for_url('**/player.html#library')
+                continue
             if "/card-tile-dice/" in link:
                 setup = phone.locator("#modal-setup")
                 start = setup.locator(".modal-footer button").last

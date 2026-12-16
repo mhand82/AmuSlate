@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en" data-link="beta"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tidebreak · Amuslate</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#ccc;color:#111;font:15px system-ui;min-height:100dvh;display:grid;place-items:center}main{width:min(800px,100%);background:white;border:2px solid;height:480px}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}header{height:52px;border-bottom:2px solid;padding:0 16px}h1{font: bold 27px Georgia;margin:0;display:flex;align-items:center;gap:10px}small,b,footer{font:bold 12px monospace;letter-spacing:1px;text-transform:uppercase}small{color:#666}button{cursor:pointer;font:bold 15px system-ui;background:white;border:2px solid #111;color:#111;border-radius:6px;padding:7px 12px;touch-action:manipulation}button:disabled{cursor:default}button:enabled:active,.dark{background:#111;color:white}section{display:grid;grid-template-columns:55% 45%;height:388px;align-items:center}#sea{display:grid;grid-template-columns:22px repeat(10,1fr);grid-template-rows:22px repeat(10,1fr);width:min(374px,98%);aspect-ratio:1;margin:auto;justify-items:stretch;align-items:stretch}#sea span{display:grid;place-items:center;font:bold 13px monospace;color:#666}#sea button{padding:0;border-radius:0;border:1px solid #666;font: bold 20px monospace;position:relative}#sea button:enabled:hover{outline:3px solid #111;z-index:1}.water{background:#ccc}.found{background:#111;color:white}.dot{font-size:26px}.wave{color:#666;font-weight:400}aside{padding:0 24px 0 6px}h2{font:bold 29px Georgia;margin:6px 0 12px}.pods{display:flex;gap:12px;align-items:center;margin:12px 0}.pods span{display:flex;gap:2px}.pods i{width:13px;height:18px;border:1px solid;border-radius:3px}.done i{background:#111}#log{border-block:1px solid #666;padding:10px 0;min-height:67px;line-height:22px;margin:15px 0}#scan{width:100%;min-height:44px}p{margin:8px 0;line-height:1.45}footer{height:36px;border-top:2px solid;padding:0 15px}dialog{color:#111;border:3px solid;padding:22px;width:min(410px,95%)}dialog::backdrop{background:#ccc}dialog button{display:block;width:100%;margin-top:10px}svg{display:block}#sea svg{width:78%;margin:auto}#sea sup{position:absolute;top:0;right:2px;font-size:12px;background:white;color:#111;padding:1px}
+@media(max-width:700px) and (orientation:portrait){main{height:auto}section{display:block;height:auto}aside{padding:12px 16px}header{padding:0 8px}h1{font-size:22px}header small{display:none}footer{font-size:10px}#log{margin:8px 0;min-height:0}.pods{margin:6px 0}h2{font-size:24px;margin:4px 0}}
+@media(orientation:landscape) and (max-width:950px){main{width:800px;zoom:min(calc(100vw / 800px),calc(100dvh / 480px))}}
+
+#sea .reef{background:repeating-linear-gradient(135deg,#ccc 0 4px,white 4px 7px)}
+#sea .hull{background:#111;color:white;border-color:white}
+#sea .hit{background:#ccc;font-size:30px}
+#sea .picked{outline:4px double #111;outline-offset:-5px}
+#sea .hull.picked{outline-color:white}
+#sea .hull svg{width:92%;height:92%}
+#ships{display:flex;gap:6px;margin:10px 0}
+#ships button{flex:1;padding:6px 0;font-size:14px}
+#ships svg{height:20px;margin:0 auto 3px}
+#ships .lost{text-decoration:line-through;background:#ccc}
+#action{width:100%;height:46px;margin-top:10px}
+#action:disabled{background:#ccc;color:#666}
+#note{min-height:46px;font-size:15px}
+#tools button{flex:1;padding:8px 3px}
+dialog{max-height:95dvh}
+#sea .hull{border:0;background:white}
+#sea .hull svg{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
+#sea .hull.picked{background:#ccc;outline:0}
+#sea .hull:after{content:"";position:absolute;inset:0;border:1px solid #666;opacity:.4}
+#ships{gap:4px}
+#ships button{font-size:12px;padding:4px 0;min-width:0}
+#ships svg{width:95%;height:25px}
+#ships .dark svg{filter:invert(1)}#ships button:disabled{opacity:1}
+#ships .lost{background:#ccc}
+#ships strong{display:block;font: bold 12px monospace;margin-top:2px}
+dialog button{min-height:44px}dialog{padding:16px}dialog label{display:block;margin:9px 0}input{font:16px monospace;padding:6px;max-width:100%}input[type=checkbox]{width:18px;height:18px;vertical-align:middle}
+#link{font:bold 12px monospace;letter-spacing:0}#note{font-size:14px}
+</style>
+<main hidden><header><h1><svg width="40" height="32" viewBox="0 0 40 32"><path d="M1 16h38l-7 9H8zM10 14V8h7V2h3v6h9v6zM2 27q6 4 12 0 6 4 12 0 6 4 12 0v3H2z"/></svg>Tidebreak</h1><small id="link">Amuslate</small><div><button id="help">Rules</button> <button id="fresh">Menu</button></div></header>
+<section><div id="sea"></div><aside>
+<div class="row"><small id="who"></small><b id="status"></b></div>
+<h2 id="title"></h2><div id="ships"></div>
+<p id="note" aria-live="polite"></p><div id="tools" class="row"></div>
+<button id="action" class="dark"></button>
+</aside></section><footer><span>▲ Reef &nbsp; × Hit &nbsp; ✦ Sunk</span><span id="legend"></span></footer></main>
+<dialog id="panel"></dialog>
+<script type="module">
+import { browserSession } from '../browser-session.mjs'
+const config=await fetch('../preview-services.json',{cache:'no-store'}).then(r=>r.json()).catch(()=>null)
+let session=null
+const remembered=config?.inviteOnly?browserSession(config,()=>session,()=>location.reload()):null
+if(remembered)session=await remembered.read().catch(()=>null)
+const library=()=>location.assign('../../player.html#library')
+async function exchange(packet){
+ if(!session)throw Error('Sign in for private rooms')
+ return remembered.fetch(config.origin+'/rest/v1/rpc/tidebreak_exchange',{
+ method:'POST',headers:{'Content-Type':'application/json',apikey:config.key,Authorization:'Bearer '+session.accessToken},
+ body:JSON.stringify({p_frame:packet}),redirect:'error',credentials:'omit',signal:AbortSignal.timeout(8000)})
+}
+
+const $=id=>document.getElementById(id),main=document.querySelector('main'),panel=$('panel'),sea=$('sea')
+const names=['Carrier','Cruiser','Frigate','Sub','Cutter'],sizes=[5,4,3,3,2],letters='ABCDEFGHIJ',key='amuslate.tidebreak.3.'+(session?.accountId||'guest')
+const pos=i=>letters[i%10]+(1+(Math.floor(i/10))),cells=Array.from({length:100},(_,i)=>i)
+const button=(label,fn,style='')=>{let b=document.createElement('button');b.textContent=label;b.onclick=fn;b.className=style;return b}
+let s,ship=0,vertical=false,aim=null,own=false,message=''
+function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{}}
+function modal(title,body,actions,lock=false){
+ panel.replaceChildren()
+ let h=document.createElement('h2');h.textContent=title;panel.append(h)
+ let p=document.createElement('p');p.textContent=body;panel.append(p)
+ actions.forEach(([label,fn],i)=>panel.append(button(label,()=>{panel.close();fn()},i?'':'dark')))
+ panel.oncancel=e=>{if(lock)e.preventDefault()};panel.showModal()
+}
+function resetView(){ship=0;vertical=own=false;aim=null;message=''}
+function fresh(mode="cpu",rocks=false,sonar=false){
+ let reefs=[0,5,50,55].map(i=>i+Math.floor(Math.random()*5)+10*Math.floor(Math.random()*5))
+ s={mode,sonar,p:0,phase:'setup',reefs:rocks?reefs:[],boats:[[],[]],shots:[[],[]],result:['',''],played:false}
+ resetView();save();draw()
+}
+function cover(){
+ main.hidden=true;sea.replaceChildren();$('note').textContent='';$('ships').replaceChildren()
+ modal('Player '+(s.p+1),'Keep the screen private. Open your chart when the other player has looked away.',[[s.phase==='setup'?'Place my ships':'Open my chart',draw]],true)
+}
+function pass(){
+ if(s.mode==='net'){s.ready=true;s.phase='battle';s.played=true;resetView();save();draw();return}
+ if(s.mode==='cpu'){
+ s.boats[1]=makeFleet();s.phase='battle';resetView();save();draw();return
+ }
+ s.p=1-s.p
+ if(s.phase==='setup'&&s.p===0)s.phase='battle'
+ s.played=false;resetView();save();cover()
+}
+function layout(i,k,v,boats){
+ let line=Array.from({length:sizes[k]},(_,j)=>i+j*(v?10:1))
+ if(line.at(-1)>99||(!v&&i%10+sizes[k]>10))return null
+ if(line.some(n=>s.reefs.includes(n)||boats.some((g,j)=>j!==k&&g?.includes(n))))return null
+ return line
+}
+function makeFleet(){
+ let boats=[]
+ for(let k=0;k<sizes.length;k++){
+ let options=cells.flatMap(i=>[layout(i,k,false,boats),layout(i,k,true,boats)]).filter(Boolean)
+ if(!options.length)return makeFleet();boats.push(options[Math.floor(Math.random()*options.length)])
+ }
+ return boats
+}
+function randomFleet(){
+ s.boats[s.p]=makeFleet();ship=0;message='Fleet ready. Select any ship to reposition it.';save();draw()
+}
+function choose(i){
+ if(s.phase==='setup'){
+ let boats=s.boats[s.p],line=layout(i,ship,vertical,boats)
+ if(!line){message='Blocked. Try another square or rotate the ship.';draw();return}
+ boats[ship]=line
+ let next=sizes.findIndex((_,k)=>!boats[k])
+ if(next>=0)ship=next
+ message='';save()
+ }else if(!own&&!s.played&&s.phase==='battle'&&!s.shots[s.p].includes(i))aim=i
+ draw()
+}
+function sunk(g,shots){return g&&g.every(i=>shots.includes(i))}
+function echo(i,boats){return boats.flat().filter(j=>Math.abs(i%10-j%10)+Math.abs((Math.floor(i/10))-(Math.floor(j/10)))===1).length}
+function feedback(i,k,boats,shots){
+ return pos(i)+' · '+(k<0?(s.sonar?'Miss. Echo '+echo(i,boats)+'.':'Miss.'):sunk(boats[k],shots)?names[k]+' sunk!':'Hit!')
+}
+function reply(){
+ const shots=s.shots[1],boats=s.boats[0]
+ const hits=shots.filter(i=>boats.some(g=>g.includes(i)&&!sunk(g,shots)))
+ let best=-1,pick
+ for(let i of cells){
+ if(shots.includes(i)||s.reefs.includes(i))continue
+ let score=Math.random()+((i%10+Math.floor(i/10))%2===0?1:0)
+ for(let j of hits)if(adj(i,j))score+=9
+ if(s.sonar)for(let j of shots)if(adj(i,j)&&!boats.flat().includes(j))score+=echo(j,boats)?3:-20
+ if(score>best){best=score;pick=i}
+ }
+ shots.push(pick)
+ s.result[1]=feedback(pick,boats.findIndex(g=>g.includes(pick)),boats,shots)
+ if(boats.every(g=>sunk(g,shots))){s.phase='won';s.lost=true;own=true}
+}
+function adj(i,j){return Math.abs(i%10-j%10)+Math.abs(Math.floor(i/10)-Math.floor(j/10))===1}
+function fire(){
+ let p=s.p,shots=s.shots[p],boats=s.boats[1-p],i=aim
+ if(i===null||own||s.played||shots.includes(i)||s.reefs.includes(i)||s.phase!=='battle')return
+ shots.push(i);s.played=true
+ let k=boats.findIndex(g=>g?.includes(i))
+ if(s.mode==='net'){aim=null;save();draw();return}
+ s.result[p]=feedback(i,k,boats,shots)
+ aim=null
+ if(boats.every(g=>sunk(g,shots)))s.phase='won'
+ else if(s.mode==='cpu'){reply();s.played=false}
+ save();draw()
+}
+// One continuous deck plan per ship, clipped into touch cells.
+function deck(k){
+
+ const hull=[
+ 'M5 6H60L68 2H118L126 6H186L196 12V28L185 34H120L108 38H65L56 34H5Z',
+ 'M4 9Q9 4 30 4H102Q133 5 158 20Q132 35 102 36H30Q9 36 4 31Z',
+ 'M5 7H78L101 11L118 20L101 29L78 33H5Z',
+ 'M3 20L17 15Q23 6 57 6H86Q110 6 118 20Q110 34 86 34H57Q23 34 17 25Z',
+ 'M4 8H42Q64 8 78 20Q64 32 42 32H4Z'
+ ][k]
+ const details=[
+ '<path d="M12 11H182M12 29H182M25 28L145 11" stroke="white" stroke-width="2"/><path d="M15 20H185" stroke="white" stroke-width="2" stroke-dasharray="8 5"/><rect x="80" y="3" width="32" height="8" fill="white"/>',
+ '<rect x="54" y="11" width="50" height="18" rx="4"/><path d="M65 12V28M90 12V28" stroke="#111" stroke-width="5"/><circle cx="25" cy="20" r="9" fill="none" stroke="white" stroke-width="2"/><circle cx="123" cy="20" r="6"/>',
+ '<rect x="30" y="12" width="41" height="16" rx="3"/><path d="M38 13V27M46 13V27" stroke="#111" stroke-width="3"/><circle cx="88" cy="20" r="5"/>',
+ '<path d="M14 5V35M56 2V38" stroke="#111" stroke-width="5"/><rect x="49" y="14" width="26" height="12" rx="6"/><circle cx="94" cy="20" r="3"/>',
+ '<path d="M12 12H33L39 20L33 28H12Z"/><path d="M49 14L55 20L49 26" stroke="white" stroke-width="3" fill="none"/>'
+ ][k]
+ return '<path fill="#111" d="'+hull+'"/><g fill="white">'+details+'</g>'
+}
+function silhouette(k){
+ return '<svg viewBox="0 0 200 40" aria-hidden="true"><g transform="translate('+((5-sizes[k])*20)+' 0)">'+deck(k)+'</g></svg>'
+}
+function segment(k,j,v,mark){
+ return '<svg viewBox="0 0 40 40" preserveAspectRatio="none" aria-hidden="true"><g transform="rotate('+(v?90:0)+' 20 20) translate('+(-40*j)+' 0)">'+deck(k)+'</g>'+(mark?'<circle cx="20" cy="20" r="12" fill="white" stroke="#111" stroke-width="2"/><text x="20" y="27" font-size="22" text-anchor="middle" fill="#111">'+mark+'</text>':'')+'</svg>'
+}
+function draw(){
+ main.hidden=false
+ const net=s.mode==='net',cpu=s.mode==='cpu'
+ $('link').textContent=net?s.code:cpu?'vs Computer':'Pass & play'
+ document.querySelector('footer span').textContent=(s.reefs.length?'▲ Reef  ':'')+'× Hit  ○ Miss  ✦ Sunk'
+ let p=s.p,setup=s.phase==='setup',won=s.phase==='won',side=setup||own?p:1-p,boats=s.boats[side],shots=s.shots[1-side],ready=sizes.every((_,k)=>boats[k])
+ let action=$('action'),tools=$('tools')
+ $('who').textContent=net?s.code:cpu?'You vs CPU':'Player '+(p+1)
+ $('status').textContent=setup?sizes.filter((_,k)=>boats[k]).length+' / 5 placed':boats.filter(g=>sunk(g,shots)).length+' / 5 sunk'
+ $('title').textContent=setup?'Deploy your fleet':won?(s.lost?(cpu?'Computer wins':'Opponent wins'):cpu||net?'You win!':'Player '+(p+1)+' wins!'):own?'Your fleet':'Enemy waters'
+ $('legend').textContent=setup?'Tap to place':s.sonar?'0–4 · Sonar':'Tidebreak'
+ $('ships').replaceChildren()
+ names.forEach((name,k)=>{
+ let b=button('',()=>{ship=k;message='';draw()},setup&&ship===k?'dark':sunk(boats[k],shots)?'lost':'')
+ b.innerHTML=silhouette(k)+name+'<strong>'+sizes[k]+(setup&&boats[k]?' ✓':'')+'</strong>'
+ b.disabled=!setup;$('ships').append(b)
+ })
+ tools.replaceChildren();action.disabled=false
+ if(net&&s.role&&!s.configured){tools.replaceChildren();document.getElementById("ships").replaceChildren();sea.replaceChildren();$('note').textContent='Waiting for host rules';action.disabled=true;action.textContent='Connecting';return} if(setup){
+ $('note').textContent=message||(ready?'Ready. Select a ship above to move it.':'Tap the first square. '+names[ship]+' extends '+sizes[ship]+' squares '+(vertical?'down.':'right.'))
+ tools.append(button(vertical?'Rotate ↓':'Rotate →',()=>{vertical=!vertical;message='';draw()}),button('Shuffle',randomFleet),button('Clear',()=>{s.boats[p]=[];resetView();save();draw()}))
+ action.textContent=cpu?'Start battle':net?'Lock fleet':'Lock fleet & pass';action.disabled=!ready;action.onclick=pass
+ }else{
+ $('note').textContent=won?s.result[p]+' All five ships down.':own?(s.result[1-p]?'Incoming: '+s.result[1-p]:'No incoming shots yet.'):s.played?s.result[p]:aim!==null?'Selected '+pos(aim)+'. Tap another square to change.':(s.result[1-p]?'Incoming: '+s.result[1-p]+' ':'')+'Choose a target.'
+ if((cpu||net)&&!won&&aim===null&&!own)$('note').textContent=[s.result[0]&&'You '+s.result[0],s.result[1]&&(cpu?'CPU ':'Rival ')+s.result[1]].filter(Boolean).join(' / ')||'Choose a target.'
+ if(won&&s.lost)$('note').textContent=s.result[1]+' Your fleet is sunk.'
+ if(!won)tools.append(button(own?'Return to targets':'View my fleet',()=>{own=!own;aim=null;draw()}))
+ action.textContent=won?'Play again':s.played?'End turn & pass':aim===null?'Select a square':'Fire at '+pos(aim)
+ action.disabled=!won&&!s.played&&aim===null;action.onclick=won?menu:s.played?pass:fire
+ if(net&&!won&&s.played){action.disabled=true;action.textContent=!s.connected?'Waiting for connection':!s.remoteReady?'Waiting for fleet':'Opponent’s turn'}
+ }
+ sea.replaceChildren()
+ for(let y=-1;y<10;y++)for(let x=-1;x<10;x++){
+ if(x<0||y<0){let a=document.createElement('span');a.textContent=y<0?letters[x]||'':y+1;sea.append(a);continue}
+ let i=y*10+x,k=boats.findIndex(g=>g?.includes(i)),g=boats[k],b=button('',()=>choose(i)),label='unknown'
+ if(s.reefs.includes(i)){b.textContent='▲';b.className='reef';b.disabled=true;label='reef'}
+ else if(g&&(setup||own||sunk(g,shots))){
+ let lost=sunk(g,shots),mark=lost?'✦':shots.includes(i)?'×':''
+ b.className='hull'+(setup&&k===ship?' picked':'')
+ b.innerHTML=segment(k,g.indexOf(i),g[1]-g[0]===10,mark)
+ label=names[k]+(lost?' sunk':mark?' hit':'');b.disabled=!setup
+ }else if(shots.includes(i)){
+ let r=net&&!own?s.answers[i]:null,hit=g||r?.hit
+ b.textContent=hit?'×':s.sonar?(r?.echo??echo(i,boats)):'○';b.className=hit?'hit':'water';label=hit?'hit':'miss '+b.textContent
+ if(net&&!own&&!r){b.textContent='…';label='pending'};b.disabled=true
+ }else{b.textContent=i===aim?'◎':'∿';b.className=i===aim?'picked':'wave';b.disabled=own||s.played||won}
+ b.ariaLabel=pos(i)+' '+label;sea.append(b)
+ }
+}
+const link=document.documentElement.dataset.link
+function hex(n){return Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,'0')).join('')}
+function menu(){
+ const actions=[['Play computer',()=>begin('cpu')],['Pass & play',()=>begin('local')]]
+ if(session)actions.push(['Create '+(link==='radio'?'ESP-NOW':'online')+' room',()=>begin('net')],['Join room',()=>begin('net',true)])
+ else if(config?.inviteOnly)actions.push(['Sign in for online rooms',()=>location.assign('../../matches.html#account')])
+ if(s)actions.push(['Back',draw])
+ actions.push(['Return to library',library])
+ modal('Tidebreak',!session?'Play locally on this device. Reefs and sonar are optional.':'Fleets stay on this device. Share the code privately. The host sets the rules.',actions,true)
+ const options=document.createElement('div')
+ options.innerHTML='<label><input type="checkbox" id="rocks"> Four reefs</label><label><input type="checkbox" id="sonar"> Sonar on misses</label>'+(!session?'':'<input id="room" placeholder="Room code to join" maxlength="12" aria-label="Room code">')
+ panel.querySelector('button').before(options)
+ function begin(mode,join=false){
+ const code=join?$('room').value.trim().toUpperCase():hex(6).toUpperCase()
+ if(join&&!/^[A-F0-9]{12}$/.test(code)){menu();panel.querySelector('p').textContent='Enter all 12 characters of the room code.';return}
+ fresh(mode,$('rocks').checked,$('sonar').checked)
+ if(mode==='net'){
+ Object.assign(s,{code,role:+join,token:hex(16),answers:{},connected:false,configured:!join,ready:false,remoteReady:false,link})
+ save();draw()
+ }
+ }
+}
+function frame(){
+ const a=s.shots[1],i=a.at(-1),boats=s.boats[0],k=boats.findIndex(g=>g?.includes(i))
+ const result=!a.length?null:k<0?[a.length,0,s.sonar?echo(i,boats):0]:sunk(boats[k],a)?[a.length,2,k,boats[k][0],boats[k][1]-boats[k][0]]:[a.length,1]
+ return s.code+s.role+JSON.stringify([s.role?null:[s.reefs,+s.sonar],+s.ready,btoa(String.fromCharCode(...s.shots[0])),result])
+}
+function accept(raw){
+ if(!raw.startsWith(s.code+(1-s.role)))return
+ const [config,ready,encoded,result]=JSON.parse(raw.slice(13))
+ if(s.role&&!s.configured){
+ const [rocks,sonar]=config
+ if(!Array.isArray(rocks)||![0,4].includes(rocks.length)||!rocks.every(i=>cells.includes(i)))return
+ s.reefs=rocks;s.sonar=!!sonar;s.configured=true
+ }
+ const theirs=Array.from(atob(encoded),c=>c.charCodeAt(0)),mine=s.shots[0],incoming=s.shots[1]
+ if(theirs.length>incoming.length+1||incoming.some((v,i)=>v!==theirs[i])||theirs.some(i=>!cells.includes(i)||s.reefs.includes(i))||new Set(theirs).size!==theirs.length)return
+ s.connected=true;s.remoteReady=!!ready
+ if(!s.ready||!ready||s.phase==='won')return
+ const last=mine.at(-1)
+ if(result&&mine.length&&result[0]===mine.length&&!s.answers[last]){
+ const [,type,n,start,d]=result
+ if(![0,1,2].includes(type))return
+ if(type===2){
+ if(!sizes[n]||![1,10].includes(d)||!cells.includes(start))return
+ let g=layout(start,n,d===10,s.boats[1])
+ if(!g||!g.includes(last)||!sunk(g,mine))return
+ s.boats[1][n]=g
+ }
+ s.answers[last]={hit:type!==0,echo:n}
+ s.result[0]=pos(last)+' · '+(type===2?names[n]+' sunk!':type?'Hit!':s.sonar?'Miss. Echo '+n+'.':'Miss.')
+ if(s.boats[1].filter(Boolean).length===5){s.phase='won';own=false;return}
+ }
+ if(theirs.length>incoming.length&&theirs.length===mine.length+s.role){
+ let i=theirs.at(-1),boats=s.boats[0]
+ incoming.push(i);s.result[1]=feedback(i,boats.findIndex(g=>g?.includes(i)),boats,incoming)
+ if(boats.every(g=>sunk(g,incoming))){s.lost=true;s.phase='won';own=true}
+ }
+ s.played=!(mine.length+s.role===incoming.length&&(!mine.length||s.answers[last]))
+}
+async function tick(){
+ const current=s
+ if(s?.mode==='net'&&s.link===link){
+ try{
+ const res=await exchange(frame())
+ const raw=res.ok?await res.json():null
+ if(current!==s)return
+ if(!res.ok||raw===null)throw Error(!res.ok?'Check sign-in and connection':'Check room code or seat')
+ const before=JSON.stringify(s)
+ if(raw)accept(raw);else s.connected=false
+ if(before!==JSON.stringify(s)){save();draw()}
+ $('link').textContent=(s.connected?'Linked ':'Waiting ')+s.code
+ }catch(e){if(current===s){s.connected=false;$('link').textContent=e.message;$('note').textContent='Connection pending. '+e.message}}
+ }
+}
+async function poll(){
+ if(!document.hidden&&s?.mode==='net'&&(!s.finishedAt||Date.now()-s.finishedAt<30000)){
+ await tick()
+ if(s?.phase==='won'&&!s.finishedAt){s.finishedAt=Date.now();save()}
+ }
+ setTimeout(poll,1500)
+}
+$('fresh').onclick=menu
+$('help').onclick=()=>modal('How to play','Place five ships by tapping their starting squares. Use Rotate to change direction. Each player takes one shot per turn. Hit every enemy ship square to win. Optional reefs block squares. Optional sonar counts adjacent ship squares above, below, left and right on a miss. Linked games require both screens to stay open.',[['Back',draw]])
+try{s=JSON.parse(localStorage.getItem(key))}catch{}
+if(!s||(s.mode==='net'&&s.link!==link)){s=null;menu()}
+else if(s.mode==='local'&&s.phase!=='won')cover()
+else{own=!!s.lost;s.connected=false;draw()}
+poll()
+</script></html>
