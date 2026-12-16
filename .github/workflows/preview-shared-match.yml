@@ -99,7 +99,7 @@ jobs:
             AMUSLATE_PREVIEW_PUBLISHABLE_KEY=sb_publishable_test \
             AMUSLATE_PREVIEW_INVITE_ONLY=1 node web-portal/build.mjs
           python web-portal/test/integration/beta_browser.py
-      - name: Open all 29 games and exercise offline controls on a phone viewport
+      - name: Open all 30 games and exercise offline controls on a phone viewport
         if: success() || failure()
         run: python web-portal/test/integration/catalog_browser.py
       - name: Verify Dots and Boxes AI undo and two-box capture on a phone
