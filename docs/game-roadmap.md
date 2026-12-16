@@ -49,3 +49,11 @@ All games target the **800 × 480** capacitive E-ink display (`GDEY075T7-T01` + 
 - [ ] **Crosswords**
 - [ ] **Solitaire**
 - [ ] **Choose-Your-Own-Adventure Text RPGs**
+
+## Full website release — Explore Games
+
+For the public launch only. Keep the private beta’s account requirement for every game.
+
+- [ ] Let visitors browse the entire catalog without signing in. Give each game a short description of how it plays.
+- [ ] Offer playable previews of Checkers and Tic-Tac-Toe. Decide before launch whether to include a third simple game.
+- [ ] Label playable previews clearly. Visitors can read about all other games, but opening a direct game link must still require full access.
