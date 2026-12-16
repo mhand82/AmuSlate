@@ -5,6 +5,8 @@ const el = (tag, text, cls) => {
   if (cls) node.className = cls;
   return node;
 };
+const betaLink='https://amuslate-beta.amuslate-preview.pages.dev/';
+const oneLink=location.origin+'/'===betaLink;
 const id = name => document.getElementById(name);
 function button(text, click) {
   const b = el('button', text);
@@ -183,6 +185,26 @@ function invitationControls(card, tester, client, accepted) {
     if (['Removing access','Deactivated'].includes(status)) return;
     if (status==='Activated') {
       controls.append(button('Send password reset',()=>change('reset')),button('Deactivate tester',()=>change('deactivate')));
+      return;
+    }
+    if (oneLink) {
+      if (status==='Revoked') {
+        note.textContent='Invitation revoked. Restore only if this tester should be allowed to join.';
+        controls.append(button('Restore invitation',()=>change('generate')));
+        return;
+      }
+      controls.replaceChildren(el('p','Waiting for account creation'));
+      const message='You’re invited to the Amuslate private beta! Open '+betaLink+
+        ' and select Send login code using '+address+'. Enter the code, choose an Amuslate password and open your Round 1 checklist under My account.';
+      controls.append(button('Copy invitation email',async()=>{
+        try {await navigator.clipboard.writeText(message);note.textContent='Copied for '+address+'.';}
+        catch {note.textContent=message;}
+      }));
+      const compose=el('a','Open email app','button');
+      compose.href='mailto:'+encodeURIComponent(address)+'?subject=Amuslate%20private%20beta&body='+encodeURIComponent(message);
+      controls.append(compose);
+      if(status!=='Not issued') controls.append(button('Revoke invitation',()=>change('revoke')));
+      else note.textContent='To remove access, remove this address from Cloudflare Access.';
       return;
     }
     const cancel=()=>change('revoke');
@@ -374,7 +396,16 @@ export function betaPortal(client, run, accepted, safe) {
         form.onsubmit = e => {e.preventDefault();run(()=>refresh({p_daily:+daily.value,p_minutes:+interval.value}));};
         body.append(form);
       } else if (view==='Testers') {
-        body.append(el('h3','Round 1 invitations'),el('p','Send invite sets up site access and requests email verification if needed. The invitation lasts 48 hours from issue. Select Refresh for updates.'));
+        if (oneLink) {
+          const result=el('p');
+          result.setAttribute('role','status');
+          body.append(el('h3','Round 1 invitations'),
+            el('p','Reserve the tester’s email and approve it in Cloudflare Access. Then send the same beta link to every tester.'),
+            button('Copy beta link',async()=>{
+              try {await navigator.clipboard.writeText(betaLink);result.textContent='Beta link copied.';}
+              catch {result.textContent=betaLink;}
+            }),result);
+        } else body.append(el('h3','Round 1 invitations'),el('p','Send invite sets up site access and requests email verification if needed. The invitation lasts 48 hours from issue. Select Refresh for updates.'));
         const cards=[];
         const reserve = el('form',null,'beta-editor');
         const email = field(reserve,'Tester email','input');

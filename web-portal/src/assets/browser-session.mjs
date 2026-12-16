@@ -77,7 +77,11 @@ export function browserSession(config, getSession, changed) {
   async function clear(current) {
     if (!current?.loginId) return;
     const result = await record(old => old?.loginId === current.loginId ? null : undefined);
-    if (result === null) signal();
+    if (result === null) {
+      await fetch('/entry',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'logout'}),redirect:'error',keepalive:true}).catch(()=>{});
+      signal();
+    }
   }
   async function renew(refreshToken) {
     const original = getSession();

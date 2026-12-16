@@ -15,6 +15,14 @@ try {
       if (form) {
         const { endBetaSession } = await import('./matches.mjs');
         if (!await endBetaSession()) return;
+      } else {
+        const {browserSession,authRequest}=await import('./browser-session.mjs');
+        const store=browserSession(config,()=>null,()=>{});
+        const grant=await store.read().catch(()=>null);
+        if (grant) {
+          await store.clear(grant);
+          await authRequest(config,'logout?scope=local',{},grant.accessToken).catch(()=>{});
+        }
       }
       if ('BroadcastChannel' in window) {
         const channel = new BroadcastChannel('amuslate-beta-exit');

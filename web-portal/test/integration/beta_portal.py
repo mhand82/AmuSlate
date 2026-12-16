@@ -106,8 +106,10 @@ def exercise(browser, width):
         route.fulfill(status=200,body=json.dumps(answers[method]),content_type="application/json",
                       headers={"Access-Control-Allow-Origin":"*"})
     page.route("https://accounts.invalid/**",api)
+    context.route("**/entry",lambda route: route.fulfill(status=204))
     find = page.locator
     def login(user):
+        expect(find("#credentials")).not_to_have_attribute("inert", "")
         find("#credentials [name=email]").fill(user+"@example.invalid")
         find("#credentials [name=password]").fill("fixture-only")
         find("#credentials [value=login]").click()

@@ -76,6 +76,10 @@ try {
     await writeFile(target, html);
   }
   await writeFile(new URL('assets/preview-services.json', staging), JSON.stringify(services));
+  if (inviteOnly) {
+    const worker = await readFile(new URL('./beta/entry.mjs', import.meta.url), 'utf8');
+    await writeFile(new URL('_worker.js', staging), worker.replaceAll('__BETA_ORIGIN__', origin));
+  }
   await rename(staging, output);
 } finally {
   await rm(staging, { recursive: true, force: true });
