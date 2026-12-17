@@ -38,3 +38,29 @@ test('all nine practice booths have reachable endings',()=>{
       assert.equal(g.done.n,i);
     }`,{assert});
 });
+
+test('Each player gets a private introduction and can review orders without taking a turn',()=>{
+ const app={style:{},addEventListener(){}};
+ runInNewContext(html.split('<script>')[1].split('</script>')[0]+`
+ for(let area=0;area<regions.length;area++){
+  g=configure(fresh(['Runner','Marshal'],1,[0,0],area,8))
+  mode=2
+  for(seat of [0,1]){
+   v=view(g,seat)
+   const before=JSON.stringify(v)
+   play()
+   assert.equal(screen,'brief')
+   assert.ok(app.innerHTML.includes(site(v,8)[0]))
+   assert.ok(app.innerHTML.includes(seat?'Plan patrol':'Plan run'))
+   takeRoad()
+   assert.equal(screen,'play')
+   for(let k=0;k<4;k++)for(let j=0;j<choices[seat][k].length;j++){
+    draft[k]=j
+    explain=k
+    play()
+    assert.ok(app.innerHTML.includes(orderHelp(k)))
+   }
+   assert.equal(JSON.stringify(v),before)
+  }
+ }`,{assert,document:{getElementById:()=>app},innerWidth:800,innerHeight:480,location:{pathname:'/assets/games/'},setInterval(){}})
+})
