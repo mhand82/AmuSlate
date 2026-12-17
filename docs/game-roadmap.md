@@ -29,6 +29,7 @@ All games target the **800 × 480** capacitive E-ink display (`GDEY075T7-T01` + 
 - [ ] **Dominoes**
 
 ## 3. Track, Dice & Story Campaigns
+- [ ] **[Sin-City Syndicate](../prototypes/sin-city-syndicate/)** (Working title · standalone playable browser prototype · 2–4 players, local pass-and-play · adult humor)
 - [ ] **Prohibition Bootlegger** (Spec complete; Solo Bootlegger, Solo Agent, 2-Player modes)
 - [ ] **Oregon Trail / Community Caravan** (Shared wagon & multi-deck caravan survival)
 - [ ] **Ludo / Parcheesi**

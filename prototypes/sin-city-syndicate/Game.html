@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sin-City Syndicate — Amuslate 800x480 E-Ink Game</title>
+<style>
+  :root {
+    --w: #ffffff;
+    --lg: #cccccc;
+    --dg: #666666;
+    --b: #000000;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+  body {
+    background: var(--dg);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 0;
+  }
+  .eink-frame {display:flex;width:800px;height:480px;background:white;flex:none}
+  .board {display:grid;grid-template:78px repeat(6,54px) 78px / 78px repeat(6,54px) 78px}
+  .tile {position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;border:1px solid;text-align:center;font-size:12px;font-weight:bold;line-height:13px;gap:3px}
+  .top .name,.bottom .name {font-size:11px;letter-spacing:-.25px}
+  .price {font: bold 13px Georgia}
+  .band {position:absolute;background:black}
+  .light {background:var(--lg)}
+  .mid {background:var(--dg)}
+  .top .band,.bottom .band {width:100%;height:8px}
+  .left .band,.right .band {height:100%;width:8px}
+  .top .band {bottom:0}
+  .bottom .band {top:0}
+  .left .band {right:0}
+  .right .band {left:0}
+  .top {padding-bottom:8px}
+  .bottom {padding-top:8px}
+  .left {padding-right:8px}
+  .right {padding-left:8px}
+  .event {font-size:10px;letter-spacing:.1px}
+  .event b,.corner b {font: bold 23px/23px Georgia}
+  .corner {background:#ccc;font-size:13px;gap:5px}
+  .active {background:black;color:white;border-color:black}
+  .active .band {background:white}
+  .active b {display:none}
+  .left.active,.right.active {gap:0;line-height:12px}
+  .left.active .price,.right.active .price {line-height:14px}
+  .top .name,.bottom .name {letter-spacing:-.45px}
+  .token-row {font:bold 11px/13px Arial;background:white;color:black;padding:0 4px}
+  .center {border:2px solid;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#ccc}
+  .center svg {width:100%;display:block}
+  h1 {background:black;color:white;width:100%;text-align:center;font:900 52px/.95 'Arial Black',Arial;letter-spacing:-2px;padding:10px 0}
+  h1 span {display:block;font:bold 21px/1.4 Arial;letter-spacing:7px;padding-left:7px}
+  .motto {width:100%;text-align:center;font:italic bold 17px Georgia;padding:12px 0;border-bottom:4px double}
+  aside {width:320px;padding:0 16px 12px;display:flex;flex-direction:column;justify-content:space-between;border:2px solid}
+  header,.row {display:flex;align-items:center;justify-content:space-between}
+  header {height:39px;border-bottom:2px solid;font:bold 12px Arial;letter-spacing:1px}
+  .battery:before {content:'';display:inline-block;width:18px;height:8px;border:2px solid;background:linear-gradient(to right,black 82%,white 82%);margin-right:6px;vertical-align:middle}
+  .player {font:bold 23px Arial}
+  small {font:bold 12px Arial;letter-spacing:1px}
+  .meter {border:2px solid;height:14px;margin-top:6px}
+  #heatFill {width:30%;height:100%;background:black}
+  .location {background:#ccc;padding:12px}
+  #place {font:bold 24px Georgia;margin:5px 0}
+  #statusLog {font-size:14px;min-height:18px}
+  button {background:white;border:2px solid black;color:black;font:bold 15px Arial;cursor:pointer;min-height:46px}
+  .btn-roll {background:black;color:white;font-size:20px;letter-spacing:2px;height:56px}
+  .deck-box {width:48%;height:54px}
+  .deck-box span {display:block;font:12px Arial;margin-top:3px}
+  button:active {background:#666;color:white}
+  .reset {font-size:14px;padding:0 12px}
+  .center {position:relative}
+  .tile {cursor:pointer;padding-inline:0}
+  .tile .name {font-size:11px;letter-spacing:-.3px}
+  .tile.event .name {font-size:10px}
+  .tile.left {padding-right:8px}
+  .tile.right {padding-left:8px}
+  .tile.active {gap:0}
+  .tile.occupied b {display:none}
+  .tile.occupied {gap:0;line-height:12px}
+  .tile.occupied .price {line-height:14px}
+  .token-row {font: bold 11px/13px Arial;padding:0 2px;letter-spacing:1px;background:black;color:white}
+  .active .token-row {background:white;color:black}
+  .tile .band {font:bold 10px/10px Arial;background:#ccc;color:black}
+  .tile .owned {background:black;color:white}
+  .top .band,.bottom .band {height:10px}
+  .left .band,.right .band {writing-mode:vertical-rl;width:10px}
+  .paper {position:absolute;inset:0;background:white;display:flex;flex-direction:column;justify-content:center;padding:12px;gap:8px;text-align:center}
+  h2 {font:bold 25px/1.04 Georgia}
+  p {font:16px/1.25 Arial}
+  .paper small {border-block:3px double;padding:5px 0;letter-spacing:2px}
+  .paper:has(.choices > :nth-child(4)) {gap:5px;padding:8px}
+  .paper:has(.choices > :nth-child(4)) p {font-size:15px}
+  .choices {display:grid;gap:5px}
+  .pair {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  button {padding:0 4px;font-size:15px;min-height:44px}
+  button:disabled {color:#666;background:#ccc;cursor:default}
+  .ink,.chosen {background:black;color:white}
+  .headline {font:900 32px/.98 Georgia;letter-spacing:-1px}
+  .ledger {font:bold 15px/1.5 Arial;text-align:left}
+  .ledger .row {border-bottom:1px solid #666;padding:3px 0}
+  .note {font:italic 16px/1.2 Georgia}
+  .stars {font:23px Georgia;letter-spacing:2px}
+  .box {border-block:2px solid;padding:9px 0;display:grid;gap:5px}
+  .box strong {font:bold 21px Georgia}
+  aside {padding:0 14px 10px}
+  aside .primary {min-height:54px;font-size:19px}
+  .label {font:bold 13px Arial;letter-spacing:1px}
+  .tiny {font-size:14px}
+  body {overflow:hidden}
+  main {transform-origin:center}
+  </style>
+</head>
+<body>
+<main class="eink-frame">
+<div class="board" id="board">
+  <div class="center" style="grid-area:2/2/8/8">
+    <svg viewBox="0 0 320 166" aria-hidden="true">
+      <defs>
+        <pattern id="windows" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10"/><path stroke="white" stroke-width="3" d="M2 4h4"/></pattern>
+        <g id="palm" fill="black"><path d="M-6 0Q5-60 0-97Q13-69 4 0M0-94Q-30-119-46-80Q-22-98 0-94Q-31-89-24-60Q-13-87 0-94Q20-89 29-66Q32-91 0-94Q20-105 43-86Q33-115 0-94Q19-117 32-115Q13-128 0-94Q-6-124-28-120Q-10-112 0-94"/></g>
+      </defs>
+      <circle cx="194" cy="76" r="66" fill="white"/>
+      <path fill="#666" d="M0 142V88h22V68h25v47h22V77h15V51h24v55h27V74h44V50h14v45h25V61h31v50h17V82h36v42h18v42H0Z"/>
+      <path d="M0 166v-43h32v16h19v-35h26v26h17V87h24V49h8V35h7V13h3v22h7v14h8v83h12V70l35-19v88h11V92h30v33h16v-14h39v25h26v30Z"/>
+      <path fill="url(#windows)" d="M123 56h23v80h-23zM168 76h24v63h-24zM55 109h17v33H55zM214 99h20v38h-20z"/>
+      <use href="#palm" transform="translate(34 166) rotate(7) scale(1.18)"/>
+      <use href="#palm" transform="translate(286 166) rotate(-8) scale(1.08)"/>
+    </svg>
+    <h1>SIN-CITY<span>SYNDICATE</span></h1>
+    <div class="motto">Everybody’s got a price.</div>
+  </div>
+</div>
+<aside></aside>
+</main>
+<script>
+
+  const tiles = [
+    { name:'START\nTHE DOCKS', type:'corner' },
+    { name:'Neon Alley', price:'$100', band:'light' },
+    { name:'HUSTLE', type:'event' },
+    { name:'Backroom Bar', price:'$120', band:'light' },
+    { name:'PAYOFF\nTAX', type:'event' },
+    { name:'Velvet Lounge', price:'$140', band:'mid' },
+    { name:'SCANDAL', type:'event' },
+    { name:'COOLER\n(VISIT)', type:'corner' },
+    { name:'Pawn Shop', price:'$160', band:'mid' },
+    { name:'Speakeasy', price:'$180', band:'mid' },
+    { name:'HUSTLE', type:'event' },
+    { name:'Cabaret Row', price:'$200', band:'dark' },
+    { name:'Underpass', price:'$220', band:'dark' },
+    { name:'SCANDAL', type:'event' },
+    { name:'SAFE\nHOUSE', type:'corner' },
+    { name:'Bookie Den', price:'$240', band:'light' },
+    { name:'HUSTLE', type:'event' },
+    { name:'Poker Loft', price:'$260', band:'light' },
+    { name:'BRIBE\nCOP', type:'event' },
+    { name:'VIP Club', price:'$280', band:'mid' },
+    { name:'SCANDAL', type:'event' },
+    { name:'BUSTED!\nGO IN', type:'corner' },
+    { name:'High Rollers', price:'$320', band:'dark' },
+    { name:'Penthouse', price:'$340', band:'dark' },
+    { name:'HUSTLE', type:'event' },
+    { name:'Gold Strip', price:'$360', band:'dark' },
+    { name:'SCANDAL', type:'event' },
+    { name:'The Vault', price:'$400', band:'dark' }
+  ];
+  // Each edge contributes its starting corner and six regular spaces.
+  tiles.forEach((tile,i)=>{
+    const side=Math.floor(i/7), k=i%7;
+    tile.r=[1,k+1,8,8-k][side];
+    tile.c=[k+1,8,8-k,1][side];
+    tile.side=['top','right','bottom','left'][side];
+  });
+  const marks = {HUSTLE:'$', SCANDAL:'!', PAYOFF:'%', BRIBE:'$', START:'→', COOLER:'▥', SAFE:'⌂', 'BUSTED!':'✕'};
+
+
+const $=q=>document.querySelector(q), board=$('.board'), hub=$('.center'), logo=hub.innerHTML;
+function resize(){ $('main').style.transform='scale('+Math.min(1,innerWidth/800,innerHeight/480)+')' }
+onresize=resize;resize();
+const names=['Knuckles','Martini','Fedora','Dice'];
+const modes=['Quick Cash','Classic Syndicate','City Domination','Free Roam'];
+const districts=['Neon Alley','Velvet Mile','Curtain Row','Underworld','Card Row','High Rollers','Gold Coast'];
+const deeds=tiles.filter(t=>t.price);
+tiles.forEach((t,i)=>{
+  t.id=i;t.title=t.name.replace('\n',' ');
+  if(t.price){t.cost=Number(t.price.slice(1));t.d=Math.floor(deeds.indexOf(t)/2);t.code='ABCDEFG'[t.d]}
+});
+tiles[0].title='The Docks';tiles[21].title='Busted!';
+const cars=['Sedan','Motorbike','V8 Coupe'];
+const key='sinCity.game.v1';
+let g=null,count=2,mode=0,actions=[],saving=true;
+try{g=JSON.parse(localStorage.getItem(key))}catch{saving=false}
+function save(){try{localStorage.setItem(key,JSON.stringify(g))}catch{saving=false}}
+function limit(){return [[16,11,8][count-2],20,16,0][mode]}
+function objective(m,n){
+ return ['Most cash after '+n+' rounds. Sell deeds before the finish.',
+ 'Highest net worth after 20 rounds. Complete districts earn a $200 bonus.',
+ 'Own three districts at round end or lead in districts after 16 rounds. Wealth breaks ties.',
+ 'No round limit. End by agreement from Menu to compare net worth.'][m]
+}
+function start(){
+ g={players:names.slice(0,count).map((name,id)=>({id,name,pos:0,cash:1500,stars:0,car:0,jail:false,busts:0})),
+ mode,limit:limit(),round:1,i:0,phase:'ready',lots:{},used:false,roll:'—',msg:'Roll or take one side action first.'};
+ play()
+}
+const me=()=>g.players[g.i], lot=t=>g.lots[t.id], owned=p=>deeds.filter(t=>lot(t)?.owner===p.id);
+function pairs(p){return districts.filter((_,i)=>owned(p).filter(t=>t.d===i).length===2).length}
+const value=t=>t.cost+(lot(t)?.level?100:0);
+function wealth(p){return p.cash+owned(p).reduce((s,t)=>s+value(t),0)+pairs(p)*200+[0,100,180][p.car]}
+function rent(t){
+ const l=lot(t),p=g.players[l.owner];
+ return (t.cost/4)*(owned(p).filter(x=>x.d===t.d).length===2?2:1)+[0,45,95][l.level]
+}
+const money=n=>'$'+n.toLocaleString('en-US'),die=()=>1+Math.floor(Math.random()*6),pick=a=>a[Math.floor(Math.random()*a.length)];
+function pay(p,n,to){let paid=Math.min(n,p.cash);p.cash-=paid;if(to)to.cash+=paid;return money(paid)}
+function heat(p,n){
+ p.stars=Math.max(0,p.stars+n);
+ if(p.stars<5)return '';
+ p.jail=true;p.pos=7;p.stars=1;p.busts++;
+ let fine=pay(p,150);
+ let front=owned(p).find(t=>lot(t).level===2);
+ if(front)lot(front).level=0;
+ return ' Busted! Paid '+fine+'. '+(front?'One front closed. ':'')+'Bail next turn.'
+}
+function btn(text,fn,cls='',disabled=false){
+ const i=actions.push(fn)-1;
+ return '<button class="'+cls+'" data-action="'+i+'" '+(disabled?'disabled':'')+'>'+text+'</button>'
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(b&&!b.disabled){const fn=actions[b.dataset.action];if(fn)fn();return}
+ const t=e.target.closest('.tile');if(t&&g&&$('aside .player')&&g.phase==='ready'&&!$('.paper'))inspect(tiles[t.dataset.id])
+});
+function track(){
+ board.querySelectorAll('.tile').forEach(e=>e.remove());
+ for(const t of tiles){
+  const here=g?g.players.filter(p=>p.pos===t.id):[],active=g&&me().pos===t.id;
+  const e=document.createElement('div');e.dataset.id=t.id;
+  e.className='tile '+(t.type||'')+' '+(t.type==='corner'?'':t.side)+(active?' active':'')+(here.length?' occupied':'');
+  e.style.gridArea=t.r+' / '+t.c;
+  const owner=g&&lot(t);
+  e.innerHTML=(t.price?'<div class="band '+(owner?'owned':'')+'">'+t.code+(owner?' · '+(owner.owner+1):'')+'</div>':'<b>'+marks[t.name.split('\n')[0]]+'</b>')+
+  '<div class="name">'+t.name.replace('\n','<br>')+'</div>'+(t.price?'<div class="price">'+t.price+'</div>':'')+
+  (here.length?'<div class="token-row">'+here.map(p=>p.id+1).join('·')+'</div>':'');
+  board.appendChild(e)
+ }
+}
+const row=(a,b)=>'<div class="row"><span>'+a+'</span><span>'+b+'</span></div>';
+const pair=(a,b)=>'<div class="pair">'+a+b+'</div>';
+function card(tag,title,body,buttons=''){
+ hub.innerHTML='<div class="paper"><small>'+tag+'</small><h2>'+title+'</h2><div>'+body+'</div><div class="choices">'+buttons+'</div></div>'
+}
+const back=()=>btn('Back',play), text=s=>'<p>'+s+'</p>';
+function setup(){
+ actions=[];hub.innerHTML=logo;track();
+ $('aside').innerHTML='<header>AMUSLATE · AFTER DARK <span>18+</span></header><div class="headline">New game</div><small>PASS & PLAY</small><div style="display:flex;gap:5px">'+[2,3,4].map(n=>btn(n+' players',()=>{count=n;setup()},count===n?'chosen':'')).join('')+'</div><small>GAME MODE</small><div class="pair">'+modes.map((m,i)=>btn(m,()=>{mode=i;setup()},i===mode?'chosen':'')).join('')+'</div><p style="height:62px">'+objective(mode,limit())+'</p>'+btn('Start game',start,'ink primary')+(g?btn('Resume',play):'')
+}
+function play(){
+ save();actions=[];hub.innerHTML=logo;track();
+ const p=me(),ready=g.phase==='ready',done=g.phase==='done',over=g.phase==='over';
+ const main=ready?btn('Roll dice',roll,'ink primary'):done?btn('End turn',next,'ink primary'):over?btn('Play again',()=>{count=g.players.length;mode=g.mode;start()},'ink primary'):btn('Show decision',play,'ink primary');
+ $('aside').innerHTML='<header>'+modes[g.mode]+'<span>Round '+g.round+(g.limit?' / '+g.limit:'')+'</span></header>'+
+ '<div class="player">'+row((p.id+1)+' · '+p.name,money(p.cash))+'</div>'+
+ '<div class="label">'+row('WANTED','<span class="stars">'+'★'.repeat(p.stars)+'☆'.repeat(5-p.stars)+'</span>')+row(cars[p.car],owned(p).length+' deeds · '+pairs(p)+' pairs')+'</div>'+
+ '<div class="box"><small>'+row('POSITION','ROLL '+g.roll)+'</small><strong>'+tiles[p.pos].title+'</strong><div class="tiny">'+(ready?(g.used?'Side action used. Roll to move.':'One optional side action before rolling.'):done?'Pass after ending your turn.':over?'Final edition':'Resolve the center panel.')+'</div></div>'+
+ main+'<div class="pair">'+btn('Phone',phone,'',!ready||g.used)+btn('Garage',garage,'',!ready||g.used)+btn('Empire',()=>empire(0),'',!ready)+btn('Menu',menu)+'</div><small>'+row(saving?'LOCAL · AUTO-SAVE':'SESSION ONLY',btn('Standings',standings))+'</small>';
+ if(g.phase==='pursuit')pursuit();
+ if(g.phase==='auction')auction();
+ if(g.phase==='split')split();
+ if(g.phase==='landing')landing();
+ if(g.phase==='move')moveChoice();
+ if(g.phase==='partner')partner();
+ if(g.phase==='bail')bail();
+ if(g.phase==='offer')offer();
+ if(g.phase==='done')card('TURN REPORT',g.title,text(g.msg),(g.round===g.limit&&g.i===g.players.length-1?'':text('Next up · '+g.players[(g.i+1)%g.players.length].name)));
+ if(g.phase==='over')results()
+}
+function finish(title,msg,n=0){
+ g.msg=msg+heat(me(),n);g.title=me().jail?'Busted!':title;g.phase='done';play()
+}
+function side(title,msg,n=0){
+ g.used=true;finish(title,msg,n);
+ if(!me().jail){g.phase='ready';play();card('SIDE ACTION',title,text(msg),btn('Continue',play,'ink'))}
+}
+function next(){
+ if(g.phase!=='done')return;
+ if(g.i===g.players.length-1){
+  if(g.round===g.limit||(g.mode===2&&g.players.some(p=>pairs(p)>=3))){g.phase='over';return play()}
+  g.round++
+ }
+ g.i=(g.i+1)%g.players.length;g.used=false;g.roll='—';
+ g.phase=me().jail?'bail':'ready';play()
+}
+function bail(){
+ const p=me();card('COUNTY JAIL','Morning, sunshine.',text('Your cellmate snores through his ass. Bail costs $100 or sit out this turn.'),
+ btn('Pay $100 & play',()=>{p.cash-=100;p.jail=false;g.phase='ready';play()},'ink',p.cash<100)+btn('Sit out',()=>{p.jail=false;finish('Released','Back on the streets next turn.')}))
+}
+function roll(){
+ const a=die(),b=die();g.roll=a+' + '+b;g.steps=a+b;
+ if(me().stars>=3&&a===b){g.phase='pursuit';play()}else drive()
+}
+function moveChoice(){
+ const n=g.steps,p=me(),alt=n+(p.car===1?1:2);
+ const go=k=>btn(k+' · '+tiles[(p.pos+k)%28].title,()=>move(k));
+ card('GARAGE',cars[p.car],text('Choose your destination.'),go(n)+go(alt))
+}
+function move(n){
+ const p=me();g.lap=p.pos+n>=28;p.pos=(p.pos+n)%28;
+ if(g.lap)p.cash+=200;
+ g.event=Math.floor(Math.random()*4);g.phase='landing';play()
+}
+
+function landing(){
+ const p=me(),t=tiles[p.pos],l=lot(t),i=g.event;
+ const show=(title,msg,buttons)=>card(g.lap?'PAYDAY +$200':'STREET REPORT',title,text(msg),buttons);
+ const ok=(title,msg,n=0)=>show(title,msg,btn('Continue',()=>finish(title,msg,n),'ink'));
+ if(t.price){
+  const tag=t.code+' · '+districts[t.d];
+  if(!l)return show(t.title,tag+'<br>Base rent '+money(t.cost/4)+'. A pair doubles base rent.',
+   btn('Buy · '+t.price,()=>{p.cash-=t.cost;g.lots[t.id]={owner:p.id,level:0};finish('Deed signed',t.title+' is yours. '+(pairsFor(t)?'District complete!':'Paid '+t.price+'.'))},'ink',p.cash<t.cost)+
+   btn('Rob · 50% for $140 · +2 ★',()=>{let win=die()>3;if(win)p.cash+=140;finish('Stickup',win?'You made $140.':'Empty till. Lost '+pay(p,60)+' and your dignity.',2)})+
+   btn(g.mode===1?'Send to auction':'Walk away',passDeed));
+  if(l.owner===p.id)return show(t.title,'Your business pays a dividend of '+money(rent(t))+'.'+(l.level===2?' Front attracts +1 ★.':''),btn('Collect',()=>{p.cash+=rent(t);finish('Payday','Collected '+money(rent(t))+'.',l.level===2?1:0)},'ink'));
+  const other=g.players[l.owner],r=rent(t),price=value(t)*1.5;
+  return show(t.title,other.name+' owns this spot. A failed shakedown costs double rent.',
+   btn('Pay rent · '+money(r),()=>finish('Rent paid',other.name+' collected '+pay(p,r,other)+'.'),'ink')+
+   btn('Shakedown · 50% · +2 ★',()=>{const win=die()>3;finish('Shakedown',win?'Took '+pay(other,r,p)+' from '+other.name+'.':'Paid '+pay(p,2*r,other)+' to '+other.name+'.',2)})+
+   btn('Offer '+money(price)+' to buy',()=>{g.phase='offer';play()},'',p.cash<price)+
+   btn('Hostile takeover',()=>card('DIRTY DEALS',t.title,text('Roll 5+ to force a sale for '+money(value(t))+'. Otherwise pay double rent. Either way, gain 3 stars.'),
+    btn('Attempt takeover',()=>{if(die()>=5){pay(p,value(t),other);l.owner=p.id;finish('Takeover',t.title+' is yours.',3)}else finish('Deal failed','Paid '+pay(p,2*r,other)+' to '+other.name+'.',3)},'ink')+back()),'',p.cash<value(t)))
+ }
+ if(t.name==='HUSTLE')return show('Hustle',[
+ 'A suitcase full of cash. The initials on it aren’t yours.',
+ 'Your laundromat cleared $180. Still no sign of a washing machine.',
+ 'The mayor needs a date for a charity gala. His wife needs an alibi.',
+ 'An influencer wants to pay in exposure. You found his wallet.'
+ ][i],btn('Keep it clean · +$60',()=>{p.cash+=60;finish('Clean money','Pocketed $60.')} ,'ink')+btn('Take $180 · +2 ★',()=>{p.cash+=180;finish('Dirty money','Pocketed $180.',2)}));
+ if(t.name==='SCANDAL'){
+  const cost=60+p.stars*20;
+  return show('Scandal',[
+   'Your accountant has found religion. And the district attorney.',
+   'Your butt dial lasted 42 minutes. The police made a podcast.',
+   'Your casino’s grand opening ended with a clogged toilet and a very expensive magician.',
+   'Your “silent partner” just bought a bloody megaphone.'
+  ][i],btn('Bury it · '+money(cost),()=>finish('Story buried','Paid '+pay(p,cost)+'.'),'ink',p.cash<cost)+btn('Make headlines · +2 ★',()=>finish('Front page','At least they spelled your name right.',2)))
+ }
+ if(t.id===21)return show('Busted!','Citywide raid. Pay up to $150 and face bail next turn.',btn('Go to the Cooler',()=>finish('Arrest','Caught in the raid.',5),'ink'));
+ if(t.id===18)return show('Bribe cop','Apparently the police charity accepts unmarked bills.',btn('Pay $50 · −2 ★',()=>{p.cash-=50;finish('Donation','Receipt mysteriously unavailable.',-2)},'ink',p.cash<50||!p.stars)+btn('Decline',()=>finish('Passed','Kept your cash.')));
+ if(t.id===4)return show('Payoff tax','The city fixed a pothole. It was the wrong one.',btn('Pay up to $75',()=>finish('Tax paid','Paid '+pay(p,75)+'.'),'ink'));
+ if(t.id===14)return ok('Safe House','Lose up to three wanted stars.',-3);
+ if(t.id===7)return ok('Just visiting','Nobody here remembers your name. Lose one star.',-1);
+ ok('The Docks','You made the lap. Payday is already in your wallet.')
+}
+function offer(){
+ const p=me(),t=tiles[p.pos],l=lot(t),seller=g.players[l.owner],cost=value(t)*1.5;
+ card('PASS TO '+seller.name,t.title,text(p.name+' offers '+money(cost)+'. Decline to collect rent instead.'),
+ btn('Sell for '+money(cost),()=>{pay(p,cost,seller);l.owner=p.id;finish('Deal signed',p.name+' bought '+t.title+'.')},'ink')+
+ btn('Decline',()=>finish('No deal',seller.name+' collected '+pay(p,rent(t),seller)+' rent.')))
+}
+function pairsFor(t){return deeds.every(x=>x.d!==t.d||lot(x)?.owner===lot(t)?.owner)}
+function inspect(t){
+ const l=lot(t),p=me(),mine=l&&l.owner===p.id;
+ let msg=t.price?t.code+' · '+districts[t.d]+' · '+t.price+'<br>'+(l?g.players[l.owner].name+' · '+['Basic','Legit','Front'][l.level]+' · Rent '+money(rent(t)):'Unowned · Base rent '+money(t.cost/4)):'Special space';
+ let buttons='';
+ if(mine&&!g.used){
+  if(!l.level){
+   function upgrade(v){l.level=v;p.cash-=100;side('Upgraded',t.title+' now earns '+money(rent(t))+' per visit.',v===2?2:0)}
+   buttons=btn('Legit $100 · +$45 rent',()=>upgrade(1),'',p.cash<100)+btn('Front $100 · +$95 · +2 ★',()=>upgrade(2),'',p.cash<100)
+  }
+  buttons+=btn('Sell for '+money(value(t)*.75),()=>{const cash=value(t)*.75;p.cash+=cash;delete g.lots[t.id];side('Sold',t.title+' sold for '+money(cash)+'.')})
+ }
+ card('PROPERTY FILE',t.title,text(msg),buttons+back())
+}
+function empire(i){
+ const a=owned(me());
+ if(!a.length)return card('EMPIRE','No deeds yet',text('Buy a business when you land on it. Match two letters to double base rent.'),back());
+ card('EMPIRE',money(wealth(me()))+' net worth',text('Select a deed to manage it.'),a.slice(i,i+2).map(t=>btn(t.title+' · '+money(rent(t))+' rent',()=>inspect(t))).join('')+(a.length>2?btn('More deeds',()=>empire(i+2>=a.length?0:i+2)):'')+back())
+}
+function garage(){
+ const p=me();
+ function buy(n,c){p.car=n;p.cash-=c;side('Keys collected','You now drive the '+cars[n]+'.')}
+ card('GARAGE',cars[p.car],text('Replace your ride. Choose normal movement or extra spaces after each roll.'),
+ btn('Motorbike · +1 · $150',()=>buy(1,150),'',p.cash<150||p.car===1)+btn('V8 Coupe · +2 · $250',()=>buy(2,250),'',p.cash<250||p.car===2)+back())
+}
+function phone(){
+ card('CONTACTS','Burner phone',text('One side action per turn.'),pair(btn('Missions',missions),btn('Rivals',rivals))+
+ btn('Lawyer · $80 · −2 ★',()=>{me().cash-=80;side('Case closed','He billed you for reading this.',-2)},'',me().cash<80||!me().stars)+
+ btn('Lay low · skip roll · −3 ★',()=>finish('Off the grid','A quiet night in.',-3),'',!me().stars)+back())
+}
+function missions(){
+ card('SIDE JOBS','Pick a score',text('Roll one die. Failed race or bank job costs up to $80. Casino pays +$250 on 6.'),
+ btn('Street race · 3+ · $100 · +1 ★',()=>job(3,100,1))+
+ btn('Bank heist · 5+ · $350 · +3 ★',()=>job(5,350,3))+
+ btn('Joint heist · invite a rival',()=>choose('Invite',p=>{g.other=p.id;g.phase='partner';play()}))+pair(btn('Casino · $50',()=>{const d=die();me().cash+=d===6?250:-50;side('Rolled '+d,d===6?'Jackpot! You won $250.':'Lost $50. The house sends its regards.')},'',me().cash<50),back()))
+}
+function job(target,cash,n){
+ const d=die(),win=d>=target;if(win)me().cash+=cash;
+ side('Rolled '+d,win?'Made '+money(cash)+'.':'Lost '+pay(me(),80)+'. Your getaway driver had to stop for a piss.',n)
+}
+function choose(label,fn){
+ card('CONTACTS',label,text('Select another player.'),g.players.filter(p=>p!==me()).map(p=>btn(p.name,()=>fn(p))).join('')+back())
+}
+function partner(){
+ const q=g.players[g.other],p=me();
+ card('PASS TO '+q.name,'Joint heist',text(p.name+' wants you in. Roll 3+ for $360. Your partner decides the split. Both gain at least one star.'),
+ btn('Accept & roll',()=>{const d=die();if(d>=3){g.phase='split';return play()}const news=heat(q,1);side('Rolled '+d,'Empty vault.'+(news?' '+q.name+news:'')+' Return to '+p.name+'.',1)},'ink',q.jail)+btn('Decline',()=>side('No deal','Return to '+p.name+'.')))
+}
+function rivals(){
+ choose('Dirty deals',q=>{
+  const t=owned(q).find(t=>lot(t).level);
+  card('RIVAL',q.name,text('Each attempt adds 1 ★ to you. Theft and sabotage succeed on 4+.'),
+   btn('Steal '+cars[q.car]+' · swap',()=>{let win=die()>=4;if(win)[q.car,me().car]=[me().car,q.car];side('Car theft',win?'Swapped rides.':'You stole a steering wheel.',1)},'',q.car===0||q.car===me().car)+
+   btn(t?'Sabotage '+t.title:'No upgrades to hit',()=>{let win=die()>=4;if(win)lot(t).level=0;side('Sabotage',win?'Upgrade removed.':'Security caught you.',1)},'',!t)+
+   btn('Tip off police · $100 · +2 ★ to rival',()=>{me().cash-=100;side('Anonymous tip',q.name+' gained two stars.'+heat(q,2),1)},'',me().cash<100||q.jail)+back())
+ })
+}
+function passDeed(){
+ if(g.mode!==1)return finish('Passed','The deed stays on the market.');
+ g.auction={price:0,bidder:-1,turn:1};g.phase='auction';play()
+}
+function auction(){
+ const a=g.auction,t=tiles[me().pos],bidder=g.players[(g.i+a.turn)%g.players.length];
+ const nextBid=a.price?a.price+20:t.cost/2;
+ function advance(bid){
+  if(bid){a.price=nextBid;a.bidder=bidder.id}
+  if(++a.turn<g.players.length)return play();
+  const winner=g.players[a.bidder];
+  if(!winner)return finish('No bids','The property stays on the market.');
+  winner.cash-=a.price;g.lots[t.id]={owner:winner.id,level:0};
+  finish('Sold at auction',winner.name+' won '+t.title+' for '+money(a.price)+'.')
+ }
+ card('PASS TO '+bidder.name,t.title,text('One bid per rival. You have '+money(bidder.cash)+'. '+(a.price?g.players[a.bidder].name+' leads at '+money(a.price)+'.':'Opening at half price.')),btn('Bid '+money(nextBid),()=>advance(true),'ink',bidder.cash<nextBid)+btn('Pass',()=>advance(false)))
+}
+function split(){
+ const p=me(),q=g.players[g.other];
+ function payout(double){
+  p.cash+=double?360:180;q.cash+=double?0:180;
+  const news=heat(q,1);
+  side(double?'Double-cross':'Partners in crime',(double?'You kept $360. '+q.name+' got the finger.':'Both got $180.')+(news?' '+q.name+news:''),double?3:1)
+ }
+ card('RETURN TO '+p.name,'Heist successful',text('The vault paid $360. '+q.name+' expects half and gains one star either way.'),btn('Split evenly · +1 ★',()=>payout(false),'ink')+btn('Keep it all · +3 ★',()=>payout(true)))
+}
+function pursuit(){
+ const p=me();
+ card('POLICE DISPATCH','Blue lights',text('Three or more stars drew a patrol. Pay $100 to lose one star and move, or roll 3+ to escape. Fail and go to jail.'),
+ btn('Pay $100 · move',()=>{p.cash-=100;p.stars--;drive()},'ink',p.cash<100)+btn('Try to escape',()=>{if(die()>=3)drive();else finish('Pursuit','The patrol caught you.',5)}))
+}
+function drive(){
+ if(me().car){g.phase='move';play()}else move(g.steps)
+}
+
+function ranking(){
+ const score=p=>g.mode===0?p.cash:g.mode===2?pairs(p):wealth(p);
+ return g.players.map(p=>({p,v:score(p)})).sort((a,b)=>b.v-a.v||wealth(b.p)-wealth(a.p)||a.p.stars-b.p.stars)
+}
+function table(){
+ return '<div class="ledger">'+ranking().map(({p,v})=>row((p.id+1)+' · '+p.name,g.mode===2?v+' pairs · '+money(wealth(p)):money(v))).join('')+'</div>'
+}
+function standings(){
+ card(['CASH','NET WORTH','DISTRICTS','NET WORTH'][g.mode],'Standings',table(),back())
+}
+function results(){
+ const [a,b]=ranking(),tie=a.v===b.v&&wealth(a.p)===wealth(b.p)&&a.p.stars===b.p.stars;
+ card('THE SIN CITY TIMES',tie?'Shared crown':a.p.name+' takes the city',table()+'<div class="note">'+(g.players.some(p=>p.busts)?'Police overtime budget blown.':'Police deny sleeping on the job.')+'</div>')
+}
+function menu(){
+ card('GAME MENU',modes[g.mode],text(objective(g.mode,g.limit)),
+ pair(btn('Rules',()=>rules(0)),btn('New game',()=>confirmNew()))+
+ (g.mode===3&&['ready','done'].includes(g.phase)?btn('Finish free roam',()=>card('FINAL EDITION','End match?',text('Rank everyone by net worth now.'),btn('Publish results',()=>{g.phase='over';play()})+back())):'')+back())
+}
+function confirmNew(){
+ card('NEW GAME','Replace this match?',text('Your current save will be replaced when you start a new match.'),btn('Game setup',()=>{count=g.players.length;mode=g.mode;setup()})+back())
+}
+function rules(i){
+ const pages=[
+ ['Your turn','Roll two dice clockwise. Passing the Docks pays $200. Before rolling you may use one Phone, Garage or Empire action. End turn and hand the game to the next player.'],
+ ['Reading the board','Number chips show players. Black tiles mark the active player. Band letters identify pairs. A black band shows the owner after the letter. Tap a deed before rolling for details.'],
+ ['Business','Pair both deeds to double base rent. Upgrade for $100 or sell for 75% of invested value. Fronts pay more but attract police. Land on your own deed for a dividend.'],
+ ['Wanted','Doubles at 3+ stars trigger pursuit. At five, lose up to $150 and one front upgrade. Reset to one star. Pay bail or sit out. Phone helps you cool off.'],
+ ['Cash flow','Passing the Docks earns $200. Forced payments stop at zero cash. In Classic, passing on a purchase starts a single round of bids from rivals.'],
+ ['Scoring',objective(g.mode,g.limit)+' Wealth includes cash, deeds, upgrades, $200 per pair and $100 or $180 for vehicles. Ties use wealth, then fewer stars.']
+ ];
+ card('RULES · '+(i+1)+' / '+pages.length,pages[i][0],text(pages[i][1]),pair(back(),btn('Next',()=>rules((i+1)%pages.length),'ink')))
+}
+if(g)play();else setup()
+</script>
+</body>
+</html>
