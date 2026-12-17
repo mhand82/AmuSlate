@@ -15,7 +15,7 @@ async function serve(req,env) {
   const assertion = req.headers.get('Cf-Access-Jwt-Assertion') || cookie(req,'CF_Authorization');
   if (!assertion) return message('Open the private Amuslate beta link to verify your email.',403);
   const check = data => fetch(backend+'/functions/v1/beta-entry',{
-    method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
+    method:'POST',redirect:'manual',signal:AbortSignal.timeout(15000),
     headers:{'Content-Type':'application/json','x-beta-assertion':assertion},body:JSON.stringify(data)
   });
   if (path==='/entry') {
@@ -28,6 +28,7 @@ async function serve(req,env) {
     if (!['status','create','verify'].includes(action)) return message(null,400);
     if (action==='verify' && !access) return message(null,401);
     const response=await check({action,access,password});
+    if (response.status>=300 && response.status<400) return message(null,502);
     if (!response.ok) return message(null,response.status);
     const data=await response.json();
     if (action==='verify') return data.state==='ready' ? message(null,204,setCookie(access,3600)) : message(null,403);
