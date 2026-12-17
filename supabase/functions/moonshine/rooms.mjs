@@ -18,7 +18,7 @@ export async function exchange(body,db){
   const {state,version,seat:i}=row
   if(op==='join'){
    if(i>=0)return seat(i)
-   state.g=configure(fresh(['Kevin Trotter','Dean Trotter'],1,[0,0],state.region,state.distance))
+   state.g=configure(fresh(['Bootlegger','Revenuer'],1,[0,0],state.region,state.distance))
    state.revs=[1,1]
    if(await db(code,'save',version,state))return seat(1)
    continue

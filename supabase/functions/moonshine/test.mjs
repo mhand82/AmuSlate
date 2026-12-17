@@ -29,6 +29,8 @@ test('two accounts, simultaneous orders, seat recovery, stale input and private 
  const move=(room,rev,o)=>exchange({...room,op:'act',rev,o},db(room.i))
  await Promise.all([move(a,1,[1,1,0,0]),move(b,1,[0,0,2,0])])
  let prev=await poll(a)
+ assert.deepEqual(prev.v.names,['Bootlegger','Revenuer'])
+ assert.match(prev.v.world.paper.at(-1).body,/Kevin Trotter.*Dean Trotter/)
  await move(a,1,[1,1,0,0])
  assert.deepEqual(await poll(a),prev)
  for(let k=0;k<20;k++){
@@ -45,10 +47,10 @@ test('two accounts, simultaneous orders, seat recovery, stale input and private 
    assert.equal(next.v.orders,undefined)
    assert.equal(next.v.world.records.length,0)
    await move(b,next.rev,1)
-   assert.equal((await poll(a)).v.world.records[0].first,'Kevin stayed')
+   assert.equal((await poll(a)).v.world.records[0].first,'Stayed to help')
    return
   }
   await move([a,b][i],rev,v.event.key==='checkpoint'&&i?3:v.event.opts.findIndex(x=>!x[2]))
  }
- assert.fail('family event missing')
+ assert.fail('shared event missing')
 })
