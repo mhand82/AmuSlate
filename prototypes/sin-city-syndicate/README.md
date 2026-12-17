@@ -4,7 +4,7 @@ Open Game.html in Chrome or Edge. The game works offline. Use the same browser a
 
 ## First match
 
-Pick Classic Syndicate for the full property game. Pass one screen between two to four people. Players are numbered in turn order. The black tile marks the current player, numbered chips mark occupants and a letter with a number shows a district and its owner.
+Pick Classic Syndicate for the full property game. Pass one screen between two to four people. Tap the piece beside each player number during setup to choose a unique alias. The black tile marks the current player. The strip under the skyline shows each piece, player number and cash. Matching patterns and letters identify districts. P1 through P4 indicate owners. Storefronts mark legitimate upgrades and masks indicate fronts. Tap a business before rolling for its property file.
 
 Before rolling, take up to one side action. Use Phone to start a job or target a rival, Garage to change your movement options, or Empire to improve or sell a business. You can also tap a deed directly. Roll, resolve the center panel, then end the turn. During deals, pass the screen to whoever is named above the decision.
 
@@ -23,4 +23,5 @@ Net worth includes cash, purchase prices, $100 per upgrade, $200 per complete di
 
 This standalone browser game uses a fixed 800 × 480 layout that scales down for smaller windows. It does not connect to console profiles, hardware or online services. The adult label is advisory.
 
-Game.html is the only file required to play. Match.png shows a staged four-player turn. For development, test.cjs uses Node, Playwright and installed Chrome. Run node test.cjs with Playwright available. It regenerates Match.png and Final.png, checks forced scenarios and simulates 12 matches using a temporary browser profile.
+Game.html is the only file required to play. Match.png shows a staged four-player turn. For development, test.cjs uses Node, Playwright and installed Chrome. Run node test.cjs with Playwright available. It regenerates the board, alias, business file, event and results screenshots, checks forced scenarios and simulates 12 matches using a temporary browser profile.
+

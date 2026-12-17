@@ -49,7 +49,7 @@
   .top .name,.bottom .name {letter-spacing:-.45px}
   .token-row {font:bold 11px/13px Arial;background:white;color:black;padding:0 4px}
   .center {border:2px solid;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#ccc}
-  .center svg {width:100%;display:block}
+  .center>svg {width:100%;display:block}
   h1 {background:black;color:white;width:100%;text-align:center;font:900 52px/.95 'Arial Black',Arial;letter-spacing:-2px;padding:10px 0}
   h1 span {display:block;font:bold 21px/1.4 Arial;letter-spacing:7px;padding-left:7px}
   .motto {width:100%;text-align:center;font:italic bold 17px Georgia;padding:12px 0;border-bottom:4px double}
@@ -110,7 +110,66 @@
   .tiny {font-size:14px}
   body {overflow:hidden}
   main {transform-origin:center}
-  </style>
+  .center>svg{width:100%}
+.center:has(.crew)>svg{height:137px}
+.center:has(.crew) h1{font-size:45px;padding:6px 0;line-height:1}
+.center:has(.crew) h1 span{font-size:18px}
+.center:has(.crew) .motto{padding:5px 0;font-size:15px}
+.crew{display:flex;width:100%;background:white;text-align:center;font:bold 14px Arial}
+.crew>div{padding:4px 0;flex:1}
+.crew>div+div{border-left:1px solid black}
+.crew svg,.player svg,button svg,.meterline svg{vertical-align:middle}
+.piece,.meterline,.hand{display:flex;align-items:center;justify-content:center;gap:5px}
+.piece{font-size:14px}
+.ink,.chosen,.active{--cut:black}
+.tile{padding:0!important;gap:2px}
+.tile .band{position:static;display:flex;justify-content:space-between;align-items:center;writing-mode:horizontal-tb;width:100%;height:13px;border-bottom:1px solid black;flex:none}
+.tile .band em{font:bold 11px/12px Arial;background:white;color:black;min-width:12px}
+.tile .band .boss{background:black;color:white;min-width:17px}
+.tile.active .band .boss{outline:1px solid white}
+.tile .name{font-size:11px;line-height:12px;letter-spacing:-.35px}
+.tile .site{display:flex;gap:1px;align-items:center;justify-content:center;font:bold 12px Arial}
+.tile:has(.band){gap:0}
+.tile:has(.band) .name{margin-top:auto}
+.tile .site{margin-bottom:auto}
+.tile.left .name,.tile.right .name{white-space:nowrap}
+.tile .band.z0,.z0{background:repeating-linear-gradient(135deg,black 0 2px,white 2px 6px)}
+.tile .band.z1,.z1{background:#666}
+.tile .band.z2,.z2{background:repeating-linear-gradient(90deg,black 0 2px,white 2px 6px)}
+.tile .band.z3,.z3{background:radial-gradient(black 1.5px,white 2px) 0 0/6px 6px}
+.tile .band.z4,.z4{background:conic-gradient(black 25%,white 0 50%,black 0 75%,white 0) 0 0/8px 8px}
+.tile .band.z5,.z5{background:repeating-linear-gradient(0deg,black 0 2px,white 2px 4px)}
+.tile .band.z6,.z6{background:black}
+.pawns{display:flex;align-items:center;justify-content:center}
+.cluster{display:grid;grid-template-columns:repeat(2,16px)}
+.tile.corner .name{font:900 12px/13px Arial;letter-spacing:0}
+.ink.primary{font:900 21px Arial;text-transform:uppercase;letter-spacing:2px}
+header{height:32px}
+.player{font-size:22px}
+.box{padding:6px 0}
+.meterline{font-size:14px}
+.paper.file{padding:8px;gap:6px}
+.dossier{border:3px double;padding:5px 7px}
+.dossier .row{font:bold 13px/18px Arial;border-bottom:1px dotted #666}
+.dossier h2{font:900 22px Arial;letter-spacing:-.6px;margin:2px 0}
+.dossier .pattern{height:9px;border:1px solid}
+.dossier .kicker{font:bold 11px/17px Arial;letter-spacing:1px;text-transform:uppercase}
+.dossier .stamp{background:black;color:white;font:bold 12px/18px Arial}
+.paper.deal{border:5px double;padding:9px;gap:6px}
+.deal h2{font:900 26px Arial;letter-spacing:1px;text-transform:uppercase}
+.deal p{font:italic 17px/1.18 Georgia}
+.deal small{background:black;color:white;border:0}
+.deal svg{margin:0 auto}
+.tile.corner .name{width:100%;font-size:11px;line-height:13px}
+.dossier .row{font-size:14px}
+.file .pair button{padding:0 2px;font-size:14px}
+.tile:not(.active) .pawns:not(.cluster){background:black;color:white;--cut:black;border-radius:6px}
+.tile:not(.active) .pawns.cluster{background:black;color:white;--cut:black;border-radius:3px}
+.tile.active .pawns{background:white;color:black;--cut:white;border-radius:5px}
+.tile .pawns{line-height:0}
+.tile:has(.pawns) .name{margin-bottom:1px}
+.tile:has(.pawns):not(:has(.band)){gap:4px}
+</style>
 </head>
 <body>
 <main class="eink-frame">
@@ -173,13 +232,56 @@
     tile.c=[k+1,8,8-k,1][side];
     tile.side=['top','right','bottom','left'][side];
   });
-  const marks = {HUSTLE:'$', SCANDAL:'!', PAYOFF:'%', BRIBE:'$', START:'→', COOLER:'▥', SAFE:'⌂', 'BUSTED!':'✕'};
+// Original ink silhouettes. Knockouts follow the paper on inverted tiles.
+const faces={
+ Knuckles:'<path d="M1 10Q0 4 6 4q3-4 8-1 5-3 9 0 9-1 8 8l-2 9-4 2-4-4H11l-4 4-4-2Z"/><path fill="none" stroke="currentColor" stroke-width="3" d="M6 17q10 20 20 0"/><g fill="var(--cut,white)"><circle cx="5.5" cy="10" r="2.5"/><circle cx="12.5" cy="8" r="2.5"/><circle cx="19.5" cy="8" r="2.5"/><circle cx="26.5" cy="10" r="2.5"/></g>',
+ Martini:'<path d="M1 6h30L18 20v7h7v3H7v-3h7v-7z"/><path fill="var(--cut,white)" d="M7 8h18l-3 3H10z"/><path stroke="currentColor" stroke-width="2" d="M26 1L14 14"/><circle cx="20" cy="9" r="3"/>',
+ Fedora:'<path d="M5 18L8 7Q9 2 17 6Q25 2 26 9L28 18Q15 23 5 18M1 18Q16 25 31 17L32 22Q15 30 0 22Z"/><path fill="var(--cut,white)" d="M7 14q9 3 19-1l1 3Q16 20 7 17Z"/>',
+ Dice:'<rect x="3" y="3" width="26" height="26" rx="5" transform="rotate(12 16 16)"/><g fill="var(--cut,white)"><circle cx="11" cy="8" r="2.4"/><circle cx="24" cy="11" r="2.4"/><circle cx="16" cy="16" r="2.4"/><circle cx="8" cy="21" r="2.4"/><circle cx="21" cy="24" r="2.4"/></g>',
+ Cigar:'<path d="M1 22L24 9l5 9L6 31zm25-14 2-1 4 9-2 1z"/><path stroke="var(--cut,white)" stroke-width="3" d="M9 17l5 9"/><path fill="none" stroke="currentColor" stroke-width="2" d="M24 6Q20 1 14 5T5 2"/>',
+ Lipstick:'<path d="M11 14V6l10-5v13zm-2 2h14v4H9zm-2 6h18v9H7Z"/><path stroke="var(--cut,white)" stroke-width="2" d="M14 8v5"/>',
+ Briefcase:'<path d="M9 10V4h14v6h-3V7h-8v3z"/><rect x="1" y="9" width="30" height="18" rx="3"/><path stroke="var(--cut,white)" stroke-width="2" d="M1 16h30M9 14v6m14-6v6"/>',
+ Cuffs:'<g stroke="currentColor" stroke-width="4" fill="none"><circle cx="9" cy="21" r="7"/><circle cx="23" cy="10" r="7"/><path d="M6 14Q5 6 16 7"/></g><path d="M4 10l8-1v6H5zm10-6h6v9h-6z"/>',
+ Docks:'<path d="M2 15L16 10l14 5-6 10-8-3-8 3zm4-4V5h8V1h4v4h8v6L16 8zM0 27l8-2 8 2 8-2 8 2v4l-8-2-8 2-8-2-8 2Z"/><path stroke="var(--cut,white)" stroke-width="2" d="M16 14v6"/>',
+ Cooler:'<path d="M1 2h30v4H1zm0 24h30v4H1zM4 6h3v20H4zm7 0h3v20h-3zm7 0h3v20h-3zm7 0h3v20h-3z"/><path d="M0 12h10v9H0zm22 0h10v9H22z"/>',
+ Safe:'<path d="M0 15L16 1l16 14h-4v15H4V15z"/><rect x="9" y="16" width="14" height="11" fill="var(--cut,white)"/><path stroke="var(--cut,white)" stroke-width="2" fill="none" d="M12 17v-3a4 4 0 0 1 8 0v3"/><circle cx="16" cy="21" r="2"/>',
+ Busted:'<path d="M5 24L7 14a9 9 0 0 1 18 0l2 10zM2 26h28v4H2Z"/><path stroke="currentColor" stroke-width="2.5" d="M16 0v4M3 4l4 4M1 14l4 1M29 4l-4 4m6 6-4 1"/><path stroke="var(--cut,white)" stroke-width="3" d="M12 12l-2 9"/>',
+ Hustle:'<path d="M1 10l28-7 2 17-28 7zM4 29l27-7v3L5 32z"/><circle cx="16" cy="15" r="6" fill="var(--cut,white)"/><path stroke="currentColor" stroke-width="2" d="M15 12l2 6"/>',
+ Scandal:'<path d="M2 12h6L26 4v20L8 17H2zm4 7h6l3 9H9zM28 10q8 4 0 9z"/><path fill="var(--cut,white)" d="M20 9h3v9h-3z"/>',
+ Tax:'<path d="M4 2h24v28l-4-3-4 3-4-3-4 3-4-3-4 3z"/><path stroke="var(--cut,white)" stroke-width="3" d="M10 22L22 8M10 10h3m6 10h3"/>',
+ Bribe:'<path d="M16 1l6 4 8-1-2 14q-1 7-12 13Q4 25 4 18L2 4l8 1z"/><path fill="var(--cut,white)" d="M16 6l3 6h6l-5 4 2 7-6-4-6 4 2-7-5-4h6z"/>',
+ Legit:'<path d="M1 14L6 4h20l5 10v3H1zM4 19h24v11H4z"/><path stroke="var(--cut,white)" stroke-width="3" d="M10 6l-2 9m8-9v9m6-9 2 9M13 22v8"/>',
+ Front:'<path d="M1 6l15 3 15-3-3 15-8 4-4-5-4 5-8-4z"/><path fill="var(--cut,white)" d="M6 12l8 3-6 3zm20 0-8 3 6 3z"/>',
+ Sedan:'<path d="M1 22V14l5-2 4-6h12l5 7 4 1v8z"/><path fill="var(--cut,white)" d="M9 13l3-5h8l4 5z"/><g stroke="var(--cut,white)"><circle cx="8" cy="22" r="4"/><circle cx="24" cy="22" r="4"/></g>',
+ Motorbike:'<g fill="none" stroke="currentColor" stroke-width="3"><circle cx="7" cy="22" r="5"/><circle cx="25" cy="22" r="5"/><path d="M25 22L19 6h-5M7 22l5-9h9l-6 9H7m6-9-9-3"/></g>'
+}
+faces['V8 Coupe']=faces.Sedan+'<path d="M1 8h6v3H1zM23 8h8v3h-8z"/>'
+function icon(name,size){
+ return '<svg role="img" aria-label="'+name+'" width="'+size+'" height="'+size+'" viewBox="0 0 32 32" fill="currentColor">'+faces[name]+'</svg>'
+}
+const pieces=Object.keys(faces).slice(0,8)
+let picks=pieces.slice()
+function choosePiece(i){
+ const opts=pieces.map(n=>btn(icon(n,26)+n,()=>{
+  const prev=picks.indexOf(n);picks[prev]=picks[i];picks[i]=n;setup()
+ },'piece '+(n===picks[i]?'chosen':''),picks.slice(0,count).includes(n)&&picks[i]!==n)).join('')
+ card('PLAYER '+(i+1),'Pick your alias','', '<div class="pair">'+opts+'</div>'+btn('Cancel',setup))
+}
+function dice(n){
+ const dots=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]][n]
+ return '<svg aria-label="Die '+n+'" width="37" height="37" viewBox="0 0 48 48"><rect x="2" y="2" width="44" height="44" rx="8" fill="black"/>'+dots.map(i=>'<circle cx="'+(12+i%3*12)+'" cy="'+(12+Math.floor(i/3)*12)+'" r="4" fill="white"/>').join('')+'</svg>'
+}
+function crew(){
+ const strip=g.players.map(p=>'<div class="'+(p===me()?'ink':'')+'">'+icon(p.name,26)+' P'+(p.id+1)+'<div>'+money(p.cash)+'</div></div>').join('')
+ return logo+'<div class="crew">'+strip+'</div>'
+}
+
 
 
 const $=q=>document.querySelector(q), board=$('.board'), hub=$('.center'), logo=hub.innerHTML;
 function resize(){ $('main').style.transform='scale('+Math.min(1,innerWidth/800,innerHeight/480)+')' }
 onresize=resize;resize();
-const names=['Knuckles','Martini','Fedora','Dice'];
+
 const modes=['Quick Cash','Classic Syndicate','City Domination','Free Roam'];
 const districts=['Neon Alley','Velvet Mile','Curtain Row','Underworld','Card Row','High Rollers','Gold Coast'];
 const deeds=tiles.filter(t=>t.price);
@@ -201,7 +303,7 @@ function objective(m,n){
  'No round limit. End by agreement from Menu to compare net worth.'][m]
 }
 function start(){
- g={players:names.slice(0,count).map((name,id)=>({id,name,pos:0,cash:1500,stars:0,car:0,jail:false,busts:0})),
+ g={players:picks.slice(0,count).map((name,id)=>({id,name,pos:0,cash:1500,stars:0,car:0,jail:false,busts:0})),
  mode,limit:limit(),round:1,i:0,phase:'ready',lots:{},used:false,roll:'—',msg:'Roll or take one side action first.'};
  play()
 }
@@ -233,38 +335,60 @@ document.addEventListener('click',e=>{
  if(b&&!b.disabled){const fn=actions[b.dataset.action];if(fn)fn();return}
  const t=e.target.closest('.tile');if(t&&g&&$('aside .player')&&g.phase==='ready'&&!$('.paper'))inspect(tiles[t.dataset.id])
 });
-function track(){
- board.querySelectorAll('.tile').forEach(e=>e.remove());
+function track(live=true){
+ board.querySelectorAll('.tile').forEach(e=>e.remove())
  for(const t of tiles){
-  const here=g?g.players.filter(p=>p.pos===t.id):[],active=g&&me().pos===t.id;
-  const e=document.createElement('div');e.dataset.id=t.id;
-  e.className='tile '+(t.type||'')+' '+(t.type==='corner'?'':t.side)+(active?' active':'')+(here.length?' occupied':'');
-  e.style.gridArea=t.r+' / '+t.c;
-  const owner=g&&lot(t);
-  e.innerHTML=(t.price?'<div class="band '+(owner?'owned':'')+'">'+t.code+(owner?' · '+(owner.owner+1):'')+'</div>':'<b>'+marks[t.name.split('\n')[0]]+'</b>')+
-  '<div class="name">'+t.name.replace('\n','<br>')+'</div>'+(t.price?'<div class="price">'+t.price+'</div>':'')+
-  (here.length?'<div class="token-row">'+here.map(p=>p.id+1).join('·')+'</div>':'');
+  const here=live?g.players.filter(p=>p.pos===t.id):[],active=live&&me().pos===t.id
+  const e=document.createElement('div');e.dataset.id=t.id
+  e.className='tile '+(t.type||'')+' '+(t.type==='corner'?'':t.side)+(active?' active':'')
+  e.style.gridArea=t.r+' / '+t.c
+  const l=live&&lot(t),building=l?.level?['','Legit','Front'][l.level]:''
+  const vertical=t.side==='top'||t.side==='bottom'
+  const cluster=vertical&&here.length>2&&t.price
+  const width=t.type==='corner'?74:vertical?50:74
+  const size=cluster?16:Math.min(Math.floor((width-(building?17:0))/Math.max(1,here.length)),t.type==='corner'?25:vertical?33:25)
+  const pawns='<div class="pawns '+(cluster?'cluster':'')+'">'+here.map(p=>icon(p.name,size)).join('')+'</div>'
+  let label='<div class="name">'+t.name.replace('\n','<br>')+'</div>'
+  if(t.price){
+   const band='<div class="band z'+t.d+'"><em>'+t.code+'</em>'+(l?'<em class="boss">P'+(l.owner+1)+'</em>':'')+'</div>'
+   e.innerHTML=band+label+'<div class="site">'+(building?icon(building,16):'')+(here.length?pawns:t.price)+'</div>'
+  }else{
+   const mark=({0:'Docks',7:'Cooler',14:'Safe',21:'Busted',4:'Tax',18:'Bribe'})[t.id]||(t.name==='HUSTLE'?'Hustle':'Scandal')
+   if(t.type==='corner')label='<div class="name">'+({0:'THE<br>DOCKS',7:'THE<br>COOLER',14:'SAFE<br>HOUSE',21:'BUSTED!'})[t.id]+'</div>'
+   e.innerHTML=(here.length?pawns:icon(mark,t.type==='corner'?42:vertical?32:26))+label
+  }
+  e.title=[t.title,l?'P'+(l.owner+1):'',building,...here.map(p=>p.name)].filter(Boolean).join(' · ')
+  e.setAttribute('aria-label',e.title)
   board.appendChild(e)
  }
+}
+function dossier(t,buttons){
+ const l=lot(t),base=t.cost/4
+ const line=l?g.players[l.owner].name+' / '+['Basic','Legit','Front'][l.level]+' / Rent '+money(rent(t)):'Available · '+t.price
+ hub.innerHTML='<div class="paper file"><div class="dossier"><div class="pattern z'+t.d+'"></div><div class="kicker">Case '+t.code+'–'+String(t.id).padStart(2,'0')+' • '+districts[t.d]+'</div><h2>'+t.title+'</h2><div class="stamp">'+line+'</div>'+
+ row('Base rent / district pair',money(base)+' / '+money(base*2))+row('Legit / front bonus','+$45 / +$95')+row('Upgrade / resale','$100 / '+money((t.cost+(l?.level?100:0))*.75))+'</div><div class="choices">'+buttons+'</div></div>'
 }
 const row=(a,b)=>'<div class="row"><span>'+a+'</span><span>'+b+'</span></div>';
 const pair=(a,b)=>'<div class="pair">'+a+b+'</div>';
 function card(tag,title,body,buttons=''){
+ if(['Hustle','Scandal'].includes(title)){
+  hub.innerHTML='<div class="paper deal"><small>'+tag+'</small>'+icon(title,44)+'<h2>'+title+'</h2>'+body+'<div class="choices">'+buttons+'</div></div>';return
+ }
  hub.innerHTML='<div class="paper"><small>'+tag+'</small><h2>'+title+'</h2><div>'+body+'</div><div class="choices">'+buttons+'</div></div>'
 }
 const back=()=>btn('Back',play), text=s=>'<p>'+s+'</p>';
 function setup(){
- actions=[];hub.innerHTML=logo;track();
- $('aside').innerHTML='<header>AMUSLATE · AFTER DARK <span>18+</span></header><div class="headline">New game</div><small>PASS & PLAY</small><div style="display:flex;gap:5px">'+[2,3,4].map(n=>btn(n+' players',()=>{count=n;setup()},count===n?'chosen':'')).join('')+'</div><small>GAME MODE</small><div class="pair">'+modes.map((m,i)=>btn(m,()=>{mode=i;setup()},i===mode?'chosen':'')).join('')+'</div><p style="height:62px">'+objective(mode,limit())+'</p>'+btn('Start game',start,'ink primary')+(g?btn('Resume',play):'')
+ actions=[];hub.innerHTML=logo;track(false);
+ $('aside').innerHTML='<header>AMUSLATE · AFTER DARK <span>18+</span></header><div class="headline">New game</div><small>PASS & PLAY</small><div style="display:flex;gap:5px">'+[2,3,4].map(n=>btn(n+' players',()=>{count=n;setup()},count===n?'chosen':'')).join('')+'</div><div style="display:flex;gap:4px">'+picks.slice(0,count).map((n,i)=>btn(icon(n,27)+' P'+(i+1),()=>choosePiece(i),'piece')).join('')+'</div><small>GAME MODE</small><div class="pair">'+modes.map((m,i)=>btn(m,()=>{mode=i;setup()},i===mode?'chosen':'')).join('')+'</div><p style="height:62px">'+objective(mode,limit())+'</p>'+btn('Start game',start,'ink primary')+(g?btn('Resume',()=>{restorePieces();play()}):'')
 }
 function play(){
- save();actions=[];hub.innerHTML=logo;track();
+ save();actions=[];hub.innerHTML=crew();track();
  const p=me(),ready=g.phase==='ready',done=g.phase==='done',over=g.phase==='over';
- const main=ready?btn('Roll dice',roll,'ink primary'):done?btn('End turn',next,'ink primary'):over?btn('Play again',()=>{count=g.players.length;mode=g.mode;start()},'ink primary'):btn('Show decision',play,'ink primary');
+ const main=ready?btn('Roll dice',roll,'ink primary'):done?btn('End turn',next,'ink primary'):over?btn('Play again',()=>{count=g.players.length;mode=g.mode;restorePieces();start()},'ink primary'):btn('Show decision',play,'ink primary');
  $('aside').innerHTML='<header>'+modes[g.mode]+'<span>Round '+g.round+(g.limit?' / '+g.limit:'')+'</span></header>'+
- '<div class="player">'+row((p.id+1)+' · '+p.name,money(p.cash))+'</div>'+
- '<div class="label">'+row('WANTED','<span class="stars">'+'★'.repeat(p.stars)+'☆'.repeat(5-p.stars)+'</span>')+row(cars[p.car],owned(p).length+' deeds · '+pairs(p)+' pairs')+'</div>'+
- '<div class="box"><small>'+row('POSITION','ROLL '+g.roll)+'</small><strong>'+tiles[p.pos].title+'</strong><div class="tiny">'+(ready?(g.used?'Side action used. Roll to move.':'One optional side action before rolling.'):done?'Pass after ending your turn.':over?'Final edition':'Resolve the center panel.')+'</div></div>'+
+ '<div class="player">'+row(icon(p.name,34)+' '+p.name,money(p.cash))+'</div>'+
+ '<div class="label">'+row('WANTED','<span class="stars">'+'★'.repeat(p.stars)+'☆'.repeat(5-p.stars)+'</span>')+row('<span class="meterline">'+icon(cars[p.car],24)+cars[p.car]+'</span>',owned(p).length+' deeds · '+pairs(p)+(pairs(p)===1?' pair':' pairs'))+'</div>'+
+ '<div class="box">'+row('<div><small>POSITION</small><strong style="display:block">'+tiles[p.pos].title+'</strong></div>',g.roll==='—'?'':'<div class="hand">'+g.roll.split(' + ').map(Number).map(dice).join('')+'<b>= '+g.steps+'</b></div>')+'<div class="tiny">'+(ready?(g.used?'Side action used. Roll to move.':'One optional side action before rolling.'):done?'Pass after ending your turn.':over?'Final edition':'Resolve the center panel.')+'</div></div>'+
  main+'<div class="pair">'+btn('Phone',phone,'',!ready||g.used)+btn('Garage',garage,'',!ready||g.used)+btn('Empire',()=>empire(0),'',!ready)+btn('Menu',menu)+'</div><small>'+row(saving?'LOCAL · AUTO-SAVE':'SESSION ONLY',btn('Standings',standings))+'</small>';
  if(g.phase==='pursuit')pursuit();
  if(g.phase==='auction')auction();
@@ -317,8 +441,8 @@ function landing(){
  const show=(title,msg,buttons)=>card(g.lap?'PAYDAY +$200':'STREET REPORT',title,text(msg),buttons);
  const ok=(title,msg,n=0)=>show(title,msg,btn('Continue',()=>finish(title,msg,n),'ink'));
  if(t.price){
-  const tag=t.code+' · '+districts[t.d];
-  if(!l)return show(t.title,tag+'<br>Base rent '+money(t.cost/4)+'. A pair doubles base rent.',
+  
+  if(!l)return dossier(t,
    btn('Buy · '+t.price,()=>{p.cash-=t.cost;g.lots[t.id]={owner:p.id,level:0};finish('Deed signed',t.title+' is yours. '+(pairsFor(t)?'District complete!':'Paid '+t.price+'.'))},'ink',p.cash<t.cost)+
    btn('Rob · 50% for $140 · +2 ★',()=>{let win=die()>3;if(win)p.cash+=140;finish('Stickup',win?'You made $140.':'Empty till. Lost '+pay(p,60)+' and your dignity.',2)})+
    btn(g.mode===1?'Send to auction':'Walk away',passDeed));
@@ -362,16 +486,17 @@ function offer(){
 function pairsFor(t){return deeds.every(x=>x.d!==t.d||lot(x)?.owner===lot(t)?.owner)}
 function inspect(t){
  const l=lot(t),p=me(),mine=l&&l.owner===p.id;
- let msg=t.price?t.code+' · '+districts[t.d]+' · '+t.price+'<br>'+(l?g.players[l.owner].name+' · '+['Basic','Legit','Front'][l.level]+' · Rent '+money(rent(t)):'Unowned · Base rent '+money(t.cost/4)):'Special space';
+ const msg='Special space';
  let buttons='';
  if(mine&&!g.used){
   if(!l.level){
    function upgrade(v){l.level=v;p.cash-=100;side('Upgraded',t.title+' now earns '+money(rent(t))+' per visit.',v===2?2:0)}
-   buttons=btn('Legit $100 · +$45 rent',()=>upgrade(1),'',p.cash<100)+btn('Front $100 · +$95 · +2 ★',()=>upgrade(2),'',p.cash<100)
+   buttons=pair(btn('Legit $100 · +$45 rent',()=>upgrade(1),'',p.cash<100),btn('Front $100 · +$95 · +2 ★',()=>upgrade(2),'',p.cash<100))
   }
   buttons+=btn('Sell for '+money(value(t)*.75),()=>{const cash=value(t)*.75;p.cash+=cash;delete g.lots[t.id];side('Sold',t.title+' sold for '+money(cash)+'.')})
  }
- card('PROPERTY FILE',t.title,text(msg),buttons+back())
+ if(t.price)return dossier(t,buttons+back())
+ card('STREET MAP',t.title,text(msg),back())
 }
 function empire(i){
  const a=owned(me());
@@ -476,7 +601,7 @@ function confirmNew(){
 function rules(i){
  const pages=[
  ['Your turn','Roll two dice clockwise. Passing the Docks pays $200. Before rolling you may use one Phone, Garage or Empire action. End turn and hand the game to the next player.'],
- ['Reading the board','Number chips show players. Black tiles mark the active player. Band letters identify pairs. A black band shows the owner after the letter. Tap a deed before rolling for details.'],
+ ['Reading the board','Your piece marks your position. Letters and patterns pair deeds. P shows the owner. Shops are legit. Masks mark fronts. Tap a property before rolling to see its file.'],
  ['Business','Pair both deeds to double base rent. Upgrade for $100 or sell for 75% of invested value. Fronts pay more but attract police. Land on your own deed for a dividend.'],
  ['Wanted','Doubles at 3+ stars trigger pursuit. At five, lose up to $150 and one front upgrade. Reset to one star. Pay bail or sit out. Phone helps you cool off.'],
  ['Cash flow','Passing the Docks earns $200. Forced payments stop at zero cash. In Classic, passing on a purchase starts a single round of bids from rivals.'],
@@ -484,7 +609,8 @@ function rules(i){
  ];
  card('RULES · '+(i+1)+' / '+pages.length,pages[i][0],text(pages[i][1]),pair(back(),btn('Next',()=>rules((i+1)%pages.length),'ink')))
 }
-if(g)play();else setup()
+function restorePieces(){picks=[...g.players.map(p=>p.name),...pieces.filter(n=>!g.players.some(p=>p.name===n))]}
+if(g){restorePieces();play()}else setup()
 </script>
 </body>
 </html>
