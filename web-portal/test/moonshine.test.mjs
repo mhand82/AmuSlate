@@ -64,3 +64,39 @@ test('Each player gets a private introduction and can review orders without taki
   }
  }`,{assert,document:{getElementById:()=>app},innerWidth:800,innerHeight:480,location:{pathname:'/assets/games/'},setInterval(){}})
 })
+
+test('Crew advice distinguishes reports from proof and never locks orders or leaks a private choice',()=>{
+ const app={style:{},addEventListener(){}};
+ runInNewContext(html.split('<script>')[1].split('</script>')[0]+`
+ g=configure(fresh(['Ruby','Isaac'],1,[0,0]))
+ mode=2
+ seat=1
+ v=view(g,seat)
+ assert.match(tipLine(),/No fresh tracks/)
+ for(const cash of [0,14,20,25])for(const fuel of [0,90]){
+   v.s.cash=cash
+   v.s.fuel=fuel
+   for(let j=0;j<3;j++){
+    consult(j)
+    draftPlan(j)
+    assert.ok(valid(g,seat,draft))
+    assert.deepEqual(g.orders,[])
+   }
+ }
+ v.intel.unshift([1,2,false])
+ assert.match(tipLine(),/decoy/)
+ v.logs.unshift('1 · Witness discredited.')
+ assert.equal(evidence(),null)
+ v.intel.unshift([1,1,true])
+ assert.match(tipLine(),/Ridge Trail confirmed/)
+ rememberMove([1,1,1,0])
+ v.s.lead+=18
+ assert.ok(changes().includes('lead +18'))
+ seat=0
+ v=view(g,seat)
+ assert.equal(notebook().last,undefined)
+ assert.equal(evidence(),null)
+ v.s.jugs=3
+ assert.match(counsel({key:'checkpoint',opts:[['Bluff'],['Bribe'],['Dash'],['Dump']]})[3][1],/lose the run/)
+ `,{assert,document:{getElementById:()=>app},innerWidth:800,innerHeight:480,location:{pathname:'/assets/games/'},setInterval(){}})
+})

@@ -10,6 +10,11 @@ footer{justify-content:space-between;margin:5px 18px 0}h1,h2,h3,p{margin:0}h1,h2
 .route{padding:0 14px;height:36px;background:#111;color:white;font:bold 14px monospace}.dots{display:flex;align-items:center;gap:0}.dots i{display:block;width:12px;height:12px;border:2px solid white;transform:rotate(45deg);margin:0 7px}.dots em{width:9px;border-top:2px solid white}.scene{display:flex;height:162px;border-bottom:2px solid}.picture{width:270px;overflow:hidden;background:#111}.story{padding:7px 14px;flex:1}.story p{font-size:15px;margin-top:4px}.story h2{margin-top:4px}.stats{display:flex;gap:12px;margin-top:6px;font:bold 15px monospace;border-top:1px solid;padding-top:7px}.stats small{display:block;font-size:11px;color:#666;margin-bottom:3px}.deck{padding:5px 14px}.order{height:45px}.order b{width:93px}.order button{flex:1;padding:0 3px}.deck .bar{margin-top:3px}.deck .solid{min-width:235px}.shield{height:100%;display:grid;align-content:center;justify-items:center;gap:22px;background:#111;color:white}.log{padding:6px 0;border-bottom:1px solid #ccc;font:15px monospace}.rules p{margin:9px 0 15px}.notice{background:#ccc;padding:12px}.center{text-align:center}.result{display:grid;grid-template-columns:370px 1fr;height:434px}.result .pad{align-self:center}.result p{margin:14px 0}.result .picture{width:370px;height:260px;align-self:center}.result h1{overflow-wrap:anywhere}
 .glance{position:relative;border-radius:0;border:0;padding:0;height:160px;display:block;overflow:hidden}.glance em{position:absolute;bottom:6px;right:6px;border:1px solid #111;background:#fff;font:900 21px Arial;padding:1px 4px}.spread{display:grid;grid-template-columns:460px 1fr;gap:18px;padding:18px 16px;align-items:center;height:434px}.print{height:280px;border:3px double #111;padding:3px}.spread h2{margin:5px 0 10px}.spread p{font:17px/1.24 Georgia,serif;margin-top:7px}.spread hr{margin:14px 0;border:0;border-top:1px solid}.story h2{font-size:24px}.story p{line-height:1.22}.stats{margin-top:5px}
 .album{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:20px 24px}.postcard{padding:3px;height:157px;box-shadow:2px 2px #111;font: bold 16px Georgia;overflow:hidden}footer .plain{padding:0 5px}footer b{letter-spacing:0}.glance svg,.postcard svg,.print svg{display:block}.crewGrid,.regionGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.regionGrid{grid-template-columns:repeat(3,1fr)}.crewCard{height:138px;text-align:left;display:flex;align-items:center;gap:10px;padding:4px}.crewCard b{font-size:11px;letter-spacing:0}.crewCard h3{font-size:22px;margin:6px 0}.headshot{width:98px;height:124px}.headshot svg{display:block}.deck .bar button{padding:0 9px}.deck .solid{min-width:170px}.story h2{font-size:23px}.log{font-size:14px}.regionGrid button{height:69px}footer button{font-size:13px!important}#moon{position:absolute;left:595px;top:20px;width:90px;height:90px;border-radius:50%;border:0;background:transparent;color:#111;font:900 17px Georgia}#moon:hover{outline:1px dotted #666}.keepsake{display:grid;grid-template-columns:375px 1fr;gap:20px;align-items:center;height:365px;padding:0 18px}.engraving{height:242px;border:4px double;padding:3px;background:white}.engraving svg{display:block;width:100%;height:100%}.keepsake h1{font-size:34px;margin:6px 0}.keepsake small{font-size:12px;letter-spacing:.4px}.keepsake p{margin:12px 0;font:18px/1.27 Georgia,serif}.keepsake .dedicate{border-top:1px solid #666;padding-top:10px;font:italic 17px/1.3 Georgia,serif}.rules a{color:#111;border:2px solid;padding:10px;text-align:center;font-weight:bold}.deck .kit{padding:2px;font-size:17px}.deck .kit small{font-size:12px}
+
+.trailhead{gap:8px;letter-spacing:0}.trailhead strong{font: bold 17px Georgia}.trailhead .receipt{flex:1;text-align:left;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font: bold 15px Arial;border:0;border-left:2px solid;padding-left:12px}
+.notepage{padding:16px 24px}.notepage .account{padding:10px 0;height:104px;border-top:3px double;border-bottom:1px solid;margin:8px 0;font:15px monospace}.notepage p{margin:6px 0;font:19px/1.2 Georgia}.talk{display:flex;gap:18px;align-items:center;height:175px}.talk strong{font: bold 16px Arial}.notepage button{flex:1;font-size:17px}
+
+.openingTurn>b{display:none}.openingTurn h2{margin:0;font-size:22px}.openingTurn p{line-height:1.08}.story .stats{padding-top:4px}.story .stats small{margin-bottom:1px}
 </style><main id="app"></main><script>
 const historyNotes=[
  ['Hollow Still','Up in the Smokies, a family has staked its winter money on one load. A Knoxville buyer will wait four days.','Tennessee had already restricted liquor sales before national Prohibition took effect in January 1920.'],
@@ -1445,15 +1450,165 @@ function sync(prior=-1){
  if(mode===2&&!g.over&&prior!==seat)shield();else play()
 }
 function shield(){screen='hidden';app.innerHTML='<div class="shield"><b>Orders concealed · Shift '+v.shift+'</b><h1>Pass to '+esc(v.names[seat])+'</h1><h2>'+roles[seat]+'</h2>'+btn('Reveal turn','play()')+'</div>'}
-function submit(o){if(net){if(busy){let id=net;let rev=id.rev;setTimeout(()=>{if(net===id&&net.rev===rev&&screen==='play')submit(o)},75);return}return send(o)}if(act(g,seat,o))sync(seat)}
+// The notebook reads only the current player's view. No access to the other seat's orders.
+const notebooks=new Map()
+function notebook(){
+ const k=briefKey()
+ if(!notebooks.has(k))notebooks.set(k,{})
+ return notebooks.get(k)
+}
+function rememberMove(o){
+ const t=notebook(),e=v.event
+ t.last={name:e?e.opts[o][0]:[choices[seat][1][o[1]],roads[o[2]],choices[seat][3][o[3]]].join(' · '),
+ title:e?.title||'Orders',key:e?.task||e?.key||'drive',shift:v.shift,s:{...v.s},trust:v.trust,
+ miles:v.miles,marks:v.marks,logs:v.logs.slice(0,16),option:e?o:null}
+}
+function changes(){
+ const a=notebook().last
+ if(!a)return []
+ const d={...Object.fromEntries(Object.keys(a.s).map(k=>[k,v.s[k]-a.s[k]])),legs:v.miles-a.miles,stops:v.marks-a.marks,trust:(v.trust-a.trust)*(seat?-1:1)}
+ return ['stops','jugs','lead','heat','trust','legs','stamina','rig','fuel','meals','parts','cash'].filter(k=>d[k]).map(k=>k+' '+(d[k]>0?'+':'−')+Math.abs(d[k]))
+}
+function freshLines(){
+ const a=notebook().last
+ if(!a)return []
+ const n=v.logs.findIndex(x=>x===a.logs[0])
+ return v.logs.slice(0,n<0?12:n).map(x=>x.replace(/^\d+ · /,''))
+}
+function evidence(){
+ const intel=v.intel||[],r=intel[0]
+ if(!r)return null
+ let [turn,road,sure]=r
+ if(!sure&&v.logs.some(x=>x===turn+' · Witness discredited.'))return null
+ return {turn,road,sure,old:turn<v.shift-1}
+}
+function tipLine(){
+ const r=evidence()
+ if(v.watch!=null)return 'County car on '+roads[v.watch]+'. '+(seat?'Cover a different road with Checkpoint.':'Pick another road to avoid that patrol.')
+ if(seat){
+ if(v.s.fuel<12||v.s.rig<12||v.s.stamina<10)return v.s.cash>=25?'Your patrol is running low. Refit before setting out.':'Supplies are low. Grid Sweep conserves fuel while you look for relief.'
+ if(!r||r.old)return 'No fresh tracks. Try Grid Sweep + Work Leads. '+(v.s.cash>=20?'A $20 tip verifies the road if they move.':'Check Crew for Mabel to verify the trail.')
+ return 'Shift '+r.turn+' · '+roads[r.road]+(r.sure?' confirmed. Set a Checkpoint if you think they’ll repeat.':' reported. Could be a decoy. Work Leads or cover nearby roads with Pursuit.')
+ }
+ if(v.s.rig<32)return v.s.parts||v.s.cash>=25?'The car is rattling. Choose Repair before driving another leg.':'The car is rattling. Check Crew for a mechanic before driving.'
+ if(v.distance-v.miles>v.limit-v.shift+1)return 'You’re behind schedule. Flat-Out gains two legs but draws patrol attention.'
+ if(v.s.heat>=45||v.s.stamina<20)return 'Lay Low restores stamina and cuts heat, but costs a shift. Check your deadline first.'
+ if(v.bridge)return 'River Road is damaged. The ridge costs wear but conceals you. The turnpike draws attention.'
+ return v.w===1?'Rain is swelling the ford. Ridge Trail hides you better but wears the car.':'Ridge Trail hides your load. Old Turnpike saves the car. Ask your crew before locking in.'
+}
+function aftermath(){
+ let a=notebook().last,lines=freshLines()
+ if(!a)return chapter()
+ let shared=v.world.records.find(x=>x.title===a.title&&x.shift===a.shift)
+ if(shared)return shared.msg
+ let chase=lines.find(x=>/Spotlight!| vs |seizes one jug|waved the car|Caught at/.test(x))
+ if(chase)return chase
+ if(a.key==='checkpoint'&&a.option===3&&!seat&&v.s.jugs)return 'Three jars smash on the road behind you. The patrol slows down long enough for you to get away.'
+ if(a.key==='clues')return ['The clerk runs his finger down the toll book. Last road confirmed. Check the report above.','The clerk remembers a car riding low. You have a stronger case, not a confirmed route.','The squad sleeps in shifts while the clerk finishes his rounds.'][a.option]
+ if(a.key==='case')return lines.find(x=>/Ledger confirms|Witness |local concerns|County car/.test(x))||'A second car is ready. Post it where you want the runner to think twice.'
+ if(v.wait&&!changes().length&&!lines.length)return 'Your choice is sealed. The other crew still has a decision to make.'
+ if(a.key==='drive'&&v.wait&&!lines.length)return 'Orders sealed. Once both crews commit, check here for new tracks and changes to your supplies.'
+ if(a.key==='drive')return lines.find(x=>/Tracks point|trail went cold|patrol closes|No fresh|Patrol grounded|Laid low|Rig −/.test(x))||lines[0]||'The orders are in. Watch for a report from the road.'
+ return lines.find(x=>/helped|neighbors|repairs|trust|parcel|Nobody|crews|family/i.test(x))||lines[0]||'Your decision is recorded. Some consequences come later on the trail.'
+}
+function advisor(){
+ let s=v.s,r=evidence(),live=r&&!r.old,road=live?r.road:1,
+ safe=v.watch===1?2:1,other=v.watch===2?1:2,
+ refit=(s.fuel<22||s.stamina<20||s.rig<25)&&s.cash>=25,
+ repair=s.rig<42&&(s.parts||s.cash>=25),
+ urgent=v.distance-v.miles>v.limit-v.shift+1
+ if(seat){
+ let q=refit?3:s.cash>=20?1:0
+ let lead=live?'Shift '+r.turn+' put the car on '+roads[road]+(r.sure?' for certain.':' according to one unverified report.'):'We have no fresh road to go on.'
+ let post=v.watch!=null?(v.watch+1)%3:road
+ return [
+ ['Find tracks',lead+' '+(refit?'First we need fuel and repairs.':q?'A paid tip checks the road they travel this shift, even through a decoy.':'Grid Sweep builds extra lead when we find tracks.')+' Read the report before setting a trap.',[0,0,post,q]],
+ ['Set a trap',v.watch!=null?'The county car has '+roads[v.watch]+'. Set our checkpoint on '+roads[post]+' to cover two roads.':live?lead+' If they stay on that road we can stop them. They may turn off.':'The ridge offers cover. It’s a guess. A checkpoint there will force a meeting if they take it.',[1,1,post,refit?3:0]],
+ ['Give chase','Pursuit catches a match and can reach another road. '+(v.w===2?'Fog hurts our chances. ':'')+(s.fuel>=35?'Blitz extends our reach but burns 18 fuel.':'Conserve fuel with a slower sweep.'),[s.fuel>=35?2:0,2,post,refit?3:0]]]
+ }
+ return [
+ ['Keep quiet',(urgent?'We’re late. This slower run may cost us the delivery. ':'')+(safe===1?'Take the ridge at a crawl. We’ll trade some wear for cover.':'A county car is on the ridge. Crawl down the turnpike to limit the attention we draw.'),[0,0,safe,repair?1:0]],
+ ['Make time','Two legs in one shift. The patrol will get a trail if they’re on the road. '+(repair?'Fix the car first.':'Blend in if we meet a checkpoint.'),[2,1,other,repair?1:0]],
+ ['Shake pursuit',v.limit-v.shift>=v.distance-v.miles?'We can spare a shift. Let the engine cool. Heat falls by 30 and patrol lead drops by 20.':'We have little time. Leave a false trail for six extra stamina. A verified tip can expose it.',[1,1,safe,v.limit-v.shift>=v.distance-v.miles?2:3]]]
+}
+function draftPlan(j){
+ if(v.event||v.wait||v.over)return play()
+ draft=[...advisor()[j][2],draft[4]]
+ explain=4
+ play()
+}
+function chapter(){
+ const town=site(v,8)[0],place=site(v,v.leg)[0],k=Math.min(7,v.leg)
+ if(v.shift>1&&v.leg<8&&Math.floor(8*Math.max(0,v.miles-1)/v.distance)===v.leg&&v.distance>8)return seat?['Isaac rolls down the window. “Kill the motor a minute. You can hear a car before you see it.”','Mabel draws a pencil line through the old report. “Every fork gives them a chance to turn.”','A lantern swings in a barn doorway. Isaac slows down to look for tire tracks.'][v.shift%3]:['Ruby checks the lashings. “One jar knocking against another can give us away.”','A train whistle echoes through the trees. For a moment nobody in the car says a word.','Ruby traces a bend in the map. “We used to walk that stretch to school.”'][v.shift%3]
+ if(v.logs.some(x=>x.startsWith((v.shift-1)+' · Spotlight!')))return seat?
+ 'Isaac rubs his eyes. “Next time, question the driver before he reaches that lamp.”':'Ruby folds a rag around the hot lamp. “They’ll know the trick now.”'
+ if(v.world.records.some(x=>x.shift===v.shift-1&&x.msg.startsWith(roles[seat]+' alone helped')))return 'A child runs alongside the car. “Mama says we owe you one!” A neighbor has taken your side.'
+ if(v.bridge)return 'A teamster waves you down. “Nobody stayed to put it right. That river road will shake the wheels off.”'
+ return (seat?[
+ 'Isaac sets his lunch pail on the map. “My sister Ruby rides with that crew. I promised Ma I’d bring her home alive.”',
+ 'Isaac recognizes the name in the store ledger. “Ruby bought twelve yards of sacking. Just right for wrapping jars.”',
+ 'The phone rings at '+place+'. Ma wants to know if Isaac has seen his sister. He hands you the receiver.',
+ 'Isaac turns a family photograph face down. “If we meet her tonight, give me a chance to talk.”',
+ 'A boy asks Isaac why he wears the badge. “So the next car through here slows down.”',
+ 'A call comes in from '+town+'. The buyer has sent a man to wait by the freight scales.',
+ 'Isaac takes out his mother’s letter. “There’s a place for both of you at Sunday dinner.”',
+ 'The whistle carries up from '+town+'. Isaac folds the map. “One last bend. Where do we put the car?”'
+ ]:[
+ 'Ruby slips the grocery bill behind the mirror. “My brother Isaac wears a badge. I’d rather he didn’t see me in this car.”',
+ 'At '+place+' Ruby buys a stamp. She writes “Still coming Sunday” on a card for her mother, then pockets it.',
+ '“Isaac taught me to drive right here,” Ruby says. “He knows every place I ever hid from him.”',
+ 'Ruby catches a glint of brass in the mirror. “If it’s my brother, let me do the talking.”',
+ 'A child waves a flour sack. Ruby taps the bill on the dash. “That’s what we’re driving for.”',
+ 'The buyer sends word from '+town+'. He’ll wait at the freight scales until the last whistle.',
+ 'Ruby finally posts the card. Under her name she writes “Save Isaac a seat too.”',
+ 'The freight whistle carries up from '+town+'. Ruby counts the jars again. “One is enough to settle the bill.”'
+ ])[k]
+}
+function storyEnd(){
+ return seat?(v.over.winner?'Isaac hangs up his badge for Sunday. Ma has laid two extra places at the table.':'Isaac hears the freight whistle. At home a card from Ruby waits beside his plate.'):(v.over.winner?'Ruby smooths the unpaid bill flat. “I’ll talk to the grocer. You tell Ma we’re coming.”':'The grocer strikes out the debt. Ruby buys a pound of coffee for Sunday dinner.')
+}
+function counsel(e){
+ const hints={
+ case:['The ledger confirms their last road and adds 10 lead. They can still turn off.','If the witness lied we lose 12 lead. If right we gain 16.','Earn patrol trust. That puts more eyes on the runner.','Spend 25 lead to cover an extra road next shift. The runner will hear about it.'],
+ clues:['That page proves which road the car took. Gain 30 lead and check your Casebook.','The clerk can describe the car. Gain 18 lead but no proof of the road.','Restore 16 stamina. An exhausted patrol cannot intercept anyone.'],
+ checkpoint:seat?['Search counters a bluff. If they flash a spotlight, we seize one jug.','Question counters a bribe. If they flash a spotlight, we earn a stop.','Chase counters a dash. A spotlight at night can wipe out all our lead.','Let them pass to recover 20 fuel. We give up this chance to stop them.']:['If they search, our bluff is in trouble. Low heat improves the odds.','Costs $35. If they question us, the money makes us look guilty.','Costs 14 rig. If they give chase we risk losing the car.',v.s.jugs<=3?'This costs the last of the shipment. We lose the run.':'Leave three jugs behind to escape. The patrol keeps 30 lead.','One flash. Chase loses us, Search costs one jug, Question earns a stop.'],
+ kin:['Both stay and we get 15 stamina net. Stay alone to earn trust.','Keep moving and risk two meals if they leave too.'],
+ county:['Help alone for trust and a parcel later. If both crews help, each gets 9 rig back.','Food keeps the crew on its feet. If neither helps, the river road gets worse.',seat?'Question folks to build lead. Check the sheriff’s rule first.':'Take the cash, but expect more attention from patrol.'],
+ creek:['Pay for a dry crossing. The jars stay safe.','A 45% chance we lose two jugs, plus 9 damage to the car.','Save cash but risk drawing attention. Heat rises by 15.'],
+ bridge:['Work on the road. We can earn trust if the other crew leaves.','Pay for help and spare our strength.','If neither helps, both lose 12 rig on River Road for two shifts.']
+ }
+ return e.opts.map(([name,cost,off],i)=>{
+ let line=(hints[e.task]||hints[e.key])?.[i]
+ if(!line)line=/lead/i.test(cost)?'A stronger lead helps us catch the runner at a stop. It doesn’t tell us where they’ll go next.':/heat/i.test(cost)?'At 50 heat even a patrol working leads can intercept on a match.':/rig/i.test(cost)?'Rig means the condition of the car. '+(seat?'At zero we miss patrol unless we refit.':'At zero the run ends.'):/meal/i.test(cost)?'We eat once a shift. Each shift without food costs eight stamina.':/rest|stamina/i.test(cost)?'Rest restores stamina. '+(seat?'At zero we cannot intercept.':'If we run out, the trip ends.'):e.person!=null&&!e.late?'Helping earns local trust and could bring this neighbor back into the story.':'When the hills back the runner, patrol lead falls. When they back the law, heat rises.'
+ return [name,line,(off?'Unavailable · ':'')+cost]
+ })
+}
+
+function consult(j=0){
+ screen='notes'
+ const a=notebook().last,free=!v.event&&!v.wait&&!v.over,enc=v.event&&v.event.fair==null,opts=enc?counsel(v.event):advisor(),[label,speech,plan]=opts[j]||opts[0]
+ const n=seat?0:1,person=teams[seat][n][0],goal=seat?'Stops '+v.marks+'/'+v.need:'Jugs '+v.s.jugs
+ const r=evidence(),ev=seat?(r?'Shift '+r.turn+' · '+roads[r.road]+' · '+(r.sure?'verified':'unconfirmed')+(r.old?' · old report':''):'No reliable road yet'):'Heat '+v.s.heat+' · Rig '+v.s.rig
+ app.innerHTML=header('TRAIL NOTES · '+goal,'play()')+
+ '<div class="notepage"><div class="bar"><h2>'+site(v,v.leg)[0]+'</h2><b>'+ev+'</b></div><div class="account"><b>'+esc(a?a.name:'Opening dispatch')+'</b> &nbsp; '+changes().join(' · ')+'<p>'+esc(aftermath())+'</p></div>'+
+ '<div class="talk"><div style="height:146px;width:116px;flex:none">'+portrait(seat,n)+'</div><div><b>'+(v.crew[n].hp?person:'Crew notes')+' · '+label+'</b><p>“'+speech+'”</p><strong>'+(enc?plan:plan.map((x,k)=>choices[seat][k][x]).join(' · '))+'</strong></div></div>'+
+ '<div class="bar">'+opts.map(([t],i)=>btn(enc?'Option '+(i+1):t,'consult('+i+')',j===i?'on':'')).join('')+btn(free?'Use this plan →':'Back to trail →',free?'draftPlan('+j+')':'play()','solid')+'</div><p style="font-size:15px;margin-top:9px">'+(free?'You can edit this plan before locking orders. ':enc?'Review options here. Decide on the trail. ':'Waiting for the other crew. ')+goal+' · '+(v.distance-v.miles)+' legs to '+site(v,8)[0]+' · Deadline '+v.limit+'</p></div>'
+}
+function trailHeader(){
+ const a=notebook().last,d=changes()
+ let message=a?a.name+'  ·  '+(d.slice(0,3).join(' · ')||(v.wait?'Waiting for reply':'Read report')):seat?'Find the runner · '+v.need+' stop'+(v.need>1?'s':'')+' needed':'Deliver a jug to '+site(v,8)[0]
+ return '<header class="trailhead"><strong>'+roles[seat]+'</strong>'+btn(esc(message),'consult()','receipt')+btn('Ask crew','consult()','solid')+btn('Menu','menu()')+'</header>'
+}
+
+function submit(o){if(!net||!busy)rememberMove(o);if(net){if(busy){let id=net;let rev=id.rev;setTimeout(()=>{if(net===id&&net.rev===rev&&screen==='play')submit(o)},75);return}return send(o)}if(act(g,seat,o))sync(seat)}
 let opened=new Set(),explain=-1
 function briefKey(){return v.id+'-'+seat}
 function takeRoad(){opened.add(briefKey());save('brief'+seat,v.id);explain=-1;play()}
 function briefing(){
  screen='brief'
  const town=site(v,8)[0],first=site(v,1)[0],job=seat?'A call at the depot':'The last load',story=seat?
- 'The depot telephone rings twice. “A car went by with its springs riding low. Headed toward '+first+'.” The line goes dead. Three roads lead out of the hollow. You have one patrol car.':
- 'The grocer folds the bill and slides it back. “Pay me when you get back.” Behind the store, your crew wraps the last of '+v.s.jugs+' jugs in feed sacks. A buyer is waiting in '+town+'.',
+ '“Loaded car headed toward '+first+'.” The phone goes dead. Your deputy Isaac knows who’s riding along. Ruby, his sister. He wants her home safe.':
+ 'The grocer hands you the bill. “No more credit.” Ruby wraps '+v.s.jugs+' jugs in feed sacks. Her brother Isaac is on patrol. You need this sale to eat.',
  goal=seat?'Keep the whiskey out of '+town+'. Make '+v.need+' successful stop'+(v.need===1?'':'s')+' or delay delivery past shift '+v.limit+'.':'Get at least one jug to '+town+' by the end of shift '+v.limit+'. A wreck or an exhausted crew ends the run.',
  how=seat?'Pick a road and set a Checkpoint. If the runner takes it, choose how to stop them. Work Leads instead to learn where they went. Higher lead improves your odds.':'Choose a road the patrol won’t guess. Steady travels one leg. Flat-Out travels two but draws attention. High heat makes you easier to catch.'
  app.innerHTML=header(roles[seat]+' · Opening story','takeRoad()')+
@@ -1481,19 +1636,24 @@ function play(){
  if(!e&&!v.wait&&explain>=0)msg=orderHelp(explain)
  if(e?.key==='clues'&&!e.task)msg='A clerk saw a low-slung car at the toll gate. Buy his register or question him. More lead helps you make a stop.'
  if(e?.key==='kin')msg+=' Both crews know this family. Whose side will the neighbors take?'
+ if(!v.wait&&!e&&explain===-1)msg='<span style="font:15px/1.1 Georgia">'+chapter()+'</span><br><strong style="font-size:14px">'+tipLine()+'</strong>'
+ if(!v.wait&&!e&&explain===4)msg='Crew plan ready. Change any row or confirm below. '+(seat?'Lead improves your odds of a stop.':'High heat makes a stop more likely.')
+ if(e?.task==='case')msg=e.text+' Verify the last road or spend 25 lead to patrol a second one.'
+ if(e?.key==='checkpoint'&&seat&&e.opts.length===4&&!e.text.includes('Spotlight'))msg='A car squats low on its springs. Guess how the driver will react. A matching move improves your odds of a stop.'
+ if(e?.key==='clues'&&!e.task)msg='“I saw that car scrape the bridge,” says the clerk. Buy the ledger to prove the road, or interview him to build lead.'
  let stats=Object.entries(s).map(([k,x])=>'<div><small>'+k+'</small>'+(k==='cash'?'$':'')+x+'</div>').join('')
  let disabled=j=>seat?s.cash<[0,20,15,25][j]:j===1&&!s.parts&&s.cash<25
- app.innerHTML=header(esc(v.names[seat])+' · '+roles[seat].toUpperCase(),'menu()').replace('‹ BACK','MENU')+
+ app.innerHTML=trailHeader()+
  `<div class="bar route"><span>${clockLabel(v.shift,v.world.month).toUpperCase()} · ${v.shift}/${v.limit}</span><div class="dots">${places.map((x,j)=>(j?'<em></em>':'')+'<i style="background:'+(j<=v.leg?'white':'none')+'"></i>').join('')}</div><span>Trust · ${standing()}</span><span>LEG ${v.miles}/${v.distance} · ${weather[v.w].toUpperCase()}</span></div>
- <div class="scene"><button class="picture glance" aria-label="Enlarge illustration" onclick="field(${e?.at??v.leg},'play',${e?.person??null})">${picture()}<em>＋</em></button><div class="story"><b>${e?(e.tag|| (e.key==='blair'?'North Carolina · A hidden mechanic':e.person!=null?people[e.person][0]+' · '+people[e.person][1]:e.at?site(v,e.at)[0]:'Decision required')):v.wait?'Waiting':v.garage?.left?(v.garage.service===1?'Blair tune · '+v.garage.left+' drives left':'Blair spare · Ready'):hint+' · '+(seat?['Gather leads','Force a stop','Cover nearby roads'][draft[1]]:['Lower heat','Better bluff','Better dash'][draft[1]])}</b><h2>${e?.title||site(v,v.leg)[0]}</h2><p>${msg}</p><div class="stats">${stats}</div></div></div>
- <div class="deck">`+(e?`<div class="row">${e.opts.map(([title,sub,off],j)=>btn(title+'<small>'+sub+'</small>','submit('+j+')','kit',off)).join('')}</div><p class="center" style="font-size:15px;padding:0 8px">${(e.key==='county'?'<b>Sheriff '+sheriffs[v.world.town.law][0]+' · '+sheriffs[v.world.town.law][2]+'</b><br>':'')+(e.key==='kin'?'Both help for +15 stamina each. Help alone for 2 trust. Both leave and lose 2 meals each. Runner trust cuts patrol lead. Patrol trust raises runner heat.':e.detail|| (e.story!=null?(e.person!=null?'<b>'+site(v,e.at)[0]+' · '+(e.late?'A favor returned':'A new acquaintance')+'</b><br>“'+people[e.person][2]+'”':'<b>From the hills</b><br>'+site(v,e.at??e.story%7+1)[3]):e.key==='blair'?'<b>Hidden mechanic · Fictional cameo</b><br>Salvage makes this service free. Tuning starts now. The spare restores 15 rig if travel wear would disable your vehicle.':e.key==='bond'?'Loyal specialists need one shift off instead of two. Refusal gives a 40% chance they leave.':e.member!=null?'“'+teams[seat][e.member][4]+'”':e.task==='shared'||e.task==='reply'?'If both help, both get repairs. Helping alone earns trust. If neither helps, River Road suffers.':e.key==='guise'?'Inspired by agent Izzy Einstein. A correct guess lowers heat by 15 and earns the runner one trust.':e.key==='checkpoint'&&e.opts.length===5?'Spotlight adds 18 heat. Win against Chase, lose one jug to Search, or concede a stop to Question.':e.key==='checkpoint'?'Successful stops needed · '+v.marks+' / '+v.need+' · A seizure takes one jug.':e.task==='case'?'Lead improves stop odds. Audit for proof and +10 lead, gamble on testimony, earn trust or spend lead to cover another road.':'Choose once to resolve this encounter.'))}</p>`:v.wait?'<h2 class="center" style="height:142px;padding-top:50px">Waiting for '+esc(v.names[1-seat])+'…</h2>':choices[seat].map((row,k)=>`<div class="order"><b>${labels[k]}</b>${row.map((x,j)=>btn(x,'explain='+k+';draft['+k+']='+j+';play()',draft[k]===j?'on':'',k===3&&disabled(j))).join('')}</div>`).join(''))+
+ <div class="scene"><button class="picture glance" aria-label="Enlarge illustration" onclick="field(${e?.at??v.leg},'play',${e?.person??null})">${picture()}<em>＋</em></button><div class="story ${!e&&!v.wait&&explain===-1?'openingTurn':''}"><b>${e?(e.tag|| (e.key==='blair'?'North Carolina · A hidden mechanic':e.person!=null?people[e.person][0]+' · '+people[e.person][1]:e.at?site(v,e.at)[0]:'Decision required')):v.wait?'Waiting':v.garage?.left?(v.garage.service===1?'Blair tune · '+v.garage.left+' drives left':'Blair spare · Ready'):hint+' · '+(seat?['Gather leads','Force a stop','Cover nearby roads'][draft[1]]:['Lower heat','Better bluff','Better dash'][draft[1]])}</b><h2>${e?.title||site(v,v.leg)[0]}</h2><p>${msg}</p><div class="stats">${stats}</div></div></div>
+ <div class="deck">`+(e?`<div class="row">${e.opts.map(([title,sub,off],j)=>btn(title+'<small>'+sub+'</small>','submit('+j+')','kit',off)).join('')}</div><p class="center" style="font-size:15px;padding:0 8px">${(e.key==='county'?'<b>Sheriff '+sheriffs[v.world.town.law][0]+' · '+sheriffs[v.world.town.law][2]+'</b><br>':'')+(e.key==='kin'?'Both help for +15 stamina each. Help alone for 2 trust. Both leave and lose 2 meals each. Runner trust cuts patrol lead. Patrol trust raises runner heat.':e.detail|| (e.story!=null?(e.person!=null?'<b>'+site(v,e.at)[0]+' · '+(e.late?'A favor returned':'A new acquaintance')+'</b><br>“'+people[e.person][2]+'”':'<b>From the hills</b><br>'+site(v,e.at??e.story%7+1)[3]):e.key==='blair'?'<b>Hidden mechanic · Fictional cameo</b><br>Salvage makes this service free. Tuning starts now. The spare restores 15 rig if travel wear would disable your vehicle.':e.key==='bond'?'Loyal specialists need one shift off instead of two. Refusal gives a 40% chance they leave.':e.member!=null?'“'+teams[seat][e.member][4]+'”':e.task==='shared'||e.task==='reply'?'If both help, both get repairs. Helping alone earns trust. If neither helps, River Road suffers.':e.key==='guise'?'Inspired by agent Izzy Einstein. A correct guess lowers heat by 15 and earns the runner one trust.':e.key==='checkpoint'&&e.opts.length===5?'Spotlight adds 18 heat. Win against Chase, lose one jug to Search, or concede a stop to Question.':e.key==='checkpoint'?'Successful stops needed · '+v.marks+' / '+v.need+' · A seizure takes one jug.':e.task==='case'?'Lead improves stop odds. Audit for proof and +10 lead, gamble on testimony, earn trust or spend lead to cover another road.':'Choose one response. Check your report above for changes, then ask your crew for advice.'))}</p>`:v.wait?'<div class="center" style="height:172px;padding:20px"><h2>Waiting for '+esc(v.names[1-seat])+'…</h2><p style="font:19px Georgia;margin:14px">'+esc(aftermath())+'</p>'+btn('Review the trail','consult()')+'</div>':choices[seat].map((row,k)=>`<div class="order"><b>${labels[k]}</b>${row.map((x,j)=>btn(x,'explain='+k+';draft['+k+']='+j+';play()',draft[k]===j?'on':'',k===3&&disabled(j))).join('')}</div>`).join(''))+
  `<div class="bar">${btn(draft[4]>=0?teams[seat][draft[4]][0].split(' ')[0]:'Crew','roster()',draft[4]>=0?'on':'')+btn('Map','mapPage()')+btn(seat?'Casebook':'Reports','board()')}${btn(v.world.records[0]?.shift===v.shift-1?'County ★':'County','gazette()')}${mode===2&&!net?btn('Hide','shield()'):''}<small>${!stored?'Save unavailable':net?net.code:mode!==2?'Stops '+v.marks+'/'+v.need:''}</small>${!e&&!v.wait?btn(mode===2?'Lock orders →':seat?'Start patrol →':'Hit the road →','submit(draft)','solid'):''}</div></div>`
 }
-function menu(){screen='menu';app.innerHTML=header('PAUSED','play()')+'<div class="pad"><h1>The Moonshine Trail</h1><br><p>'+(net?'Your opponent can still play. Rejoin from the title screen.':stored?'Your last turn is saved on this device.':'Storage unavailable. Leaving will lose this run.')+'</p><br>'+btn('Continue','play()','solid')+' '+btn('Opening story','briefing()')+' '+btn('Title screen','home()')+'</div>'}
+function menu(){screen='menu';app.innerHTML=header('PAUSED','play()')+'<div class="pad"><h1>The Moonshine Trail</h1><br><p>'+(net?'Your opponent can still play. Rejoin from the title screen.':stored?'Your last turn is saved on this device.':'Storage unavailable. Leaving will lose this run.')+'</p><br>'+btn('Continue','play()','solid')+' '+btn('Opening story','briefing()')+' '+btn('Trail notes','consult()')+' '+btn('Title screen','home()')+'</div>'}
 function logs(page=0){screen='logs';app.innerHTML=header('FIELD JOURNAL','play()')+'<div class="pad"><h2>'+roles[seat]+' · Shift '+v.shift+'</h2>'+v.logs.slice(page,page+6).map(x=>'<div class="log">'+x.replace(/^(\d+) · /,(_,n)=>clockLabel(+n,v.world.month)+' · ')+'</div>').join('')+'<div class="bottom bar">'+btn('Newer','logs('+(page-6)+')','',!page)+btn('Older','logs('+(page+6)+')','',page+6>=v.logs.length)+'</div></div>'}
 function result(){
  let {winner,reason,score}=v.over
- app.innerHTML=header('END OF RUN')+'<div class="result"><div class="center"><h2 style="border-block:3px double;margin:0 12px 10px">The '+site(v,8)[0]+' Dispatch</h2><div class="picture">'+scene(winner?'lost':'win')+'</div><br><b>'+clockLabel(v.shift,v.world.month)+' · '+v.world.year+'</b></div><div class="pad"><b>'+roles[winner]+' victory</b><h1>'+esc(v.names[winner])+' wins</h1><p>'+reason+' · Leg '+v.miles+'<br>Shift '+v.shift+' of '+v.limit+' · Stops '+v.marks+'/'+v.need+'</p><h2>'+(winner?'Patrol score · ':'Payout · $')+score+'</h2><b>Includes '+v.over.bonus+' contract bonus</b><p>'+(winner?'The buyer closes the door. The patrol files its report.':v.over.jugs+' jugs × $45 + $'+v.over.cash+' cash + $'+v.over.rig+' rig bonus.')+'</p>'+btn(v.world.records[0]?.shift===v.shift-1?'County ★':'County','gazette()')+' '+btn('Reports','board(0)')+' '+btn(net?'New room':'Play again',net?'home();lobby()':'setup(mode)','solid')+'</div></div>'
+ app.innerHTML=header('END OF RUN')+'<div class="result"><div class="center"><h2 style="border-block:3px double;margin:0 12px 10px">The '+site(v,8)[0]+' Dispatch</h2><div class="picture">'+scene(winner?'lost':'win')+'</div><br><b>'+clockLabel(v.shift,v.world.month)+' · '+v.world.year+'</b></div><div class="pad"><b>'+roles[winner]+' victory</b><h1>'+esc(v.names[winner])+' wins</h1><p>'+reason+' · Leg '+v.miles+'<br>Shift '+v.shift+' of '+v.limit+' · Stops '+v.marks+'/'+v.need+'</p><h2>'+(winner?'Patrol score · ':'Payout · $')+score+'</h2><b>Includes '+v.over.bonus+' contract bonus</b><p>'+storyEnd()+'</p>'+btn(v.world.records[0]?.shift===v.shift-1?'County ★':'County','gazette()')+' '+btn('Reports','board(0)')+' '+btn(net?'New room':'Play again',net?'home();lobby()':'setup(mode)','solid')+'</div></div>'
 }
 function rules(back,n=0){
  screen='rules';returnTo=back
@@ -1831,7 +1991,7 @@ async function send(o){
  if(!data.v){screen='room';app.innerHTML=header(portal?'ONLINE VERSUS':'LOCAL NETWORK')+'<div class="pad center"><br><h2>Waiting for the Revenuer</h2><br><p>Share the code with a second player. Choose Versus and join as the Revenuer.</p><br><h1>'+esc(net.code)+'</h1></div>';return}
  v=data.v;explain=-1;region=v.region;distance=v.distance;draft=[1,1,0,0,-1]
  if(v.over)save('room',null)
- if(['room','play','error'].includes(screen))play()
+ if(['room','play','error','notes'].includes(screen))play()
  }catch(e){
  if(net!==room)return
  screen='error';net.rev=-1;app.innerHTML=header(portal?'ONLINE VERSUS':'LOCAL NETWORK')+'<div class="pad"><p>'+esc(e.message)+'</p><br>'+btn('Reconnect','send()')+'</div>'
