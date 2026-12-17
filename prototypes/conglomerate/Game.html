@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conglomerate</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#666;display:grid;height:100vh;place-items:center;overflow:hidden;font:16px Arial}
+main{display:flex;width:800px;height:480px;background:white}
+#board{display:grid;grid-template:65px repeat(7,50px) 65px /65px repeat(7,50px) 65px}
+button{cursor:pointer;background:white;color:black;border:2px solid;font:bold 15px Arial;min-height:44px;padding:2px}
+button:active,.ink,.selected{background:black;color:white;border-color:black}
+button:disabled{color:#666;background:#ccc;border-color:#666;cursor:default}
+.tile{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;text-align:center;border:1px solid;font:bold 11px/12px Arial;letter-spacing:-.3px;padding:0;min-height:0}
+.tile b{font: bold 12px Georgia}
+.tile small{letter-spacing:.5px;font:bold 10px/10px Arial;background:#ccc;color:black;width:100%}
+.tile i{font:bold 10px/10px Arial;letter-spacing:1px}
+.tile .owner{background:black;color:white}
+.corner{background:#ccc;gap:3px}
+.corner b{font-size:20px}
+.here{background:black;color:white;border-color:black}
+.here .owner{color:black;background:white}
+#hub{grid-area:2/2/9/9;border:2px solid;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:12px;gap:8px}
+aside{display:flex;width:320px;flex-direction:column;padding:12px 14px;justify-content:space-between;border:2px solid}
+h1{font:900 48px/.97 Georgia;letter-spacing:-2px}
+h2{font:bold 26px/1 Georgia}
+h3{font:bold 19px Georgia}
+p{line-height:1.24}
+.label{font:bold 12px Arial;letter-spacing:1.5px;border-block:3px double;padding:6px 0;text-transform:uppercase}
+.row{display:flex;justify-content:space-between;align-items:center}
+.group{display:grid;gap:5px}
+.two{grid-template-columns:1fr 1fr}
+.three{grid-template-columns:repeat(3,1fr)}
+.large{min-height:54px;font-size:19px}
+.note{font:italic 16px Georgia}
+.stats{font:bold 14px/1.6 Arial}
+.stats>div{border-bottom:1px solid #666;padding:3px 0}
+.banner{background:#ccc;padding:10px;display:grid;gap:5px}
+#hub:has(button:nth-child(4)){gap:5px}
+.tile{position:relative;gap:0;overflow:visible}
+.tile svg,.pick svg,.portrait svg{vertical-align:middle}
+.tile .strip{display:flex;align-items:center;justify-content:space-between;width:100%;height:13px;border-bottom:1px solid;flex:none;color:black}
+.strip em{font:900 11px/12px Arial;min-width:12px;background:white;font-style:normal;color:black}
+.strip .who{background:black;color:white;font-size:10px;min-width:16px}
+.tile .site{display:flex;justify-content:center;align-items:center;gap:1px;width:100%;height:18px;font:bold 11px Arial}
+.tile .site svg{flex:none}
+.tile .title{line-height:13px}
+.tile .pawns{display:flex;justify-content:center;align-items:center;line-height:0;width:100%}
+.tile.here{background:black;color:white}
+.tile.here .strip{border-color:white}
+.tile.here .strip .who{box-shadow:inset 0 0 0 1px white}
+.tile:not(.corner).side .strip{height:12px}
+.tile:not(.corner).side .site,.tile:not(.corner).side .pawns{height:22px}
+.tile:not(.corner).side .title{line-height:12px}
+.tile .strip{margin-bottom:auto}
+.tile:not(.corner):has(.strip) .title{margin-top:auto}
+.tile:not(.corner):has(.strip) .site,.tile:not(.corner):has(.strip) .pawns{margin-bottom:auto}
+.z0{background:#ccc}
+.z1{background:repeating-linear-gradient(90deg,black 0 2px,white 2px 5px)}
+.z2{background:repeating-linear-gradient(135deg,black 0 2px,white 2px 6px)}
+.z3{background:#666}
+.z4{background:conic-gradient(black 25%,white 0 50%,black 0 75%,white 0) 0 0/8px 8px}
+.z5{background:repeating-linear-gradient(0deg,black 0 2px,white 2px 4px)}
+.z6{background:radial-gradient(black 1.5px,white 2px) 0 0/6px 6px}
+.z7{background:black}
+.z8{background:repeating-linear-gradient(90deg,#666 0 5px,white 5px 8px)}
+.roster{display:flex;justify-content:space-evenly;border:2px solid;font:bold 14px Arial}
+.roster>div{flex:1;padding:3px 0}
+.roster>div+div{border-left:1px solid black}
+.roster svg{vertical-align:middle;margin-right:4px}
+#hub:has(.roster)>svg{height:135px}
+.pick,.portrait,.rolls{display:flex;gap:5px;align-items:center;justify-content:center}
+.pick{font-size:14px}
+.portrait{font-size:22px}
+#hub:has(.cert){gap:6px;padding:8px}
+.cert{border:4px double;padding:5px 10px;text-align:center}
+.cert .row{font:14px/18px Arial;border-bottom:1px dotted #666}
+.cert .row span+span{font-weight:bold}
+.cert h2{font-size:22px;margin:3px 0}
+.cert .seal{height:12px;border:1px solid}
+.cert strong{font:bold 11px Arial;letter-spacing:1.5px}
+.cert .now{background:#ccc}
+.cert footer{font:bold 13px/18px Arial}
+.pieces{grid-template-columns:repeat(auto-fit,minmax(60px,1fr))}.pieces .pick{font-size:12px;gap:1px}
+.ink,.here,.selected{--cut:black}
+.tile .cluster{display:grid;grid-template-columns:repeat(2,16px);gap:0;justify-content:center}
+.tile .site .cluster{flex:none}
+.tile .cluster svg{display:block}
+.tile .multi{display:flex;align-items:center;justify-content:center;margin-bottom:auto}
+.tile .multi.side-by-side .cluster{display:flex;gap:0}
+.tile .multi.side-by-side{height:22px}
+.tile .multi.side-by-side .cluster svg{width:11px;height:12px}
+.tile .multi:not(.side-by-side) .cluster{grid-template-columns:repeat(2,17px)}
+.tile .multi:not(.side-by-side) .cluster svg{width:17px;height:17px}
+.tile .multi:not(.side-by-side)>svg{width:12px}
+#hub:has(.cert) .cert .row{line-height:17px}
+</style>
+<main><section id="board"><div id="hub"></div></section><aside></aside></main>
+<script>
+const $=s=>document.querySelector(s),hub=$('#hub'),panel=$('aside')
+function fit(){$('main').style.transform='scale('+Math.min(1,innerWidth/800,innerHeight/480)+')'}
+onresize=fit;fit()
+const tokens=['Coupe','Crown','Briefcase','Bulldog','Locomotive','Diamond','Airplane','Money Bag']
+let picks=[0,1,6,5]
+const glyphs={
+ Coupe:'<path d="M1 21v-6l3-2 4-7h11l5 7 6 1 1 7z"/><path fill="white" d="M6 13l4-5h3v5zm9 0V8h3l4 5z"/><g stroke="white"><circle cx="8" cy="21" r="4"/><circle cx="25" cy="21" r="4"/></g>',
+ Crown:'<path d="M2 8l8 7 6-11 6 11 8-7-4 14H6zm4 16h20v3H6z"/><circle cx="3" cy="7" r="2"/><circle cx="29" cy="7" r="2"/><circle cx="16" cy="4" r="2"/><path fill="white" d="M16 13l3 4-3 3-3-3z"/>',
+ Briefcase:'<path d="M9 10V4h14v6h-3V7h-8v3z"/><rect x="1" y="9" width="30" height="18" rx="3"/><path stroke="white" stroke-width="2" d="M1 16h30M9 14v6m14-6v6"/>',
+ Bulldog:'<path d="M3 23l3-10-5-5 8-5 6 3h3l6-3 7 5-5 5 3 10-6 5H9z"/><path fill="white" d="M6 23q3-10 10-7 7-3 10 7l-7 1-3-3-3 3zM7 10l6 2-2 2H8zm18 0-6 2 2 2h3z"/><path d="M12 17h8l-4 4z"/>',
+ Locomotive:'<path d="M1 5h14v3h-2v5h9V9h-2V5h9v4h-2v4h2v6l3 4H2V8H1z"/><path fill="white" d="M5 9h5v5H5z"/><g stroke="white"><circle cx="8" cy="22" r="5"/><circle cx="18" cy="23" r="4"/><circle cx="26" cy="23" r="4"/></g>',
+ Diamond:'<path d="M1 12l7-8h16l7 8-15 16z"/><path fill="none" stroke="white" stroke-width="1.7" d="M2 12h28M16 27L9 12l7-8 7 8z"/>',
+ Airplane:'<path d="M2 12l3-2 11 3L26 3q5-3 4 2l-9 11 2 11-3 2-5-9-6 4-1 5-2 1-1-6-5-2 2-2h5l5-5z"/>',
+ 'Money Bag':'<path d="M9 2h14l-4 7q19 20-3 20T13 9z"/><path stroke="white" stroke-width="2" fill="none" d="M10 9h12m-2 6q-7-3-7 1 0 2 4 2t2 4q-3 2-7 0m4-10v13"/>',
+ HQ:'<path d="M2 28V12h6V6h4V1h3v5h5v9h-3V9h-6v18H8V16H5v12zM13 19h10v-5l9 7-9 7v-5H13z"/>',
+ Market:'<path fill="none" stroke="currentColor" stroke-width="3" d="M2 16l8-9 6 5 12-9m-8 0h9v8M4 28v-8m7 8V15m7 13V18m7 10V14"/>',
+ Bank:'<path d="M1 10l15-8 15 8v2H1zm3 4h4v10H4zm10 0h4v10h-4zm10 0h4v10h-4zM1 26h30v3H1z"/>',
+ Audit:'<path d="M3 28v-4q8-11 16 0v4z"/><circle cx="11" cy="11" r="6"/><circle cx="22" cy="15" r="6" fill="white" stroke="currentColor" stroke-width="3"/><path stroke="currentColor" stroke-width="4" d="M25 20l5 8"/>',
+ Shop:'<path d="M2 14L6 5h20l4 9v3H2zM5 19h22v9H5z"/><path stroke="white" stroke-width="3" d="M10 7l-1 8m7-8v8m6-8 1 8M14 22v6"/>',
+ Offices:'<path d="M2 28V9h12v19zm14 0V3h14v25z"/><path stroke="white" stroke-width="3" d="M5 14h6m-6 6h6m8-12h8m-8 6h8m-8 6h8"/>',
+ Tower:'<path d="M4 29V11h5V6h5V0h4v6h5v5h5v18z"/><path stroke="white" stroke-width="3" d="M10 15h12m-12 5h12m-12 5h12"/>',
+ News:'<path fill="none" stroke="currentColor" stroke-width="3" d="M2 9v16h27V4H7v21M11 10h14m-14 5h14m-14 5h14"/>',
+ Stock:'<path d="M3 27V15h6v12zm10 0V9h6v18zm10 0V3h6v24z"/>'
+}
+function icon(name,size){
+ return '<svg role="img" aria-label="'+name+'" width="'+size+'" height="'+size+'" viewBox="0 0 32 32" fill="currentColor">'+glyphs[name].replaceAll('"white"','"var(--cut,white)"')+'</svg>'
+}
+function token(p,size){return icon(tokens[p.token??p.id],size)}
+function dice(n,size){
+ const dots=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]][n]
+ return '<svg aria-label="Die '+n+'" width="'+size+'" height="'+size+'" viewBox="0 0 48 48"><rect x="2" y="2" width="44" height="44" rx="7" fill="white" stroke="black" stroke-width="3"/>'+dots.map(i=>'<circle cx="'+(12+i%3*12)+'" cy="'+(12+Math.floor(i/3)*12)+'" r="4"/>').join('')+'</svg>'
+}
+function pickPiece(i){
+ card('Player '+(i+1),'Choose a piece','',grid(tokens.map((name,j)=>btn(icon(name,29)+name,()=>{
+  const old=picks.indexOf(j);if(old>=0)picks[old]=picks[i]
+  picks[i]=j;setup()
+ },'pick '+(picks[i]===j?'selected':''),picks.slice(0,num).some((n,k)=>k!==i&&n===j))).join(''),'two')+btn('Cancel',setup))
+}
+function city(){
+ const strip=g.p.map(p=>'<div class="'+(p===me()?'ink':'')+'">'+token(p,29)+'<strong>P'+(p.id+1)+'</strong><div>'+(p.out?'Out':cash(p.cash))+'</div></div>').join('')
+ hub.innerHTML=art+'<div class="roster">'+strip+'</div>'
+}
+
+const names=['Coupe','Crown','Airplane','Diamond'], zones=['Old Town','Foundry','Museum Mile','The Arcade','Financial Row','Tech Park','Fashion District','Summit Hill']
+const places=['HQ','Alder','Birch','News','Metro','Iron','Stock','Copper','Market','Lyric','News','Opera','Tram','Pixel','Plaza','Stock','Bank','Mint','Ledger','Stock','Bus','News','Circuit','Vertex','Audit','Satin','Velvet','News','Rail','Crest','Stock','Skyline']
+const streets=['Alder Lane','Birch Court','Iron Works','Copper Way','Lyric Hall','Opera Square','Pixel Park','Plaza Center','Mint Street','Ledger Lane','Circuit Drive','Vertex Labs','Satin Row','Velvet Avenue','Crest Heights','Skyline Tower']
+let di=0
+const map=places.map((name,i)=>{
+ let side=i>>3,k=i%8,corner=!k,transit=k===4,lot=!corner&&!['News','Stock'].includes(name)
+ let d=transit?8:lot?Math.floor(di++/2):-1
+ return {name,i,d,corner,transit,lot,price:!lot?0:transit?180:100+d*40,
+ title:corner?['Headquarters','Stock Exchange','Central Bank','Tax Audit'][side]:transit?name+' Line':lot?streets[di-1]:name,
+ r:[1,k+1,9,9-k][side],c:[k+1,9,9-k,1][side]}
+})
+const lots=map.filter(t=>t.lot),key='conglomerate.1',cash=n=>'$'+n.toLocaleString('en-US'),die=()=>1+Math.floor(Math.random()*6)
+let g=null,num=3,rounds=14,saved=true,actions=[],focus=null
+try{g=JSON.parse(localStorage.getItem(key))}catch{saved=false}
+const me=()=>g.p[g.turn],deed=t=>g.assets[t.i],holds=p=>lots.filter(t=>deed(t)?.id===p.id)
+const set=(p,d)=>holds(p).filter(t=>t.d===d),clear=t=>!deed(t).loan
+const pairs=p=>zones.filter((_,d)=>set(p,d).filter(clear).length===2).length
+const worth=p=>p.cash+holds(p).reduce((v,t)=>v+t.price+deed(t).level*80-(deed(t).loan?t.price/2:0),0)+pairs(p)*100+p.shares*30
+function rent(t){
+ const a=deed(t);if(a.loan)return 0
+ const n=set(g.p[a.id],t.d).filter(clear).length
+ return t.transit?35*n:t.price/5*(n===2?2:1)+a.level*55
+}
+function start(){
+ g={p:names.slice(0,num).map((name,id)=>({name:tokens[picks[id]],token:picks[id],id,cash:1100,pos:0,shares:0,out:false})),assets:{},turn:0,round:1,limit:rounds,phase:'ready',roll:[],marketIndex:1,trade:false,msg:'',laps:0}
+ draw()
+}
+const row=(a,b)=>'<div class="row"><span>'+a+'</span><span>'+b+'</span></div>'
+const grid=(s,cls='')=>'<div class="group '+cls+'">'+s+'</div>'
+const btn=(s,f,cls='',off=false)=>'<button class="'+cls+'" data-i="'+(actions.push(f)-1)+'" '+(off?'disabled':'')+'>'+s+'</button>'
+const back=()=>btn('Back',draw)
+document.onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled)actions[b.dataset.i]()}
+function card(tag,title,body,opts=''){
+ hub.innerHTML='<div class="label">'+tag+'</div><h2>'+title+'</h2><div>'+body+'</div>'+grid(opts)
+}
+const art=`<div class="label">City property exchange</div>
+<svg viewBox="0 0 320 160" width="100%" aria-hidden="true">
+<defs><pattern id="grid" width="9" height="10" patternUnits="userSpaceOnUse"><rect width="9" height="10"/><rect x="2" y="2" width="4" height="5" fill="white"/></pattern></defs>
+<circle cx="165" cy="86" r="78" fill="#ccc"/>
+<path fill="#666" d="M10 145V92h34v16h30V60h34v51h51V70h62V42h27v66h38V82h21v63Z"/>
+<path d="M0 150v-26h22v-14h27V70h30v61h13V88h31V48h14V33h9V19h9V4h3v15h9v14h8v15h12v77h10V77l35-17v75h15V91h27v26h26v14h20v19Z"/>
+<path fill="url(#grid)" d="M54 76h21v55H54zM99 95h22v38H99zM128 54h54v86h-54zM202 82h26v58h-26zM252 98h18v40h-18z"/>
+<path stroke="black" stroke-width="3" d="M0 156H320"/></svg>
+<h1 style="font:bold 31px Georgia;letter-spacing:-1px">CONGLOMERATE</h1><div class="note">Buy the block. Build the city.</div>`
+function board(){
+ document.querySelectorAll('.tile').forEach(e=>e.remove())
+ for(const t of map){
+  const a=g&&focus==='play'&&deed(t),here=g&&focus==='play'?g.p.filter(p=>!p.out&&p.pos===t.i):[]
+  const b=document.createElement('button')
+  b.dataset.i=actions.push(()=>{if(g&&focus==='play')info(t)})-1
+  b.className='tile'+(t.corner?' corner':'')+(g&&focus==='play'&&me().pos===t.i?' here':'')
+  b.style.gridArea=t.r+' / '+t.c
+  const band=t.transit?'T':'ABCDEFGH'[t.d]
+  const side=t.c===1||t.c===9
+  if(side)b.classList.add('side')
+  const label='<span class="title">'+t.name+'</span>'
+  const width=side?62:45
+  const size=Math.min(Math.floor(width/here.length),t.corner?22:side&&t.lot?22:30)
+  const pawns=here.length?'<span class="pawns">'+here.map(p=>token(p,size)).join('')+'</span>':''
+  const level=a?.level||0
+  const building=level?icon(['','Shop','Offices','Tower'][level],16):''
+  if(t.lot){
+   const strip='<span class="strip z'+t.d+'"><em>'+band+'</em>'+(a?'<em class="who">'+(a.loan?'M':'P')+(a.id+1)+'</em>':'')+'</span>'
+   const site='<span class="site">'+building+cash(t.price)+'</span>'
+   const multi='<div class="multi '+(side?'side-by-side':'')+'">'+building+'<span class="cluster">'+here.map(p=>token(p,16)).join('')+'</span></div>'
+   b.innerHTML=strip+label+(here.length>=3?multi:here.length?'<span class="pawns">'+building+here.map(p=>token(p,Math.min(size,Math.floor((width-(level?16:0))/here.length)))).join('')+'</span>':site)
+  }else if(t.corner)b.innerHTML=icon(t.name,here.length?25:37)+label+pawns
+  else b.innerHTML=(pawns||icon(t.name,22))+label
+  b.title=[t.title,a?'P'+(a.id+1)+' · '+(a.loan?'Mortgaged':['Vacant','Shop','Offices','Tower'][level]):'',...here.map(p=>p.name)].filter(Boolean).join(' · ')
+  b.setAttribute('aria-label',b.title)
+  $('#board').appendChild(b)
+ }
+}
+function setup(){
+ focus='setup';actions=[];board();hub.innerHTML=art+'<small>Tap a piece on the right to change it.</small>'
+ panel.innerHTML='<div class="label">Local pass & play</div><h2>New game</h2><strong>Players</strong>'+
+ grid([2,3,4].map(n=>btn(n,()=>{num=n;setup()},n===num?'selected':'')).join(''),'three')+
+ grid(picks.slice(0,num).map((j,i)=>btn(icon(tokens[j],30)+' P'+(i+1),()=>pickPiece(i),'pick')).join(''),'pieces')+
+ '<strong>Length</strong>'+grid([8,14,0].map(n=>btn(n?n+' rounds':'Last standing',()=>{rounds=n;setup()},rounds===n?'selected':'')).join(''),'three')+
+ '<p>'+(rounds?'Lead in net worth at the end of the final round or be the last solvent trader.':'Last solvent player wins. Dues start at $15 in round 13 and rise $15 each round.')+'</p>'+
+ btn('Start game',start,'ink large')+grid(btn('Rules',()=>rules(0))+(g?btn('Resume',draw):''),g?'two':'')
+}
+function draw(){
+ focus='play';actions=[];board()
+ try{localStorage.setItem(key,JSON.stringify(g))}catch{saved=false}
+ const p=me(),ready=g.phase==='ready',end=g.phase==='end',done=g.phase==='done'
+ const command=ready?btn('Roll dice',roll,'ink large'):end?btn('New game',setup,'ink large'):done?btn(dues()&&!g.paid?'Pay dues · '+cash(dues()):'End turn',()=>{if(dues()&&!g.paid){g.paid=true;bill(dues())}else next()},'ink large'):btn('Return to decision',draw,'ink large')
+ panel.innerHTML='<div class="label">'+row('Conglomerate','Round '+g.round+(g.limit?'/'+g.limit:''))+'</div><h2>'+row('<span class="portrait">'+token(p,35)+p.name+'</span>',cash(p.cash))+'</h2>'+
+ '<div class="stats">'+row('Shares '+p.shares+'/3','Market '+cash(rate())+' each')+row(holds(p).length+' deeds · '+pairs(p)+' pairs','Worth '+cash(worth(p)))+'</div>'+
+ '<div class="banner"><h3>'+map[p.pos].title+'</h3>'+row(g.roll.length?'Dice '+g.roll.join(' + '):'Awaiting roll',g.laps?'HQ +$160':'')+'</div>'+command+
+ grid(btn('Portfolio',()=>portfolio(0),'',!ready&&g.phase!=='debt')+btn('Trade',trade,'',!ready||g.trade)+btn('Standings',scores)+btn('Rules',()=>rules(0)),'two')+
+ row('<small>'+(saved?'AUTO-SAVED':'SESSION ONLY')+'</small>',btn('Menu',menu))
+ city()
+ if(ready&&g.msg)card('Boardroom',p.name,g.msg,btn('Show city',city))
+ if(!ready)({route,land,auction,debt,done:()=>card('Turn report',p.name,g.msg),end:scores,offer})[g.phase]()
+}
+function phase(s){g.phase=s;draw()}
+function dues(){return g.limit?0:Math.max(0,g.round-12)*15}
+function finish(msg){g.msg=msg;phase('done')}
+function roll(){g.roll=[die(),die()];phase('route')}
+function route(){
+ const p=me(),[a,b]=g.roll
+ const option=(n,fee)=>btn(n+' → '+map[(p.pos+n)%32].title+(fee?' · $25':''),()=>{
+  p.cash-=fee;g.laps=p.pos+n>=32;p.pos=(p.pos+n)%32;if(g.laps)p.cash+=160
+  g.event=Math.floor(Math.random()*news.length);phase('land')
+ },fee?'':'ink',p.cash<fee)
+ card('Choose your move','<span class="rolls">'+dice(a,60)+' + '+dice(b,60)+' = '+(a+b)+'</span>','Move the full roll free or pay $25 to use the first die. Passing HQ pays $160.',option(a+b,0)+option(a,25))
+}
+const rate=()=>[60,110,85][g.marketIndex]
+const news=[
+ ['Patent royalties','Your office chair design goes national. Collect $90.',90],
+ ['Elevator repairs','The express lift now stops between floors. Pay $85.',-85],
+ ['Grand opening','The new shopping district draws a crowd. Collect $65.',65],
+ ['Parking ticket','Your limousine took up three spaces. Pay $45.',-45],
+ ['Record earnings','Your annual report makes the front page. Collect $120.',120],
+ ['City levy','Your share of downtown road repairs costs $110.',-110]
+]
+function certificate(t,opts){
+ const a=deed(t),base=t.price/5,owner=a?g.p[a.id]:null
+ const lines=t.transit?[1,2,3,4].map(n=>[n+' active line'+(n>1?'s':''),35*n]):
+ [['Base rent',base],['District pair',base*2],...['Shop','Offices','Tower'].map((n,i)=>[n+' with pair',base*2+55*(i+1)])]
+ const status=a?cash(t.price)+' · '+owner.name+' · '+(a.loan?'Mortgaged':'Rent '+cash(rent(t))):'For sale · '+cash(t.price)
+ hub.innerHTML='<div class="cert"><div class="seal z'+t.d+'"></div><strong>TITLE DEED &nbsp; / &nbsp; '+(t.transit?'TRANSIT':zones[t.d].toUpperCase())+'</strong><h2>'+t.title+'</h2><footer>'+status+'</footer>'+
+ lines.map(([k,v])=>row(k,cash(v))).join('')+
+ (t.transit?'':row('Build per level','$80'))+row('Mortgage value',cash(t.price/2))+'</div>'+grid(opts)
+}
+function land(){
+ const p=me(),t=map[p.pos],a=deed(t)
+ if(t.lot){
+  if(!a)return certificate(t,btn('Buy for '+cash(t.price),()=>{p.cash-=t.price;g.assets[t.i]={id:p.id,level:0,loan:false};finish('Bought '+t.title+' for '+cash(t.price)+'.')},'ink',p.cash<t.price)+btn('Start auction',beginAuction))
+  if(a.id!==p.id&&!a.loan)return card('Rent due',t.title,'Owned by '+g.p[a.id].name+'.',btn('Pay '+cash(rent(t)),()=>bill(rent(t),a.id),'ink'))
+  return card('Property visit',t.title,a.loan?'Mortgaged. No rent due.':'Your own property. No rent due.',btn('Continue',()=>finish('No rent at '+t.title+'.')))
+ }
+ if(t.name==='News'){
+  const [title,body,v]=news[g.event]
+  return card('Business news',title,body,btn('Resolve',()=>{if(v<0)bill(-v);else{p.cash+=v;finish(body)}},'ink'))
+ }
+ if(t.name==='Stock')return card('Brokerage','Stock award','Take one share to sell later or accept a $35 cash dividend.',btn('Take share',()=>{p.shares++;finish('Received one share.')},'ink',p.shares>=3)+btn('Collect $35',()=>{p.cash+=35;finish('Collected $35.')}))
+ if(t.i===24)return card('Audit','Capital gains tax','Pay $50 plus $20 per share, or surrender one share.',btn('Pay '+cash(50+20*p.shares),()=>bill(50+20*p.shares))+btn('Surrender share',()=>{p.shares--;finish('Settled tax bill.')},'',!p.shares))
+ const v=t.i===8?rate()+40:rate()
+ card('Financial services',t.title,'Sell shares at the displayed total or take a $40 directors’ fee.',btn('Sell '+p.shares+' for '+cash(v*p.shares),()=>{p.cash+=v*p.shares;p.shares=0;finish('Shares sold at '+cash(v)+' per share.')},'ink',!p.shares)+btn('Earn $40',()=>{p.cash+=40;finish('Earned $40.')}))
+}
+function beginAuction(){
+ g.bid={high:-1,price:0,turn:g.turn,ids:g.p.filter(p=>!p.out).map(p=>p.id)}
+ phase('auction')
+}
+function auction(){
+ const b=g.bid,p=g.p[b.turn],t=map[me().pos]
+ function step(n){
+  if(n){b.price+=n;b.high=b.turn}else b.ids=b.ids.filter(i=>i!==b.turn)
+  const eligible=b.ids.filter(i=>i!==b.high&&g.p[i].cash>=b.price+10)
+  if(!eligible.length){
+   if(b.high<0)return finish('No bids. The deed stays available.')
+   const winner=g.p[b.high];winner.cash-=b.price;g.assets[t.i]={id:b.high,level:0,loan:false}
+   return finish(winner.name+' won '+t.title+' for '+cash(b.price)+'.')
+  }
+  do{b.turn=(b.turn+1)%g.p.length}while(!eligible.includes(b.turn))
+  draw()
+ }
+ card('Pass to '+p.name,t.title+' · '+cash(t.price),(b.high<0?'No bids yet':g.p[b.high].name+' leads at '+cash(b.price))+'<br>'+p.name+' has '+cash(p.cash)+'.',
+ grid([10,50,100].map(n=>btn('+'+cash(n),()=>step(n),'',p.cash<b.price+n)).join(''),'three')+btn('Pass permanently',()=>step(0)))
+}
+function bill(n,id=-1){
+ g.due={n,id};if(me().cash>=n)settle();else phase('debt')
+}
+function settle(){
+ const {id,n}=g.due
+ me().cash-=n;if(id>=0)g.p[id].cash+=n
+ finish('Paid '+cash(n)+' to '+(id<0?'the bank':g.p[id].name)+'.')
+}
+function debt(){
+ const p=me(),n=g.due.n
+ card('Outstanding payment','Due '+cash(n),'Sell improvements, mortgage deeds or sell shares until you can pay.',
+ p.cash>=n?btn('Pay in full',settle,'ink'):btn('Manage deeds',()=>portfolio(0),'',!holds(p).length)+btn('Sell shares at $30 each',()=>{p.cash+=30*p.shares;p.shares=0;draw()},'',!p.shares)+btn('Declare bankruptcy',()=>card('Confirm withdrawal','Leave the game?','Your assets will be liquidated. This cannot be undone.',btn('Withdraw',bankrupt,'ink')+back()),'',holds(p).some(t=>!deed(t).loan)||p.shares>0))
+}
+function bankrupt(){
+ const p=me();if(g.due.id>=0)g.p[g.due.id].cash+=p.cash
+ holds(p).forEach(t=>delete g.assets[t.i]);p.cash=0;p.out=true
+ if(g.p.filter(q=>!q.out).length===1)phase('end');else next()
+}
+function next(){
+ do{
+  if(++g.turn===g.p.length){
+   g.turn=0
+   if(g.round===g.limit){g.turn=g.p.find(p=>!p.out).id;return phase('end')}
+   g.round++;g.marketIndex=(g.marketIndex+1)%3
+  }
+ }while(me().out)
+ g.paid=false;g.trade=false;g.msg='';g.roll=[];g.laps=false;phase('ready')
+}
+function portfolio(i){
+ const a=holds(me())
+ card('Portfolio',me().name,a.length?'Choose a deed to manage.':'No deeds yet.',
+ a.slice(i,i+3).map(t=>btn(t.title+' · '+(deed(t).loan?'mortgaged':cash(rent(t))+' fee'),()=>info(t))).join('')+
+ grid((a.length>3?btn('More',()=>portfolio(i+3<a.length?i+3:0)):'')+back(),a.length>3?'two':''))
+}
+function info(t){
+ const p=me(),a=deed(t)
+ let opts='',body=t.lot?'Price '+cash(t.price)+' · '+(a?g.p[a.id].name+' · Rent '+cash(rent(t)):'Available'):'City event'
+ if(a&&a.id===p.id&&['ready','debt'].includes(g.phase)){
+  const cost=t.price/2
+  function apply(v,level,loan){p.cash+=v;a.level=level;a.loan=loan;draw();info(t)}
+  if(a.loan)opts=btn('Redeem · '+cash(cost+15),()=>apply(-cost-15,0,false),'',p.cash<cost+15||g.phase==='debt')
+  else{
+   if(!t.transit){
+    body+='<br>'+['Vacant','Shop','Offices','Tower'][a.level]+' · Level '+a.level+'/3'
+    opts+=btn(a.level===3?'Tower complete':'Build '+['shop','offices','tower'][a.level]+' $80 · rent +$55',()=>apply(-80,a.level+1,false),'',a.level>=3||p.cash<80||set(p,t.d).filter(clear).length!==2||g.phase==='debt')
+    if(a.level)opts+=btn('Sell one level · +$40',()=>apply(40,a.level-1,false))
+   }
+   if(!a.level)opts+=btn('Mortgage · +'+cash(cost),()=>apply(cost,0,true))
+  }
+ }
+ if(t.lot&&!opts)return certificate(t,back())
+ if(t.lot)opts+=grid(btn('View deed',()=>certificate(t,btn('Return to property',()=>info(t))))+back(),'two')
+ card(t.lot?t.transit?'Transit':zones[t.d]:'City',t.title,body,opts||back())
+}
+let deal
+function trade(){
+ card('Trade','Find a partner','One offer per turn. Only clear, unimproved deeds can change hands.',
+ g.p.filter(p=>!p.out&&p!==me()).map(p=>btn(p.name,()=>{deal={id:p.id,give:-1,take:-1,net:0};chooseDeed(true,0)})).join('')+back())
+}
+function chooseDeed(give,i){
+ const p=give?me():g.p[deal.id],a=holds(p).filter(t=>clear(t)&&!deed(t).level)
+ function choose(id){deal[give?'give':'take']=id;if(give)chooseDeed(false,0);else terms()}
+ card('Trade',give?'You give':'You receive','Choose a deed from '+p.name+'.',a.slice(i,i+2).map(t=>btn(t.title+' · '+cash(t.price),()=>choose(t.i))).join('')+
+ grid(btn('No deed',()=>choose(-1))+(a.length>2?btn('More',()=>chooseDeed(give,i+2<a.length?i+2:0)):'')+back(),'three'))
+}
+function summary(d){
+ return '<div class="stats">'+row(me().name+' gives',map[d.give]?.title||'—')+row(g.p[d.id].name+' gives',map[d.take]?.title||'—')+
+ (d.net?row((d.net>0?me():g.p[d.id]).name+' pays',cash(Math.abs(d.net))):'No cash')+'</div>'
+}
+function terms(){
+ card('Trade','Adjust cash',summary(deal),
+ grid([-100,-25,25,100].map(n=>btn((n>0?'Pay ':'Ask ')+cash(Math.abs(n)),()=>{deal.net+=n;terms()},'',deal.net+n>me().cash||deal.net+n< -g.p[deal.id].cash)).join(''),'two')+
+ grid(back()+btn('Make offer',()=>{g.deal=deal;g.trade=true;phase('offer')},'ink',deal.take<0&&deal.give<0),'two'))
+}
+function offer(){
+ const d=g.deal,p=me(),q=g.p[d.id]
+ function resolve(yes){
+  if(yes){
+   p.cash-=d.net;q.cash+=d.net
+   if(d.give>=0)g.assets[d.give].id=q.id
+   if(d.take>=0)g.assets[d.take].id=p.id
+  }
+  g.msg=q.name+(yes?' accepted.':' declined.')+' Return to '+p.name+'.';phase('ready')
+ }
+ card('Pass to '+q.name,'Trade offer',summary(d),btn('Accept',()=>resolve(true),'ink')+btn('Decline',()=>resolve(false)))
+}
+function scores(){
+ const a=g.p.filter(p=>!p.out).sort((a,b)=>worth(b)-worth(a)),end=g.phase==='end'
+ card(end?'Final ledger':'Net worth',end?(a[1]&&worth(a[1])===worth(a[0])?'Shared victory':a[0].name+' wins!'):'Standings',
+ '<div class="stats">'+a.map(p=>row(p.name,cash(worth(p)))).join('')+'</div>',end?btn('Play again',start,'ink'):back())
+}
+function menu(){
+ card('Boardroom','Game menu','Starting a new game replaces the saved match.',btn('Game setup',setup)+back())
+}
+const pages=[
+ ['The goal','Two to four traders share the screen. Finish with the highest net worth or be the last solvent player. A tie shares victory. Net worth adds cash, deed prices, $80 per level, $30 per share and $100 per clear pair, less mortgages.'],
+ ['Movement','Before rolling, manage your portfolio or offer a trade. Roll two dice. Move the total for free or use only the first die for $25. Crossing or landing on HQ pays $160. Resolve your space and end your turn.'],
+ ['The board','Your piece marks your position. A–H and patterns mark pairs. T means transit. P shows the owner, M a mortgage. Tap a deed to check its rent. Occupied spaces show pieces in place of prices.'],
+ ['Buy or bid','Buy an open deed at list price or send it to auction. Everyone may bid, starting with the active player. Raise by $10, $50 or $100. Passing removes you. Highest bid wins. If all pass, the deed stays available.'],
+ ['Rent','Pay the owner one fifth of list price. Two active deeds with matching letters double the base rent. Each transit line charges $35 per active line its owner holds. Your own properties and all mortgaged spaces are free.'],
+ ['Development','Build on a clear pair for $80 per level, progressing from shop to offices to tower. Each level adds $55 to rent. Sell levels for $40 each. Existing levels retain their bonus if a pair breaks. Transit lines cannot be developed.'],
+ ['Trade','Offer one deed per side plus cash before rolling. Only unmortgaged deeds without upgrades can move. Pay adds cash from you. Ask requests it from your partner. Pass the device for approval. One submitted offer per turn.'],
+ ['Stock','Hold up to three shares. Sell at HQ or Bank at the posted rate. Market pays $40 extra per share. Rates cycle $110, $85, $60 by round. An audit costs a share or $50 plus $20 per share. News can pay or cost money.'],
+ ['Last standing','In this elimination mode only, every trader owes $15 at the end of their turn in round 13. Dues increase $15 each round thereafter. Manage assets if short. The last solvent player wins.'],
+ ['Debt','Mortgage an unimproved deed for half its price. Redeem before rolling for principal plus $15. If short on a bill, sell levels, mortgage deeds and sell shares for $30 each. If still short, withdraw. Remaining cash goes to the creditor and deeds reopen.']
+]
+function rules(i){
+ const [title,body]=pages[i]
+ card('Rules '+(i+1)+' / '+pages.length,title,body,grid(btn('Prev',()=>rules(i-1),'',i===0)+btn('Close',focus==='setup'?setup:draw)+btn('Next',()=>rules(i+1),'',i===pages.length-1),'three'))
+}
+if(g){picks=g.p.map((p,i)=>p.token??i);for(let i=0;picks.length<4;i++)if(!picks.includes(i))picks.push(i);draw()}else setup()
+</script></html>
+
+
