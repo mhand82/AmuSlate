@@ -41,16 +41,21 @@ function clearMatch(retainComposer = false) {
 const onlinePage = byId('matches-title').closest('section');
 function showAccountView() {
   if (onlinePage.hidden) return;
-  const account = location.hash === '#account';
+  const account = ['#account','#beta-feedback'].includes(location.hash);
+  const admin = location.hash === '#beta-admin';
+  document.body.classList.toggle('admin-view', admin);
+  document.body.classList.toggle('matches-view', !account && !admin);
+  const adminLink = document.querySelector('.admin-nav');
+  adminLink.removeAttribute('aria-current');
   document.body.classList.toggle('account-view', account);
-  byId('matches-title').textContent = account ? 'My account' : 'Online matches';
+  byId('matches-title').textContent = admin ? 'Admin' : account ? 'My account' : 'Online matches';
   document.title = byId('matches-title').textContent + ' | Amuslate';
   byId('account-details').hidden = !account;
   byId('beta-signout').hidden = !account;
   byId('account-help').hidden = !account || Boolean(session);
   const online = byId('matches-link'), personal = byId('account-link');
   (account ? online : personal).removeAttribute('aria-current');
-  (account ? personal : online).setAttribute('aria-current', 'page');
+  (admin ? adminLink : account ? personal : online).setAttribute('aria-current', 'page');
 }
 
 function signOut(expired = true) {
@@ -280,8 +285,7 @@ async function appendMatchPage() {
     status.textContent = 'Match list updated. Pending matches are unavailable.';
     return;
   }
-  status.textContent = matchList.children.length || byId('lobbies').children.length
-    ? 'Your matches are up to date.' : 'No Connect Four matches in your latest matches.';
+  status.textContent = tables?.unified() ? '' : 'Your matches are up to date.';
 }
 
 async function acceptedSeatResult(result) {
@@ -715,6 +719,7 @@ async function openAccount(grant) {
         byId('account-email').textContent = grant.email || 'Unavailable';
         byId('account-help').hidden = true;
         byId('member').hidden = false;
+        showAccountView();
       } catch (error) {
         signOut(false);
         if (!restored) await auth('logout?scope=local', {}, grant.accessToken).catch(() => {});
@@ -1047,8 +1052,8 @@ try {
       const admin = document.querySelector('.admin-nav');
       admin.addEventListener('click', () => {
         if (admin.hidden) return;
-        history.replaceState(null, '', '#beta-admin');
-        showAccountView();
+        history.pushState(null, '', onlinePage.dataset.adminPath);
+        window.dispatchEvent(new PopStateEvent('popstate'));
       });
       byId('account-dashboard').onclick = () => {
         if (!admin.hidden) admin.click();
@@ -1109,6 +1114,7 @@ window.addEventListener('pageshow', event => {
 function installNavigation() {
   const routes = new Map();
   const matches = location.pathname;
+  onlinePage.dataset.adminPath = matches + '#beta-admin';
   const main = byId('main');
   for (const template of main.querySelectorAll('template[data-route]')) {
     const file = template.dataset.route;
@@ -1122,7 +1128,7 @@ function installNavigation() {
     document.body.classList.toggle('beta-online', !route);
     document.querySelectorAll('.masthead [aria-current]').forEach(link => link.removeAttribute('aria-current'));
     if (route) {
-      document.body.classList.remove('account-view');
+      document.body.classList.remove('account-view','admin-view','matches-view');
       if (!route.view) {
         route.view = document.createElement('div');
         route.view.append(route.template.content.cloneNode(true));
@@ -1153,7 +1159,7 @@ function installNavigation() {
     if (url.origin !== location.origin || url.search) return;
     const href = link.getAttribute('href');
     const destination = routes.has(url.pathname) && !url.hash ? url.pathname :
-      ['#online','#account','#beta-admin','matches.html','matches.html#beta-feedback'].includes(href)
+      ['#online','#account','#beta-admin','matches.html','matches.html#beta-feedback','matches.html#online'].includes(href)
         ? matches + (url.hash || '#online') : null;
     if (!destination) return;
     event.preventDefault();

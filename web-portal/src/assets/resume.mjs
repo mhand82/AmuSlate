@@ -38,10 +38,36 @@ const setups='#setupModal,#modal-setup,#setup-modal';
 const overlays='#privacy-shield,#modal-wild,#modal-color,#endModal,#modal-gameover,#gameover-modal';
 const open=node=>node.classList.contains('open')||node.classList.contains('active');
 const labels='#bj-banner,#mode-badge,#matchMeta,#top-mode-badge,#c4Target,#hud-mode,#shield-msg,#endModal [id],#modal-gameover [id],#gameover-modal [id]';
+// Keep only a closed marker so an older tab cannot restore the discarded board.
+async function discardSave(db,owner,slug,client,expected,base) {
+  const key=[owner,slug];
+  if(owner!=='guest'&&!client)throw Error('Reconnect before quitting.');
+  const marker=await new Promise((resolve,reject)=>{
+    const tx=db.transaction('games','readwrite');
+    const store=tx.objectStore('games'),read=store.get(key);
+    let next;
+    read.onsuccess=()=>{
+      const old=read.result;
+      if((old?.revision??0)!==expected || (base!==undefined && (old?.base??0)>base))return;
+      next={version:1,revision:expected+1,at:Date.now(),ended:true,state:{discarded:true},text:[],popups:[]};
+      if(client) Object.assign(next,{base:base??old?.base??0,sent:old?.sent??null,pending:crypto.randomUUID()});
+      store.put(next,key);
+    };
+    tx.oncomplete=()=>resolve(next);
+    tx.onabort=()=>reject(Error('Could not clear this save.'));
+  });
+  if(!marker)throw Error('Save changed. Reload to review it.');
+  if(client){
+    const result=await cloudGame(db,client,owner,slug).push().catch(()=>'pending');
+    if(result!=='saved')throw Error(result==='conflict'?'A newer cloud save exists. Reload to review it.':'Quit on device. Cloud update pending. Reconnect and refresh.');
+  }
+}
+
 export async function attach(game){
   const label=document.getElementById('save-label'), badge=document.getElementById('turn-label');
   const setup=document.querySelector(setups);
   let db,key,revision=0,live=false,dirty=false,stale=false,restoring=false;
+  let discarded=false;
   let cloud,blocked=false,syncing=false,timer,backoff=5000;
   function blockedSync(){
     blocked=true;
@@ -100,6 +126,7 @@ export async function attach(game){
       const state=structuredClone(game.read());
       const popups=[...document.querySelectorAll(overlays)].filter(open).map(n=>[n.id,n.classList.contains('open')?'open':'active']);
       const text=[...document.querySelectorAll(labels)].filter(n=>!n.children.length && !n.matches('button,input,select')).map(n=>[n.id,n.textContent]);
+      discarded=false;
       const expected=revision++;
       const data={version:1,revision,at:Date.now(),state,popups,text,ended};
       const tx=db.transaction('games','readwrite');
@@ -146,8 +173,35 @@ export async function attach(game){
         blocked=!!check.conflict;
       }catch{offline=true}
     }
+    const exit=document.querySelector('[data-return-library]');
+    if(exit){
+      exit.textContent='Save and leave';
+      const prompt=exit.closest('#modal-quit,#quitModal,#quit-modal')?.querySelector('p');
+      if(prompt)prompt.textContent='Keep your progress for later, or quit to remove this game from Continue playing.';
+      const quit=document.createElement('button');
+      quit.type='button';
+      quit.className=exit.className;
+      quit.textContent='Quit without saving';
+      quit.onclick=async event=>{
+        event.stopPropagation();
+        if(!confirm('Discard this game and remove it from Continue playing? This cannot be undone.'))return;
+        if(stale||blocked){alert('Reload and review your saves first.');return}
+        live=false;dirty=false;clearTimeout(timer);
+        document.body.inert=true;
+        try{
+          if(revision) await discardSave(db,saves.owner,game.slug,saves.client,revision);
+          stale=true;
+          location.replace(document.querySelector('#save-bar a').href);
+        }catch(error){alert(error.message);location.reload()}
+      };
+      exit.after(quit);
+    }
     label.title=saves.owner==='guest'?'Guest save in this browser':'Saved for your account in this browser';
-    if(data){
+    if(data?.ended && data.state?.discarded){
+      discarded=true;
+      revision=data.revision;
+      label.textContent='Autosave on';
+    }else if(data){
       revision=data.revision;
       if(data.version!==1)throw Error();
       restoring=true;
@@ -194,7 +248,7 @@ export async function attach(game){
     dispatchEvent(new Event('resize'));
   }
   document.addEventListener('click',event=>{
-    if(revision && setup.contains(event.target) && /(?:start|initCheckers)\w*\(/.test(event.target.closest('button')?.getAttribute('onclick')||'') &&
+    if(revision && !discarded && setup.contains(event.target) && /(?:start|initCheckers)\w*\(/.test(event.target.closest('button')?.getAttribute('onclick')||'') &&
         !confirm('Start a new game and replace your saved game'+(cloud?' on this account?':' on this device?'))){
       event.preventDefault();event.stopImmediatePropagation();
     }
@@ -218,6 +272,7 @@ export async function showSaves(launcher){
       const slug=link.getAttribute('href').split('/').pop().replace('.html','');
       return {link,slug,data:await load(db,[owner,slug])};
     }));
+    for(const row of rows) row.localRevision=row.data?.revision??0;
     let online=false;
     if(client){
       const index=await client.listBrowserSaves(owner).catch(()=>null);
@@ -225,6 +280,7 @@ export async function showSaves(launcher){
         online=true;
         for(const row of rows){
           const entry=index.data.find(item=>item.game_id===row.slug);
+          row.base=entry?.revision??0;
           if(row.data && (row.data.pending||row.data.base===undefined)){
             if(!entry||entry.revision===(row.data.base??0))
               void cloudGame(db,client,owner,row.slug).push().catch(()=>{});
@@ -242,12 +298,30 @@ export async function showSaves(launcher){
     const title=document.createElement('h2');
     title.textContent=online?'Continue playing':'Continue on this device';
     panel.append(title);
-    for(const {link,data,conflict} of active){
+    for(const {link,data,conflict,slug,localRevision,base} of active){
       const a=document.createElement('a');
       a.href=link.href;
       a.textContent=link.textContent.trim()+(conflict?' · Review saves':'')+' ›';
       a.title='Saved '+new Date(data.at).toLocaleString();
-      panel.append(a);
+      const line=document.createElement('div');
+      line.className='save-choice';
+      const name=link.textContent.trim();
+      a.textContent=conflict?name+' · Review saves':'Continue '+name;
+      line.append(a);
+      if(!conflict){
+        const quit=document.createElement('button');
+        quit.type='button';quit.textContent='Quit game';
+        quit.setAttribute('aria-label','Quit '+name+' without saving');
+        quit.onclick=async()=>{
+          if(!confirm('Discard '+name+' and remove it from Continue playing'+(client?' across your account':' on this device')+'? This cannot be undone.'))return;
+          quit.disabled=true;
+          try{await discardSave(db,owner,slug,client,localRevision,base)}
+          catch(error){alert(error.message)}
+          await refresh();
+        };
+        line.append(quit);
+      }
+      panel.append(line);
     }
   }
   await refresh();

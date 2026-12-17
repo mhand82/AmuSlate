@@ -201,3 +201,29 @@ body.beta-online:has(.game-page:not([hidden])) :is(.portal-intro,#online-games,.
 .continue-games h2 {font-size:18px;margin:0 0 10px}
 .continue-games a {display:inline-block;border:2px solid #181818;background:#181818;color:white;padding:10px 14px;margin:0 8px 8px 0;border-radius:8px;font-weight:700;text-decoration:none}
 .continue-games a:hover,.continue-games a:focus-visible {background:white;color:#181818}
+
+.masthead-inner { flex-wrap:wrap }
+.masthead nav { max-width:100% }
+.library-help { margin-bottom:1rem; max-width:60ch }
+.library-help summary { cursor:pointer; text-decoration:underline }
+.member-sync, body:has(#account-link.signed-in) .guest-sync { display:none }
+body:has(#account-link.signed-in) .member-sync { display:inline }
+
+#beta-link, body.beta-online #online-status:empty,
+body.beta-online .portal-intro > p:has(a[href="player.html"]),
+body.beta-online.matches-view #member > :not(#online-games,#match-updates),
+body.beta-online.admin-view #member > :not(#beta-admin,#owner-catalog,#beta-inbox),
+body.beta-online.account-view #member > :is(#match-updates,#beta-inbox),
+body.beta-online:not(.admin-view) #member > :is(#owner-catalog,#beta-admin,#beta-inbox) { display:none!important }
+.match-panel { border:1px solid #aaa; padding:clamp(.7rem,2vw,1.25rem); margin:1rem 0; background:white }
+.match-panel h3,.match-panel summary {font:700 1.15rem/1.4 system-ui;margin:0}
+.match-panel [data-match],.match-alert {display:flex;flex-wrap:wrap;align-items:center;gap:.6rem}
+.match-panel [data-match] {padding-top:.75rem;margin-top:.75rem;border-top:1px solid #ccc}
+.match-panel strong {flex:1 1 14rem}
+.match-alert:not([hidden]) {position:fixed;bottom:1rem;right:1rem;max-width:calc(100vw - 2rem);z-index:3000;color:white;background:#151515;border:2px solid white;padding:.7rem 1rem}
+.match-alert[hidden] {display:none}
+.match-alert button {color:black;background:white;min-height:36px}
+
+.save-choice {display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;margin-bottom:.6rem}
+.continue-games .save-choice a {margin:0}
+.save-choice button {min-height:44px;border:1px solid currentColor;border-radius:8px;padding:.55rem .9rem;color:#702810;background:transparent;cursor:pointer;font:inherit}

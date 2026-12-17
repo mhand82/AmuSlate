@@ -24,6 +24,20 @@ function outcome(row) {
   return row.turn === row.seat ? "Your turn" : "Waiting";
 }
 // Version 1 sends both score columns in seat order, including on waiting turns.
+function animateRoll(diceButtons) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (const die of diceButtons) {
+    if (die.getAttribute("aria-pressed") === "true") continue;
+    const face = die.querySelector("span");
+    // Only change the visible face. The settled value is always authoritative.
+    face?.animate?.([
+      {transform:"rotate(-25deg) scale(.78)", filter:"invert(1)", backgroundColor:"white", color:"black"},
+      {transform:"rotate(24deg) scale(.9)", filter:"none", backgroundColor:"white", color:"black"},
+      {transform:"rotate(-12deg) scale(.85)", filter:"invert(1)", backgroundColor:"white", color:"black"},
+      {transform:"none", filter:"none", backgroundColor:"white", color:"black"}
+    ], {duration:540, easing:"steps(3, end)"});
+  }
+}
 function drawYahtzee(frame, row, title, play) {
   const info = row.info?.match(/^Roll (\d)\/3 · Scores (\d+) \/ (\d+)$/);
   const scores = row.detail
@@ -312,7 +326,7 @@ export function createTables(config, session, transport, isBusy) {
   alerts.type = "checkbox";
   const label = el(
     "label",
-    " Turn notifications on this browser while the lobby is open",
+    " Browser alerts for invitations, moves and messages while this page is open",
   );
   label.prepend(alerts);
   const scope = "amuslate-tables/" + session.accountId + "/";
@@ -370,7 +384,7 @@ export function createTables(config, session, transport, isBusy) {
     arena.hidden = true;
     screen.replaceChildren();
     if (returning) {
-      root.prepend(label, toggle);
+      root.append(label, toggle);
       preferences.open = false;
     }
     chat.open = false;
@@ -398,8 +412,42 @@ export function createTables(config, session, transport, isBusy) {
         send(snapshot, "forfeit");
     }),
   );
-  root.append(label, toggle, notice, arena, list);
-  document.getElementById("lobbies").before(root);
+  const past = el("details"), historyTitle = el("summary"), results = el("div");
+  const inbox = el("details"), inboxTitle = el("summary"), threads = el("div");
+  const active = el("section"), activeTitle = el("h3");
+  active.append(activeTitle,list);
+  past.append(historyTitle,results);
+  inbox.append(inboxTitle,threads);
+  for (const panel of [active,past,inbox]) panel.className = "match-panel";
+  const hiddenResults = new Set();
+  const lastSeen = new Map(), unread = new Set();
+  let initialized = false;
+  function markRead() {
+    if (!chat.open || !current || !snapshot) return;
+    unread.delete(current);
+    inboxTitle.textContent="Messages by game"+(unread.size ? " · "+unread.size+" new" : "");
+    for(const b of threads.querySelectorAll("button"))
+      if(b.dataset.thread===current) b.textContent=b.textContent.replace(/^New · /,"");
+  }
+  chat.addEventListener("toggle",markRead);
+  try {
+    for (const id of JSON.parse(localStorage.getItem(scope+"hidden") || "[]")) hiddenResults.add(id);
+  } catch {}
+  function persist() {
+    try { localStorage.setItem(scope+"hidden", JSON.stringify([...hiddenResults])); }
+    catch { notice.textContent = "Results hidden for this session only."; }
+  }
+  const banner = el("div","","match-alert");
+  banner.hidden = true;
+  banner.setAttribute("role","status");
+  document.body.append(banner);
+  let timeout;
+  root.append(notice, arena, active, inbox, past, label, toggle);
+  const inviteBox = el("details","","match-panel");
+  inviteBox.append(el("summary","Start a match"));
+  form.before(inviteBox);
+  inviteBox.append(form,document.getElementById("picker-status"),document.getElementById("beta-bot"));
+  inviteBox.before(root);
   haptic.bind(toggle);
   async function call(data) {
     const r = await transport(config.origin + "/functions/v1/table", {
@@ -419,9 +467,14 @@ export function createTables(config, session, transport, isBusy) {
   }
   function notify(key, name, event = "Your turn") {
     if (seen.has(key)) return;
+    if (!initialized && !event.startsWith("Invitation")) { seen.add(key); return; }
     seen.add(key);
-    if (!alerts.checked) return;
     notice.textContent = event + " · " + name;
+    banner.replaceChildren(el("span",notice.textContent),button("Dismiss",()=>banner.hidden=true));
+    banner.hidden = false;
+    clearTimeout(timeout);
+    timeout = setTimeout(()=>banner.hidden=true,8000);
+    if (!alerts.checked) return;
     haptic.effect(10);
     try {
       if (Notification.permission === "granted")
@@ -458,6 +511,13 @@ export function createTables(config, session, transport, isBusy) {
       }
       if (!alive || token !== serial || current !== row.id) return;
       screen.replaceChildren(next);
+      if (data.game_slug === "yahtzee" && snapshot && snapshot.id === data.id) {
+        const count = state => Number(/^Roll ([0-3])\/3/.exec(state.info)?.[1]);
+        if (count(data) > 0 && (count(data) > count(snapshot) || data.turn !== snapshot.turn)) {
+          const board = next.querySelector(".library-game")?.shadowRoot || next;
+          animateRoll(board.querySelectorAll(".yt-die"));
+        }
+      }
     }
     data.last_message = row.last_message;
     snapshot = data;
@@ -466,12 +526,13 @@ export function createTables(config, session, transport, isBusy) {
       else if(localStorage.getItem(scope+"open")===row.id) localStorage.removeItem(scope+"open");
     } catch {}
     chat.hidden = !!data.bot;
+    markRead();
     transcript.replaceChildren(
       ...(data.messages || []).map((m) =>
         el("li", (m.mine ? "You" : row.opponent) + " · " + m.phrase),
       ),
     );
-    summary.textContent = "Match messages (" + transcript.children.length + ")";
+    summary.textContent = titles[data.game_slug] + " · " + row.opponent + " · Match messages (" + transcript.children.length + ")";
     for (const b of chat.querySelectorAll("button"))
       b.disabled = data.status !== "active";
     arena.lastElementChild.hidden = data.status !== "active";
@@ -506,14 +567,55 @@ export function createTables(config, session, transport, isBusy) {
         if (game.selectedIndex < 0 || game.selectedOptions[0]?.disabled)
           game.selectedIndex = [...game.options].findIndex((o) => !o.disabled);
       }
-      for (const u of updates)
+      if (!unified) for (const u of updates)
         if (["start", "move"].includes(u.kind))
           notify(u.match_id + "/" + u.version, "Connect Four");
+      const versionKey=JSON.stringify(data.rows.map(r=>[r.id,r.version,r.status,r.last_message,hiddenResults.has(r.id)]));
+      if(versionKey!==list.dataset.rendered){
       list.replaceChildren();
+      results.replaceChildren();
+      threads.replaceChildren();
+      let hiddenCount = 0, retryMessages=false;
+      const groups = new Map();
       for (const row of data.rows) {
         const item = el("div"),
           name = titles[row.game_slug];
         item.dataset.match = row.id;
+        const playing = row.status === "active" || row.status === "pending";
+        const previous = lastSeen.get(row.id);
+        lastSeen.set(row.id, {version:row.version, message:row.last_message});
+        if (row.last_message) {
+          if (initialized && previous?.message !== row.last_message) {
+            const detail = await call({action:"read",id:row.id}).catch(()=>null);
+            if(!detail) { retryMessages=true; lastSeen.set(row.id,{version:row.version,message:previous?.message}); }
+            if (!alive || token !== serial) return false;
+            if (detail?.messages?.some(m => !m.mine && (!previous?.message || Date.parse(m.sent_at)>Date.parse(previous.message)))) {
+              unread.add(row.id);
+              notify(row.id+"/msg/"+row.last_message,name,"Message from "+row.opponent);
+            }
+          }
+          if (!groups.has(name)) {
+            const group = el("section");
+            group.append(el("h4",name));
+            groups.set(name,group);
+            threads.append(group);
+          }
+          const thread = button((unread.has(row.id) ? "New · " : "")+row.opponent+" · "+new Date(row.last_message).toLocaleString(), async () => {
+            current=row.id;
+            snapshot=null;
+            await refresh();
+            if(current===row.id && snapshot) {
+              unread.delete(row.id);
+              chat.open=true;
+              summary.focus();
+            }
+          });
+          thread.dataset.thread=row.id;
+          groups.get(name).append(thread);
+        }
+        if (!playing && hiddenResults.has(row.id)) { hiddenCount++; continue; }
+        if (previous && row.version !== previous.version && row.status !== "pending")
+          notify(row.id+"/"+row.version,name,row.status==="active" ? "New move · "+row.opponent : "Match finished");
         if(row.status==='active' && row.turn===row.seat)item.classList.add('my-turn');
         item.append(
           el(
@@ -542,7 +644,24 @@ export function createTables(config, session, transport, isBusy) {
           if (row.status === "active" && row.turn === row.seat)
             notify(row.id + "/" + row.version, name);
         }
-        list.append(item);
+        if (!playing) item.append(button("Clear result",()=>{
+          hiddenResults.add(row.id);
+          persist();
+          void refresh();
+        }));
+        (playing ? list : results).append(item);
+      }
+      initialized=true;
+      activeTitle.textContent="Active matches ("+list.childElementCount+")";
+      if (!list.childElementCount) list.append(el("p","No active matches or invitations."));
+      historyTitle.textContent="Past matches ("+results.childElementCount+")";
+      if (hiddenCount) results.append(button("Restore cleared results ("+hiddenCount+")",()=>{
+        hiddenResults.clear(); persist(); void refresh();
+      }));
+      if (!results.childElementCount) results.append(el("p","No past matches."));
+      inboxTitle.textContent="Messages by game"+(unread.size ? " · "+unread.size+" new" : "");
+      if (!threads.childElementCount) threads.append(el("p","Open a match to send a message."));
+      list.dataset.rendered=retryMessages?"":versionKey;
       }
       const row = data.rows.find((x) => x.id === current);
       if (!row) close();
@@ -575,7 +694,7 @@ export function createTables(config, session, transport, isBusy) {
         current = row.id;
         snapshot = null;
       }
-      if (action === "move") seen.add(row.id + "/" + (row.version + 1));
+      if (["move","forfeit","accept"].includes(action)) seen.add(row.id + "/" + (row.version + 1));
       notice.textContent =
         action === "invite" && extra.player !== "Beta Test Bot"
           ? "Invitation sent."
@@ -624,6 +743,10 @@ export function createTables(config, session, transport, isBusy) {
     stop() {
       alive = false;
       serial++;
+      clearTimeout(timeout);
+      banner.remove();
+      inviteBox.before(form,document.getElementById("picker-status"),document.getElementById("beta-bot"));
+      inviteBox.remove();
       root.remove();
       game.length = 1;
       window.removeEventListener("online", reconnect);

@@ -153,6 +153,11 @@ html, body {
     .sc-row.locked { background:#EEEEEE; cursor:default; font-weight:900; }
     .dice-tray { height:84px; border:2px solid var(--ink-dark); border-radius:5px; padding:6px 10px; display:flex; align-items:center; justify-content:space-between; }
     .die-btn { width:48px; height:48px; border:2px solid var(--ink-dark); border-radius:6px; background:var(--ink-white); font-size:20px; font-weight:900; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+    .die-btn[data-die] { color:var(--ink-dark); height:62px; padding:2px; gap:2px; }
+    .die-btn .pip-face { display:grid; grid-template:repeat(3,1fr)/repeat(3,1fr); width:36px; height:36px; place-items:center; border-radius:4px; }
+    .pip-face i { width:8px; height:8px; background:currentColor; border-radius:50%; }
+    .die-btn small { font:800 10px/12px system-ui; }
+    #dice-row:has([data-die]) { gap:4px!important; }
     .die-btn.held { background:var(--ink-dark); color:var(--ink-white); }
     </style>
 <link rel="stylesheet" href="phone-dialogs.css">
@@ -401,11 +406,26 @@ function renderSuitSVG(suit, size=14) {
       sheet={}; logEntries=[]; yahtzeeBonus=0; rollsLeft=3; held=[false,false,false,false,false];
       rollDice();
     }
+function animateRoll(diceButtons) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (const die of diceButtons) {
+    if (die.getAttribute("aria-pressed") === "true") continue;
+    const face = die.querySelector("span");
+    // Only change the visible face. The settled value is always authoritative.
+    face?.animate?.([
+      {transform:"rotate(-25deg) scale(.78)", filter:"invert(1)", backgroundColor:"white", color:"black"},
+      {transform:"rotate(24deg) scale(.9)", filter:"none", backgroundColor:"white", color:"black"},
+      {transform:"rotate(-12deg) scale(.85)", filter:"invert(1)", backgroundColor:"white", color:"black"},
+      {transform:"none", filter:"none", backgroundColor:"white", color:"black"}
+    ], {duration:540, easing:"steps(3, end)"});
+  }
+}
     function rollDice(){
       if(rollsLeft<=0 || Object.keys(sheet).length===13) return;
       dice=dice.map((d,i)=>held[i]?d:(1+Math.floor(Math.random()*6)));
       rollsLeft--; triggerHaptic(14);
       render();
+      animateRoll(document.querySelectorAll("#dice-row .die-btn"));
     }
     function toggleHold(i){ if(rollsLeft===3) return; held[i]=!held[i]; triggerHaptic(1); render(); }
     function calcScore(cat, hand = dice){
@@ -475,6 +495,10 @@ function renderSuitSVG(suit, size=14) {
       return `<button type="button" class="sc-row ${locked?'locked':''}" ${locked?'disabled':''}
         onclick="pickCategory('${category}')"><span>${category}</span><span>${value}</span></button>`;
     }
+    function dieFace(value) {
+      const layout = ["", "5", "19", "159", "1379", "13579", "134679"];
+      return [...layout[value]].map(n => `<i style="grid-area:${Math.ceil(n/3)} / ${(n-1)%3+1}"></i>`).join("");
+    }
     function render(){
       const origin = document.activeElement;
       const dieIndex = origin.dataset.die;
@@ -489,7 +513,7 @@ function renderSuitSVG(suit, size=14) {
       document.getElementById('lower-table').innerHTML =
         LOWER.map(scoreRow).join('') +
         `<div class="sc-row locked"><span>GRAND TOTAL</span><span>${grandTotal()}</span></div>`;
-      document.getElementById('dice-row').innerHTML = dice.map((d,i)=>`<button data-die="${i}" aria-pressed="${held[i]}" aria-label="Die ${i+1}, ${d}" ${Object.keys(sheet).length===13?"disabled":""} class="die-btn ${held[i]?'held':''}" onclick="toggleHold(${i})"><span>${d}</span><span style="font-size:7px;">${held[i]?'HELD':'HOLD'}</span></button>`).join('');
+      document.getElementById('dice-row').innerHTML = dice.map((d,i)=>`<button data-die="${i}" aria-pressed="${held[i]}" aria-label="Die ${i+1}, ${d}" ${Object.keys(sheet).length===13?"disabled":""} class="die-btn ${held[i]?'held':''}" onclick="toggleHold(${i})"><span class="pip-face" aria-hidden="true">${dieFace(d)}</span><small>${held[i]?'HELD':'HOLD'}</small></button>`).join('');
       document.getElementById('rolls-left').textContent=`ROLLS LEFT: ${rollsLeft}`;
       document.getElementById('roll-btn').disabled = rollsLeft<=0;
       if (dieIndex !== undefined || scored) {
