@@ -113,7 +113,10 @@ def exercise(browser, width):
         find("#credentials [name=email]").fill(user+"@example.invalid")
         find("#credentials [name=password]").fill("fixture-only")
         find("#credentials [value=login]").click()
-        expect(find("#member")).to_be_visible()
+        if "#beta-admin" in page.url and user == "tester":
+            expect(find("#online-status")).to_contain_text("restricted")
+        else:
+            expect(find("#member")).to_be_visible()
     def fits():
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
     try:
@@ -152,19 +155,19 @@ def exercise(browser, width):
         assert any(k=="verify" and a["type"]=="recovery" for k,a in calls)
         page.goto(origin+"player.html")
         expect(find('#practice-table, #profile-form, a[href="#practice-table"]')).to_have_count(0)
-        expect(find(".console-shelf a")).to_have_count(30)
-        expect(find(".console-shelf .game-icon")).to_have_count(30)
-        expect(find(".console-shelf li:visible")).to_have_count(30)
+        expect(find(".console-shelf a")).to_have_count(31)
+        expect(find(".console-shelf .game-icon")).to_have_count(31)
+        expect(find(".console-shelf li:visible")).to_have_count(31)
         page.wait_for_function("""() => [...document.querySelectorAll('.console-shelf svg')]
             .every(icon => icon.getBBox().width > 0 && icon.getBBox().height > 0)""",timeout=5000)
         fits()
-        for index in [0,1,2,3,4,9,10,29]:
+        for index in [0,1,2,3,4,9,12,30]:
             find(".favorite-game").nth(index).click()
         page.get_by_role("button",name="Favorites",exact=True).click()
         expect(find(".console-shelf li:visible")).to_have_count(8)
         expect(find(".library-group:visible")).to_have_count(3)
         page.get_by_role("button",name="All games",exact=True).click()
-        expect(find(".console-shelf li:visible")).to_have_count(30)
+        expect(find(".console-shelf li:visible")).to_have_count(31)
         expect(find('#library a[href$="/tictactoe_v1.html"]')).to_be_visible()
         fits()
         page.goto(origin+"admin.html")
@@ -286,7 +289,8 @@ def exercise(browser, width):
             assert calls[-1][1]["p_answer"]==expected
             assert calls[-1][1]["p_comment"]=="A comment"
         question.update(kind="rating",choices=[])
-        find("#beta-link").click()
+        find("#account-link").click()
+        find("#beta-feedback summary").click()
         find("#beta-feedback select").select_option(label="Gameplay")
         find("#beta-feedback textarea").fill("A report")
         find("#beta-feedback button").click()
@@ -336,6 +340,7 @@ def exercise(browser, width):
         page.goto(origin+"matches.html#beta-admin")
         login("tester")
         expect(find("#online-status")).to_contain_text("restricted")
+        find("#account-link").click()
         expect(find(".round-one > summary")).to_contain_text("5/5 tasks · Rating saved · Complete")
         expect(find("#beta-admin")).to_be_hidden()
         find("#logout").click()
@@ -418,6 +423,7 @@ def exercise(browser, width):
         with page.expect_download() as download:
             page.get_by_text("Export CSV",exact=True).click()
         assert download.value.path().read_text()=="Identity,Email"
+        find("#account-link").click()
         find("#logout").click()
         expect(find(".admin-nav")).to_be_hidden()
         assert "private@example.invalid" not in page.content()

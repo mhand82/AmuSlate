@@ -15,6 +15,92 @@ footer{justify-content:space-between;margin:5px 18px 0}h1,h2,h3,p{margin:0}h1,h2
 .notepage{padding:16px 24px}.notepage .account{padding:10px 0;height:104px;border-top:3px double;border-bottom:1px solid;margin:8px 0;font:15px monospace}.notepage p{margin:6px 0;font:19px/1.2 Georgia}.talk{display:flex;gap:18px;align-items:center;height:175px}.talk strong{font: bold 16px Arial}.notepage button{flex:1;font-size:17px}
 
 .openingTurn>b{display:none}.openingTurn h2{margin:0;font-size:22px}.openingTurn p{line-height:1.08}.story .stats{padding-top:4px}.story .stats small{margin-bottom:1px}
+/* The website uses document flow. The offline console retains its fixed canvas. */
+body.web{--ink:#27231e;--paper:#fcf8ee;--line:#c8b99e;--rust:#743e25;--forest:#243e33;background:#f1eada;color:var(--ink);overflow:auto;font:16px/1.45 system-ui,sans-serif;user-select:text}
+.web main{position:relative;inset:auto;width:min(1080px,100%);height:auto;margin:0 auto;background:var(--paper);min-height:100dvh;overflow:visible;box-shadow:0 0 0 1px var(--line)}
+.web header,.web footer,.web .bar,.web .row,.web .flex{height:auto;min-height:50px;flex-wrap:wrap}
+.web header{border-bottom:1px solid var(--line);padding:8px 22px;letter-spacing:0;color:var(--rust)}
+.web header>strong{font:bold 19px Georgia;letter-spacing:0}.web header>div{display:flex;flex-wrap:wrap;gap:6px}
+.web header:not(.trailhead)>div>button:first-child,.web header:not(.trailhead)>div>button:nth-child(2){display:none}
+.web button,.web input{border:1px solid #93866d;border-radius:8px;background:#fffcf5;color:var(--ink);min-height:44px;height:auto;padding:10px 15px;font:650 15px/1.24 system-ui;touch-action:manipulation}
+.web button:hover:not(:disabled){border-color:var(--rust);box-shadow:inset 0 0 0 1px var(--rust)}
+.web button:focus-visible,.web input:focus-visible{outline:3px solid #ac5727;outline-offset:2px}
+.web .plain,.web header button:not(.solid){border-color:transparent;background:transparent;color:var(--rust)}
+.web .solid,.web .on,.web button.solid{color:white;background:var(--forest);border-color:var(--forest)}
+.web button:disabled{opacity:.56;text-decoration:line-through}
+.web .hero{height:auto;aspect-ratio:800/260;background:#211c18}.web .hero>svg:first-child{display:block;opacity:.94;filter:sepia(.33)}
+.web .hero .title{top:8%;left:2.5%;height:83%;width:48%}.web #moon{left:74%;width:12%;height:36%;top:6%;background:none;border:none;min-height:0}
+.web .label{margin:26px 4%;color:var(--rust)}.web .label:before,.web .label:after{border-color:var(--line)}
+.web .cards{margin:0 4%;gap:16px}.web .cards button{padding:22px 16px;font:bold 23px Georgia;box-shadow:0 3px 0 var(--line);align-items:center}.web .cards small{color:var(--rust);white-space:normal}
+.web .cards svg{flex:none}.web .cards path{fill:var(--forest)}.web .cards path[fill=white]{fill:white}
+.web footer{margin:24px 4%;border-top:1px solid var(--line);padding:12px 0}
+.web .pad,.web .notepage,.web .brief{padding:24px 4%!important}
+.web .bottom{position:static;margin:20px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.web .kit,.web .crewCard,.web .stand,.web .regionGrid button{height:auto;padding:16px;min-height:74px}.web .crewCard{min-height:150px}
+.web .bar>small{max-width:250px}.web .row>*{flex:1 1 120px}
+.web .trailhead .receipt{white-space:normal;text-align:left;font:600 14px/1.4 system-ui;flex:1}
+.web .route{padding:10px 3%;background:var(--forest);color:white;font-size:14px}
+.web .scene{height:auto;align-items:center;border:0;gap:3%;padding:22px 3% 14px}.web .glance{width:36%;height:auto;aspect-ratio:5/3;padding:0;border:0;background:#29241d;filter:sepia(.26)}
+.web .glance svg{display:block}.web .story{padding:0;min-width:0}.web .story h2{font:700 clamp(24px,3.4vw,36px)/1.12 Georgia}
+.web .story p,.web .story p span{font:18px/1.38 Georgia!important;margin:7px 0}.web .story p strong{display:inline-block;margin-top:5px;font:600 15px/1.4 system-ui!important;color:var(--rust)}
+.web .stats{flex-wrap:wrap;gap:8px 18px;padding:10px 0 0;border-color:var(--line);font-size:17px}
+.web .deck{padding:0 3% 24px}.web .order{height:auto;margin:8px 0}.web .order b{color:var(--rust)}.web .deck .bar{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.web .deck .bar button{padding:10px 14px}.web .deck .bar .solid{min-width:175px}
+.web .talk,.web .account,.web .result,.web .spread,.web .keepsake,.web .postcard{height:auto;min-height:0}.web .talk{padding:16px 0}.web .notepage .account{height:auto;line-height:1.45}
+.web .notepage .bar button{flex:1 1 110px}
+.web .shield{min-height:85dvh;padding:20px;text-align:center}
+.web .prompt{display:flex;gap:12px;align-items:center;margin:0 3% 16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 0}
+.web .prompt span{flex:1;font:17px/1.35 Georgia}.web .prompt b{display:block;color:var(--rust);margin-bottom:4px}
+.web .prompt button{color:var(--rust)}.web .prompt .solid{color:white}
+.web .introline{margin:22px 4% 0;font:20px/1.5 Georgia;text-align:center}
+.web .guide{max-width:800px;margin:0 auto}.web .guide .row button{text-align:left;font:700 19px Georgia;padding:20px}.web .guide small{line-height:1.5}
+.web .guide p{font:20px/1.5 Georgia;margin:14px 0}
+.web .guide .dialogue{display:flex;align-items:center;gap:20px}.web .guide .dialogue>div{width:120px;flex:none}
+.web .guide .step{display:block;color:var(--rust);margin:10px 0}
+.web .brief .bar{gap:10px}.web .brief .bar span{flex:1 1 200px}
+.web .pad input{max-width:100%;font-size:16px}.web .bar>*{max-width:100%}
+.web .pad>svg{max-width:100%;height:auto}
+.web .deck .center{height:auto!important;padding:12px!important}
+@media(max-width:800px){
+.web .scene{flex-direction:column;align-items:stretch;padding:14px 4%}.web .glance{width:100%;height:clamp(138px,46vw,260px);aspect-ratio:auto;margin-bottom:14px}
+.web .dots{display:none}.web .route{font-size:12px;gap:6px}.web .route span{flex:auto;text-align:center}
+.web .brief>div:first-of-type{flex-direction:column;gap:14px!important}.web .brief>div>div:first-child{width:100%!important}
+.web .bottom{flex-wrap:wrap}.web .bar.bottom small{max-width:none;flex:1 1 100%}
+.web .crewGrid,.web .columns,.web .result,.web .spread,.web .keepsake{grid-template-columns:1fr}.web .result .picture{width:100%}
+.web .regionGrid,.web .album,.web .fairGrid{grid-template-columns:1fr 1fr}
+.web .hero{height:205px;aspect-ratio:auto}.web .title{width:65%!important;left:4%!important}
+.web .cards{flex-direction:column;gap:10px}.web .cards button{padding:14px 18px;font-size:21px}.web .cards small{font-size:13px}
+.web .label{margin:16px 4%}.web header{padding:7px 4%;gap:6px}
+.web header:not(.trailhead)>span{order:3;flex:1 1 100%;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.web .trailhead .receipt{order:4;flex:1 1 100%;min-height:28px;padding:3px 0}.web .trailhead button{padding:9px}
+.web .stats{justify-content:space-between;gap:8px}.web .stats small{letter-spacing:0}
+.web .order{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:14px 0}.web .order b{grid-column:1/-1}
+.web .order:has(button:nth-of-type(4)){grid-template-columns:1fr 1fr}.web .order button{padding:9px 3px;font-size:14px;min-width:0}
+.web .deck .bar button{flex:1 1 28%;padding:9px 4px}.web .deck .bar .solid{flex:1 1 100%}
+.web .prompt{flex-wrap:wrap}.web .prompt span{flex:1 1 100%}.web .prompt button{flex:1}
+.web .talk{align-items:flex-start;height:auto;gap:12px}.web .talk>div:first-child{width:72px!important;height:94px!important}
+.web .notepage .account,.web .notepage .talk{height:auto}.web .notepage p{font-size:17px}
+.web .guide .dialogue>div{width:76px}.web .guide .dialogue p{font-size:17px}.web .guide .row>*{flex-basis:100%}
+.web .pad,.web .brief,.web .notepage{padding:14px 4%!important}.web h1{font-size:28px}.web h2{font-size:23px}
+.web .row:has(.crewCard){display:grid;grid-template-columns:minmax(0,1fr)}.web .crewCard{min-width:0;width:100%}.web .crewCard>div:first-child{width:80px!important;height:105px!important}
+.web .crewCard h3{font-size:18px}.web .crewCard span{font-size:14px}.web .crewCard small{font-size:11px}
+.web .flex{flex-wrap:wrap}.web .flex input{min-width:0;flex:1}.web .bar input{width:100%!important}.web .pad .bar{gap:8px}.web .bar .solid{flex:auto}
+.web .pad>div,.web .spread>div,.web .keepsake>div{max-width:100%;min-width:0}
+.web .pad>div svg{max-width:100%}.web .row .kit{min-width:115px}
+.web .hero .title{filter:drop-shadow(0 1px 3px black)}
+}
+@media(max-width:470px){.web .album{grid-template-columns:1fr}.web .regionGrid button{padding:8px}.web .notepage .bar button{font-size:15px}.web .deck .row .kit{flex:1 1 100%}.web .hero{height:176px}.web .stats div{flex:1 1 19%}}
+
+.guide .dialogue{display:flex;gap:16px;align-items:center}.guide .dialogue>div{width:94px;flex:none}.guide p{margin:10px 0}.guide .row button{height:auto;padding:10px}.guide small{text-transform:none;line-height:1.2}.guide h2{margin-top:6px}
+
+.web .trailmap{width:800px;max-width:100%;margin:0 auto}.web .trailmap button{padding:0;height:44px;width:44px}.pin{display:none}
+@media(max-width:800px){
+.web .garage-layout{grid-template-columns:minmax(0,1fr)!important}.garage-layout>div{min-width:0}
+.web .trailmap{height:auto!important;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding-bottom:12px}
+.web .trailmap svg{width:100%;height:auto}.web .trailmap .pin{display:block}
+.web .trailmap button,.web .trailmap small{position:static!important}.web .trailmap b{display:none}.web .trailmap small{flex-basis:100%;text-align:center}
+.web .siteinfo{flex-direction:column}.web .siteinfo>div{width:100%}
+}
 </style><main id="app"></main><script>
 const historyNotes=[
  ['Hollow Still','Up in the Smokies, a family has staked its winter money on one load. A Knoxville buyer will wait four days.','Tennessee had already restricted liquor sales before national Prohibition took effect in January 1920.'],
@@ -1387,7 +1473,16 @@ function fairPrint(e){
  return '<svg style="display:block" viewBox="0 0 740 140">'+b+'</svg>'
 }
 const $=id=>document.getElementById(id),app=$('app')
-function scale(){app.style.transform='translate(-50%,-50%) scale('+Math.min(innerWidth/800,innerHeight/480)+')'}
+const website=location.pathname.includes('/assets/games/')
+if(website&&document.body){
+ document.body.classList.add('web')
+ let lastScreen
+ new MutationObserver(()=>{
+  const next=screen==='play'&&v?screen+v.shift+(v.event?.title||'')+v.wait:screen
+  if(lastScreen!==next){lastScreen=next;window.scrollTo(0,0)}
+ }).observe(app,{childList:true})
+}
+function scale(){if(website)return;app.style.transform='translate(-50%,-50%) scale('+Math.min(innerWidth/800,innerHeight/480)+')'}
 onresize=scale;scale()
 function read(k,f=null){try{return JSON.parse(localStorage.getItem('trail280'+k))??f}catch{return f}}
 function save(k,x){try{localStorage.setItem('trail280'+k,JSON.stringify(x));return true}catch{return false}}
@@ -1409,7 +1504,7 @@ function home(){
  <text x="190" y="165" font-size="81" font-family="Georgia,serif" font-weight="1000" letter-spacing="5" stroke="white" stroke-width="2">TRAIL</text>
  <path d="M10 138l28 -7v14ZM370 138l-28 -7v14Z"/>
  <text x="190" y="209" font-size="14" font-family="monospace" font-weight="bold" letter-spacing="2">APPALACHIA ◆ 1920–33</text></svg><button id="moon" aria-label="Moon" onclick="moon()"></button></div>
- <div class="label">CHOOSE YOUR SIDE</div><div class="cards">${['Bootlegger','Revenuer','Versus'].map((s,i)=>btn('<svg width="44" height="44" viewBox="0 0 48 48" fill="#111">'+symbols[i]+'</svg><span>'+s+'<small>'+['SOLO · DELIVER','SOLO · PURSUE',portal?'ONLINE OR LOCAL':'TWO PLAYERS'][i]+'</small></span>',i===2?'versus()':'setup('+i+')')).join('')}</div>
+ ${portal?'<p class="introline">A grocer calls in a debt. A deputy gets a tip. Brother and sister are on opposite sides of the same mountain road.</p>':''}<div class="label">CHOOSE YOUR SIDE</div><div class="cards">${['Bootlegger','Revenuer','Versus'].map((s,i)=>btn('<svg width="44" height="44" viewBox="0 0 48 48" fill="#111">'+symbols[i]+'</svg><span>'+s+'<small>'+['SOLO · DELIVER','SOLO · PURSUE',portal?'ONLINE OR LOCAL':'TWO PLAYERS'][i]+'</small></span>',i===2?'versus()':'setup('+i+')')).join('')}</div>
  <footer>${btn("CAREER","career()","plain")}${btn('SCRAPBOOK','album()','plain')}${btn('RULES','rules(home)','plain')}${old?btn('RESUME '+old.g.shift,'resume()','plain'):''}${room&&location.protocol.startsWith('http')?btn('REJOIN ROOM','rejoin()','plain'):''}<b>BEST RUN · $${read('best',0)}</b></footer>`
 }
 const kitList=[[['Standard','12 jugs · $90 · 2 parts'],['Heavy haul','16 jugs · $55 · 1 part'],['Low profile','9 jugs · $120 · 4 parts']],[['Standard','20 lead · $100'],['Detective','50 lead · $70'],['Reserve','70 fuel · $145']]]
@@ -1592,12 +1687,56 @@ function consult(j=0){
  app.innerHTML=header('TRAIL NOTES · '+goal,'play()')+
  '<div class="notepage"><div class="bar"><h2>'+site(v,v.leg)[0]+'</h2><b>'+ev+'</b></div><div class="account"><b>'+esc(a?a.name:'Opening dispatch')+'</b> &nbsp; '+changes().join(' · ')+'<p>'+esc(aftermath())+'</p></div>'+
  '<div class="talk"><div style="height:146px;width:116px;flex:none">'+portrait(seat,n)+'</div><div><b>'+(v.crew[n].hp?person:'Crew notes')+' · '+label+'</b><p>“'+speech+'”</p><strong>'+(enc?plan:plan.map((x,k)=>choices[seat][k][x]).join(' · '))+'</strong></div></div>'+
- '<div class="bar">'+opts.map(([t],i)=>btn(enc?'Option '+(i+1):t,'consult('+i+')',j===i?'on':'')).join('')+btn(free?'Use this plan →':'Back to trail →',free?'draftPlan('+j+')':'play()','solid')+'</div><p style="font-size:15px;margin-top:9px">'+(free?'You can edit this plan before locking orders. ':enc?'Review options here. Decide on the trail. ':'Waiting for the other crew. ')+goal+' · '+(v.distance-v.miles)+' legs to '+site(v,8)[0]+' · Deadline '+v.limit+'</p></div>'
+ '<div class="bar">'+opts.map(([t],i)=>btn(enc&& !portal?'Option '+(i+1):t,'consult('+i+')',j===i?'on':'')).join('')+btn(free?'Use this plan →':'Back to trail →',free?'draftPlan('+j+')':'play()','solid')+'</div><p style="font-size:15px;margin-top:9px">'+(free?'You can edit this plan before locking orders. ':enc?'Review options here. Decide on the trail. ':'Waiting for the other crew. ')+goal+' · '+(v.distance-v.miles)+' legs to '+site(v,8)[0]+' · Deadline '+v.limit+'</p></div>'
 }
+function crewCall(){
+ const e=v.event,s=v.s,r=evidence()
+ if(e){
+ if(e.key==='checkpoint')return seat?'Isaac sees a hand reach under the seat. Which response counters a dash or a flash?':'Ruby sees a badge in the headlights. What can we afford to lose at this stop?'
+ if(e.key==='kin'||e.key==='county'||e.key==='bridge')return 'Both crews know these families. What happens if only one crew stays to help?'
+ if(e.task==='case'||e.key==='clues')return 'Mabel taps the ledger. “There’s a difference between a story and proof.” Which choice confirms a road?'
+ return 'Before you decide, ask how each option changes the next leg.'
+ }
+ if(v.wait)return 'The other crew is deciding. Read what changed while you wait.'
+ if(v.watch!=null)return 'A county car is posted on '+roads[v.watch]+'. Which road should we cover now?'
+ if(seat){
+ if(s.fuel<22||s.rig<25||s.stamina<20)return 'Low supplies could ground the patrol. Can we afford a refit?'
+ if(!r||r.old)return '“We’ve got a description and three roads. Want me to check the toll book?”'
+ return r.sure?'“We know where they were. Want to set a trap or follow the tracks?”':'“Someone may be planting tracks. Let’s check that report before we spend fuel.”'
+ }
+ if(s.rig<42)return '“Hear that knock? One bad rut could end this trip. Let’s talk repairs.”'
+ if(v.distance-v.miles>v.limit-v.shift+1)return '“The buyer won’t wait. Where can we make up time?”'
+ if(s.heat>=45)return '“Too many folks saw us. Can we spare a shift to cool off?”'
+ return '“Isaac knows the short road. Want me to show you the quieter way?”'
+}
+function mentor(){
+ const n=seat?0:1
+ return v.crew[n].hp?teams[seat][n][0].split(' ')[0]:'crew'
+}
+function invitation(){
+ if(!portal)return ''
+ return '<div class="prompt"><span><b>'+mentor()+' · '+(v.wait?'Field report':v.event?'At the scene':'Before you leave')+'</b>'+crewCall()+'</span>'+btn(v.wait?'Read report':'Talk to '+mentor(),'consult()')+(!v.event&&!v.wait?btn(v.shift===1?'Guide my first turn':'Review orders','walkthrough()','solid'):'')+'</div>'
+}
+function walkthrough(step=0){
+ if(v.wait||v.event||v.over)return play()
+ screen='guide'
+ let s=v.s,opts=advisor(),q=seat?'How do we find the car?':'How do we get paid?',end=site(v,8)[0],
+ context=seat?'The call came from '+site(v,v.leg)[0]+'. A low car could be carrying liquor, or a family’s winter coal. You have one patrol car. '+(evidence()?'Your latest report is in the Casebook.':'You have no confirmed road yet.'):'The storekeeper won’t extend another dollar of credit. There are '+s.jugs+' jugs under the blankets. Deliver just one to '+end+' before the buyer leaves.',
+ cost=seat?'A sweep uses fuel. Lead helps you make a stop. A checkpoint only catches the runner on the road you pick.':'Heat tells you how easy you are to catch. Rig is the condition of your car. If it breaks down, the buyer gets nothing.',
+ button=mode===2?'Lock orders':seat?'Start patrol':'Hit the road'
+ let [p,h,c,a]=draft
+ let effect=seat?'Budget '+[7,11,18][p]+' fuel and $'+[0,20,15,25][a]+'. '+orderHelp(1):a===2?'No travel this shift. Rest and lower heat. The deadline stays the same.':'Travel '+(p===2?'two legs':'one leg')+'. '+orderHelp(2)
+ app.innerHTML=header('TRAIL SCHOOL · '+(step+1)+' / 3','play()')+
+ '<div class="pad guide"><b class="step">'+roles[seat]+' · Shift '+v.shift+' of '+v.limit+' · '+(v.distance-v.miles)+' legs left</b><h2>'+[q,'What matters most this shift?','Read your orders aloud'][step]+'</h2>'+
+ (step===0?'<div class="dialogue"><div>'+portrait(seat,seat?0:1)+'</div><p>'+context+'</p></div><p>'+cost+'</p><p>'+(seat?'Make '+v.need+' successful stop'+(v.need>1?'s':'')+' or keep the shipment out of '+end+' through shift '+v.limit+'.':'Each extra jug earns $45. You have '+(v.limit-v.shift+1)+' shifts left, including this one.')+'</p>'+btn('Talk to '+mentor()+' →','walkthrough(1)','solid'):
+ step===1?'<p>'+crewCall()+'</p><div class="row">'+opts.map(([t,why],j)=>btn(t+'<small>'+why+'</small>','draftPlan('+j+');walkthrough(2)')).join('')+'</div><p>Pick one to preview. No time or supplies spent.</p>':
+ '<p><strong>'+draft.slice(0,4).map((x,k)=>choices[seat][k][x]).join(' · ')+'</strong></p><p>'+effect+'</p><p>'+orderHelp(3)+'</p><p>Change a row or choose <strong>'+button+'</strong> to commit. Read the report above the next scene to see what changed.</p>'+btn('Compare plans','walkthrough(1)')+' '+btn('Review on trail →','play()','solid'))+'</div>'
+}
+
 function trailHeader(){
  const a=notebook().last,d=changes()
  let message=a?a.name+'  ·  '+(d.slice(0,3).join(' · ')||(v.wait?'Waiting for reply':'Read report')):seat?'Find the runner · '+v.need+' stop'+(v.need>1?'s':'')+' needed':'Deliver a jug to '+site(v,8)[0]
- return '<header class="trailhead"><strong>'+roles[seat]+'</strong>'+btn(esc(message),'consult()','receipt')+btn('Ask crew','consult()','solid')+btn('Menu','menu()')+'</header>'
+ return '<header class="trailhead"><strong>'+roles[seat]+'</strong>'+btn(esc(message),'consult()','receipt')+btn(portal?'Trail notes':'Ask '+mentor(),'consult()','solid')+btn('Menu','menu()')+'</header>'
 }
 
 function submit(o){if(!net||!busy)rememberMove(o);if(net){if(busy){let id=net;let rev=id.rev;setTimeout(()=>{if(net===id&&net.rev===rev&&screen==='play')submit(o)},75);return}return send(o)}if(act(g,seat,o))sync(seat)}
@@ -1612,7 +1751,7 @@ function briefing(){
  goal=seat?'Keep the whiskey out of '+town+'. Make '+v.need+' successful stop'+(v.need===1?'':'s')+' or delay delivery past shift '+v.limit+'.':'Get at least one jug to '+town+' by the end of shift '+v.limit+'. A wreck or an exhausted crew ends the run.',
  how=seat?'Pick a road and set a Checkpoint. If the runner takes it, choose how to stop them. Work Leads instead to learn where they went. Higher lead improves your odds.':'Choose a road the patrol won’t guess. Steady travels one leg. Flat-Out travels two but draws attention. High heat makes you easier to catch.'
  app.innerHTML=header(roles[seat]+' · Opening story','takeRoad()')+
- '<div style="padding:17px 24px"><b>'+regions[v.region][0]+' · '+v.world.year+' · Prohibition</b><h1 style="margin:6px 0 12px">'+job+'</h1><div style="display:flex;gap:20px"><div style="width:300px;flex:none"><div style="height:177px;overflow:hidden">'+scene(seat?'station':'start',false,2)+'</div><p style="font:17px/1.25 Georgia;margin-top:10px">Federal law forbids hauling liquor for sale. In these hills, the people making it and the people hunting it can be kin.</p></div><div style="font:18px/1.28 Georgia">'+story+'<p style="margin:12px 0;font-weight:bold">'+goal+'</p><p style="font:16px/1.3 Arial">'+how+'</p></div></div><div class="bar" style="margin-top:14px;border-top:2px solid;padding-top:10px"><span>Both sides choose in secret. Orders resolve together.</span>'+btn(seat?'Plan patrol →':'Plan run →','takeRoad()','solid')+'</div></div>'
+ '<div class="brief" style="padding:17px 24px"><b>'+regions[v.region][0]+' · '+v.world.year+' · Prohibition</b><h1 style="margin:6px 0 12px">'+job+'</h1><div style="display:flex;gap:20px"><div style="width:300px;flex:none"><div style="height:177px;overflow:hidden">'+scene(seat?'station':'start',false,2)+'</div><p style="font:17px/1.25 Georgia;margin-top:10px">Federal law forbids hauling liquor for sale. In these hills, the people making it and the people hunting it can be kin.</p></div><div style="font:18px/1.28 Georgia">'+story+'<p style="margin:12px 0;font-weight:bold">'+goal+'</p><p style="font:16px/1.3 Arial">'+how+'</p></div></div><div class="bar" style="margin-top:14px;border-top:2px solid;padding-top:10px"><span>Choose privately. Both sides move together.</span>'+btn('Guide me','opened.add(briefKey());save(&quot;brief&quot;+seat,v.id);walkthrough()')+' '+btn(seat?'Plan patrol →':'Plan run →','takeRoad()','solid')+'</div></div>'
 }
 function orderHelp(k){
  let [p,h,c,a]=draft
@@ -1646,10 +1785,10 @@ function play(){
  app.innerHTML=trailHeader()+
  `<div class="bar route"><span>${clockLabel(v.shift,v.world.month).toUpperCase()} · ${v.shift}/${v.limit}</span><div class="dots">${places.map((x,j)=>(j?'<em></em>':'')+'<i style="background:'+(j<=v.leg?'white':'none')+'"></i>').join('')}</div><span>Trust · ${standing()}</span><span>LEG ${v.miles}/${v.distance} · ${weather[v.w].toUpperCase()}</span></div>
  <div class="scene"><button class="picture glance" aria-label="Enlarge illustration" onclick="field(${e?.at??v.leg},'play',${e?.person??null})">${picture()}<em>＋</em></button><div class="story ${!e&&!v.wait&&explain===-1?'openingTurn':''}"><b>${e?(e.tag|| (e.key==='blair'?'North Carolina · A hidden mechanic':e.person!=null?people[e.person][0]+' · '+people[e.person][1]:e.at?site(v,e.at)[0]:'Decision required')):v.wait?'Waiting':v.garage?.left?(v.garage.service===1?'Blair tune · '+v.garage.left+' drives left':'Blair spare · Ready'):hint+' · '+(seat?['Gather leads','Force a stop','Cover nearby roads'][draft[1]]:['Lower heat','Better bluff','Better dash'][draft[1]])}</b><h2>${e?.title||site(v,v.leg)[0]}</h2><p>${msg}</p><div class="stats">${stats}</div></div></div>
- <div class="deck">`+(e?`<div class="row">${e.opts.map(([title,sub,off],j)=>btn(title+'<small>'+sub+'</small>','submit('+j+')','kit',off)).join('')}</div><p class="center" style="font-size:15px;padding:0 8px">${(e.key==='county'?'<b>Sheriff '+sheriffs[v.world.town.law][0]+' · '+sheriffs[v.world.town.law][2]+'</b><br>':'')+(e.key==='kin'?'Both help for +15 stamina each. Help alone for 2 trust. Both leave and lose 2 meals each. Runner trust cuts patrol lead. Patrol trust raises runner heat.':e.detail|| (e.story!=null?(e.person!=null?'<b>'+site(v,e.at)[0]+' · '+(e.late?'A favor returned':'A new acquaintance')+'</b><br>“'+people[e.person][2]+'”':'<b>From the hills</b><br>'+site(v,e.at??e.story%7+1)[3]):e.key==='blair'?'<b>Hidden mechanic · Fictional cameo</b><br>Salvage makes this service free. Tuning starts now. The spare restores 15 rig if travel wear would disable your vehicle.':e.key==='bond'?'Loyal specialists need one shift off instead of two. Refusal gives a 40% chance they leave.':e.member!=null?'“'+teams[seat][e.member][4]+'”':e.task==='shared'||e.task==='reply'?'If both help, both get repairs. Helping alone earns trust. If neither helps, River Road suffers.':e.key==='guise'?'Inspired by agent Izzy Einstein. A correct guess lowers heat by 15 and earns the runner one trust.':e.key==='checkpoint'&&e.opts.length===5?'Spotlight adds 18 heat. Win against Chase, lose one jug to Search, or concede a stop to Question.':e.key==='checkpoint'?'Successful stops needed · '+v.marks+' / '+v.need+' · A seizure takes one jug.':e.task==='case'?'Lead improves stop odds. Audit for proof and +10 lead, gamble on testimony, earn trust or spend lead to cover another road.':'Choose one response. Check your report above for changes, then ask your crew for advice.'))}</p>`:v.wait?'<div class="center" style="height:172px;padding:20px"><h2>Waiting for '+esc(v.names[1-seat])+'…</h2><p style="font:19px Georgia;margin:14px">'+esc(aftermath())+'</p>'+btn('Review the trail','consult()')+'</div>':choices[seat].map((row,k)=>`<div class="order"><b>${labels[k]}</b>${row.map((x,j)=>btn(x,'explain='+k+';draft['+k+']='+j+';play()',draft[k]===j?'on':'',k===3&&disabled(j))).join('')}</div>`).join(''))+
+ ${invitation()}<div class="deck">`+(e?`<div class="row">${e.opts.map(([title,sub,off],j)=>btn(title+'<small>'+sub+'</small>','submit('+j+')','kit',off)).join('')}</div><p class="center" style="font-size:15px;padding:0 8px">${(e.key==='county'?'<b>Sheriff '+sheriffs[v.world.town.law][0]+' · '+sheriffs[v.world.town.law][2]+'</b><br>':'')+(e.key==='kin'?'Both help for +15 stamina each. Help alone for 2 trust. Both leave and lose 2 meals each. Runner trust cuts patrol lead. Patrol trust raises runner heat.':e.detail|| (e.story!=null?(e.person!=null?'<b>'+site(v,e.at)[0]+' · '+(e.late?'A favor returned':'A new acquaintance')+'</b><br>“'+people[e.person][2]+'”':'<b>From the hills</b><br>'+site(v,e.at??e.story%7+1)[3]):e.key==='blair'?'<b>Hidden mechanic · Fictional cameo</b><br>Salvage makes this service free. Tuning starts now. The spare restores 15 rig if travel wear would disable your vehicle.':e.key==='bond'?'Loyal specialists need one shift off instead of two. Refusal gives a 40% chance they leave.':e.member!=null?'“'+teams[seat][e.member][4]+'”':e.task==='shared'||e.task==='reply'?'If both help, both get repairs. Helping alone earns trust. If neither helps, River Road suffers.':e.key==='guise'?'Inspired by agent Izzy Einstein. A correct guess lowers heat by 15 and earns the runner one trust.':e.key==='checkpoint'&&e.opts.length===5?'Spotlight adds 18 heat. Win against Chase, lose one jug to Search, or concede a stop to Question.':e.key==='checkpoint'?'Successful stops needed · '+v.marks+' / '+v.need+' · A seizure takes one jug.':e.task==='case'?'Lead improves stop odds. Audit for proof and +10 lead, gamble on testimony, earn trust or spend lead to cover another road.':'Choose one response. Check your report above for changes, then ask your crew for advice.'))}</p>`:v.wait?'<div class="center" style="height:172px;padding:20px"><h2>Waiting for '+esc(v.names[1-seat])+'…</h2><p style="font:19px Georgia;margin:14px">'+esc(aftermath())+'</p>'+btn('Review the trail','consult()')+'</div>':choices[seat].map((row,k)=>`<div class="order"><b>${labels[k]}</b>${row.map((x,j)=>btn(x,'explain='+k+';draft['+k+']='+j+';play()',draft[k]===j?'on':'',k===3&&disabled(j))).join('')}</div>`).join(''))+
  `<div class="bar">${btn(draft[4]>=0?teams[seat][draft[4]][0].split(' ')[0]:'Crew','roster()',draft[4]>=0?'on':'')+btn('Map','mapPage()')+btn(seat?'Casebook':'Reports','board()')}${btn(v.world.records[0]?.shift===v.shift-1?'County ★':'County','gazette()')}${mode===2&&!net?btn('Hide','shield()'):''}<small>${!stored?'Save unavailable':net?net.code:mode!==2?'Stops '+v.marks+'/'+v.need:''}</small>${!e&&!v.wait?btn(mode===2?'Lock orders →':seat?'Start patrol →':'Hit the road →','submit(draft)','solid'):''}</div></div>`
 }
-function menu(){screen='menu';app.innerHTML=header('PAUSED','play()')+'<div class="pad"><h1>The Moonshine Trail</h1><br><p>'+(net?'Your opponent can still play. Rejoin from the title screen.':stored?'Your last turn is saved on this device.':'Storage unavailable. Leaving will lose this run.')+'</p><br>'+btn('Continue','play()','solid')+' '+btn('Opening story','briefing()')+' '+btn('Trail notes','consult()')+' '+btn('Title screen','home()')+'</div>'}
+function menu(){screen='menu';app.innerHTML=header('PAUSED','play()')+'<div class="pad"><h1>The Moonshine Trail</h1><br><p>'+(net?'Your opponent can still play. Rejoin from the title screen.':stored?'Your last turn is saved on this device.':'Storage unavailable. Leaving will lose this run.')+'</p><br>'+btn('Continue','play()','solid')+' '+btn('Opening story','briefing()')+' '+btn('Trail notes','consult()')+(!v.event&&!v.wait?' '+btn('Tutorial','walkthrough()'):'')+' '+btn('Title screen','home()')+'</div>'}
 function logs(page=0){screen='logs';app.innerHTML=header('FIELD JOURNAL','play()')+'<div class="pad"><h2>'+roles[seat]+' · Shift '+v.shift+'</h2>'+v.logs.slice(page,page+6).map(x=>'<div class="log">'+x.replace(/^(\d+) · /,(_,n)=>clockLabel(+n,v.world.month)+' · ')+'</div>').join('')+'<div class="bottom bar">'+btn('Newer','logs('+(page-6)+')','',!page)+btn('Older','logs('+(page+6)+')','',page+6>=v.logs.length)+'</div></div>'}
 function result(){
  let {winner,reason,score}=v.over
@@ -1676,7 +1815,7 @@ function mapPage(j=v.leg){
  if(v.route?.[7]==='gay')trail[7]=[585,84]
  let [place,kind,text,info]=site(v,j)
  app.innerHTML=header('TRAIL · '+clockLabel(v.shift,v.world.month).toUpperCase()+' '+v.world.year,'play()')+
- `<div style="position:relative;height:280px;background:#fff"><svg width="800" height="280">
+ `<div class="trailmap" style="position:relative;height:280px;background:#fff"><svg viewBox="0 0 800 280" width="800" height="280">
  <path fill="#ccc" d="M0 180L90 66 134 114 222 19 303 123 337 90 450 217 0 280Z"/>
  <path fill="#666" d="M0 224L84 133 118 166 181 99 204 132 229 100 290 174 337 136 412 235 0 280Z"/>
  <path fill="#fff" d="M0 261Q175 231 235 256T500 210L580 280H0Z"/>
@@ -1685,10 +1824,10 @@ function mapPage(j=v.leg){
  <text x="22" y="30" font-family="Georgia" font-style="italic" font-size="20">${regions[v.region][1]}</text>
  <text x="565" y="235" font-family="Georgia" font-style="italic" font-size="18">${regions[v.region][2]}</text><text x="394" y="31" font-family="monospace" font-size="15" font-weight="bold">${site(v,1)[0].toUpperCase()} → ${site(v,8)[0].toUpperCase()}</text>
  <path d="M${trail.join(' ')}" stroke="#fff" stroke-width="8" fill="none"/><path d="M${trail.join(' ')}" stroke="#111" stroke-width="3" stroke-dasharray="6 4" fill="none"/>
- <path d="M${trail.slice(0,v.leg+1).join(' ')}" stroke="#111" stroke-width="5" fill="none"/></svg>
- ${trail.map(([x,y],k)=>`<button style="position:absolute;left:${x-22}px;top:${y-22}px;border-radius:50%;${k===j?'outline:3px double #111;outline-offset:3px':''}" class="${k<=v.leg?'on':''}" onclick="mapPage(${k})">${k}</button>`).join('')}
+ <path d="M${trail.slice(0,v.leg+1).join(' ')}" stroke="#111" stroke-width="5" fill="none"/>${portal?trail.map(([x,y],k)=>`<g class="pin"><circle cx="${x}" cy="${y}" r="23" fill="${k===j?' #743e25':'#243e33'}"/><text x="${x}" y="${y+10}" text-anchor="middle" font-size="30" fill="white">${k}</text></g>`).join(''):''}</svg>
+ ${trail.map(([x,y],k)=>`<button aria-label="${k} · ${site(v,k)[0]}" style="position:absolute;left:${x-22}px;top:${y-22}px;border-radius:50%;${k===j?'outline:3px double #111;outline-offset:3px':''}" class="${k<=v.leg?'on':''}" onclick="mapPage(${k})">${k}</button>`).join('')}
  <b style="position:absolute;right:60px;top:90px">${site(v,8)[0]}</b><small style="position:absolute;right:12px;bottom:8px">Fictional route · tap a stop</small></div>
- <div class="bar" style="padding:10px 14px;border-top:2px solid;gap:14px"><button class="glance" style="width:216px;height:130px" onclick="field(${j},'map')">${plate(v.route?.[j]||'hollow')}<em>＋</em></button><div style="flex:1"><div class="bar"><h2>${j} · ${place}</h2><b>${v.leg===j?'You are here':j<v.leg?'Passed':'Ahead'}</b></div><p style="font-size:15px;margin-top:6px">${info}</p></div></div>`
+ <div class="bar siteinfo" style="padding:10px 14px;border-top:2px solid;gap:14px"><button class="glance" style="width:216px;height:130px" onclick="field(${j},'map')">${plate(v.route?.[j]||'hollow')}<em>＋</em></button><div style="flex:1"><div class="bar"><h2>${j} · ${place}</h2><b>${v.leg===j?'You are here':j<v.leg?'Passed':'Ahead'}</b></div><p style="font-size:15px;margin-top:6px">${info}</p></div></div>`
 }
 function picture(){
  let e=v.event,idx=e?.at??v.leg
@@ -1802,7 +1941,7 @@ function garageMenu(i){
  let [car,mod,job,alias]=plans[i],county=read('county',blankCounty()),j=campaign?county.next:2,a=era[j],old=county.cars[i+'-'+car],c=tasksByOffice[i*3+job]
  app.innerHTML=header('MOTOR POOL · '+roles[i].toUpperCase(),'setup(mode)')+`<div class="pad">
  <div class="bar">${btn('Single trip · 1924','campaign=false;garageMenu('+i+')',!campaign?'on':'')}${btn(county.next===8?'Series complete':'Chronicle · '+years[county.next]+' · '+(county.next+1)+'/8','campaign=true;garageMenu('+i+')',campaign?'on':'',county.next===8)}${mode===2?btn(roles[1-i]+' garage','garageMenu('+(1-i)+')'):''}${btn('Done','setup(mode)','solid')}</div>
- <div style="display:grid;grid-template-columns:310px 1fr;gap:22px;margin-top:12px"><div class="center">
+ <div class="garage-layout" style="display:grid;grid-template-columns:310px 1fr;gap:22px;margin-top:12px"><div class="center">
  <div class="bar">${btn('‹','plan('+i+',0,'+((car+5)%6)+')')}<strong>${motors[car][0]}</strong>${btn('›','plan('+i+',0,'+((car+1)%6)+')')}</div>
  ${autoPrint(car,286)}<input aria-label="Vehicle nickname" maxlength="14" placeholder="Name your car" value="${esc(alias||old?.name||'')}" oninput="plans[${i}][3]=this.value.trim();save('plans',plans)"><p style="font-size:15px;margin-top:9px">${motors[car][2]}</p><br><b>Car ${car+1}/6 · ${old?.trips||0} trips</b></div>
  <div><h2>${years[j]} · ${a[0]}</h2><p style="font-size:15px;min-height:80px;margin:4px 0">${a[1]} <strong>${a[2]}</strong></p>

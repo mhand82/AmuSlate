@@ -28,7 +28,7 @@ jobs:
           from playwright.sync_api import sync_playwright
           root=Path('web-portal/dist').resolve()
           paths=sorted(set(re.findall(r'href="(assets/games/[^"]+\.html)"',(root/'player.html').read_text())))
-          assert len(paths)==30, len(paths)
+          assert len(paths)==31, len(paths)
           from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
           from functools import partial
           from threading import Thread
@@ -46,7 +46,12 @@ jobs:
                       try:
                           page.goto(f'http://127.0.0.1:{server.server_port}/{path}',wait_until='load',timeout=15000)
                           page.screenshot(path=f'audit/{i:02}-{Path(path).stem}-{w}x{h}-initial.png')
-                          if path.endswith('/tidebreak.html'):
+                          if path.endswith('/moonshine-trail.html'):
+                              page.get_by_text('Bootlegger',exact=False).last.click()
+                              page.get_by_text('Start run',exact=False).click()
+                              page.get_by_text('Plan run',exact=False).click()
+                              page.locator('.order').first.wait_for(timeout=4000)
+                          elif path.endswith('/tidebreak.html'):
                               page.get_by_text('Play computer',exact=True).click(timeout=4000)
                               page.get_by_text('Shuffle',exact=True).click(timeout=4000)
                               page.get_by_text('Start battle',exact=True).click(timeout=4000)
@@ -57,7 +62,11 @@ jobs:
                           page.screenshot(path=f'audit/{i:02}-{Path(path).stem}-{w}x{h}-play.png')
                           entry['geometry']=page.evaluate("""() => ({document:[document.documentElement.scrollWidth,document.documentElement.scrollHeight], candidates:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>100&&r.height>100&&getComputedStyle(e).display!=='none'}).slice(0,20).map(e=>{const r=e.getBoundingClientRect();return {tag:e.tagName,id:e.id,cls:String(e.className),width:r.width,height:r.height,ratio:r.width/r.height,scroll:[e.scrollWidth,e.scrollHeight],client:[e.clientWidth,e.clientHeight]}}),quitLabels:[...document.querySelectorAll('button')].map(e=>e.textContent.trim()).filter(t=>/quit|menu|setup/i.test(t))})""")
                           assert not re.search(r'\b(undefined|NaN)\b',page.locator('body').inner_text(),re.I)
-                          if path.endswith('/tidebreak.html'):
+                          if path.endswith('/moonshine-trail.html'):
+                              page.locator('.trailhead').get_by_text('Menu',exact=True).click()
+                              page.get_by_text('Title screen',exact=True).click()
+                              page.get_by_text('LIBRARY',exact=True).click()
+                          elif path.endswith('/tidebreak.html'):
                               page.locator('#fresh').click(timeout=4000)
                               page.get_by_text('Back',exact=True).click(timeout=4000)
                               page.locator('#fresh').click(timeout=4000)
@@ -78,7 +87,7 @@ jobs:
               browser.close()
           Path('audit/report.json').write_text(json.dumps(report,indent=2))
           print(f'Captured {len(report)} game/viewport cases')
-          assert len(report)==150 and all(r.get('quit') and not r.get('error') and not r['errors'] for r in report)
+          assert len(report)==len(paths)*5 and all(r.get('quit') and not r.get('error') and not r['errors'] for r in report)
           PY
       - uses: actions/upload-artifact@v4
         if: always()
