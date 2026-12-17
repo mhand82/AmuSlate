@@ -34,6 +34,20 @@ async function serve(req,env) {
     if (action==='verify') return data.state==='ready' ? message(null,204,setCookie(access,3600)) : message(null,403);
     return message(JSON.stringify(data),response.status,{'Content-Type':'application/json'});
   }
+  if (path==='/trail') {
+    const access=cookie(req,cookieName);
+    if (req.method!=='POST' || req.headers.get('Origin')!==origin ||
+        req.headers.get('Content-Type')!=='application/json' || !access) return message(null,403);
+    const raw=await req.text();
+    if (raw.length>1024) return message(null,413);
+    const result=await fetch(backend+'/functions/v1/moonshine',{
+      method:'POST', redirect:'manual',signal:AbortSignal.timeout(15000),
+      headers:{'Content-Type':'application/json','x-beta-assertion':assertion,Authorization:'Bearer '+access},
+      body:raw
+    });
+    if (result.status>=300 && result.status<400) return message(null,502);
+    return message(await result.text(),result.status,{'Content-Type':'application/json'});
+  }
   if (!['GET','HEAD'].includes(req.method)) return message(null,405);
   if (path==='/welcome') return message(welcome,200,{'Content-Type':'text/html; charset=utf-8',
     'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self' "+backend+"; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"});

@@ -250,6 +250,7 @@ const offers=['The grocer will donate supplies to families on the road. A patrol
 
 function schedule(g){
  countySchedule(g)
+ if(g.world&&g.kin==null){g.kin=pick(kinStories.length);g.tasks.unshift('kin')}
  if(g.distance>8&&g.miles>=6+10*(g.crossroads||0)&&g.miles<g.distance){
  g.crossroads=(g.crossroads||0)+1
  g.tasks.push('bond0','bond1')
@@ -282,6 +283,7 @@ const incidents=[
  ['The sick ward','The county nurse is out of beds. The church hall needs blankets before nightfall.','Haul bedding','Find a doctor']]
 function task(g){
  let key=g.tasks.shift(),[b,r]=g.stats
+ if(key==='kin')return familyPrompt(g,0)
  if(['townA','townB','fair0','fair1','hearing','folk'].includes(key))return extraTask(g,key)
  if(key==='guise'){
  event(g,1,'guise','A face in the crowd','The hotel is full. Pick a cover for your deputy. Each brings a different reward if the runner guesses wrong.',[['Violinist','+24 lead'],['Grocer','+3 meals'],['Conductor','+2 patrol trust']])
@@ -520,6 +522,7 @@ function act(g,i,o){
  }
  if(i!==e.i||!Number.isInteger(o)||!e.opts[o]||e.opts[o][2])return false
  let key=e.key,reason
+ if(key==='kin'){familyChoice(g,i,o);return true}
  if(e.town){extraAct(g,e,o);return true}
  if(key==='fair'){fairMove(g,o);return true}
  if(key==='fairEnd'){finish(g);return true}
@@ -1163,6 +1166,32 @@ function endFair(g,won,why,skip=false){
  event(g,i,'fairEnd',won?'You won!':'So close',why+' '+outcome,[['Return to trail','Continue']])
  g.event.fair=n;g.event.detail='Play again any time at the county fair on the title screen.';g.event.graphic={}
 }
+const brothers=['Kevin Trotter','Dean Trotter']
+const kinStories=[
+ ['The old homeplace','A storm tore the roof off the house where the Trotter brothers grew up. Their mother needs two pairs of hands.','Mend the roof','The brothers work shoulder to shoulder until the rain lets up.'],
+ ['The orchard fence','A chestnut limb took down the fence at the family orchard. The cows are in the windfalls again.','Reset the rails','Kevin sets the posts. Dean strings the wire, just like their father taught them.'],
+ ['Sunday dinner','Two chairs sit empty at the Trotter table. Their mother has set out the good china for the first time in a year.','Sit down','For one supper, nobody mentions what either brother does for a living.']
+]
+function familyPrompt(g,i){
+ const [title,story,action]=kinStories[g.kin]
+ event(g,i,'kin',title,story+' '+(i?'Dean, do you put the case aside?':'Kevin, can the delivery wait?'),[
+ [action,'−5 stamina',g.stats[i].stamina<=5],[i?'Stay on duty':'Keep driving',i?'+10 lead':'−10 heat']])
+ g.event.tag=brothers[i]+' · '+(i?'Revenuer':'Moonshiner')
+ g.event.detail='Choose in secret. Both stay and each gets 20 stamina. One stays and wins 2 trust. Both leave and each loses two meals.'
+}
+function familyChoice(g,i,o){
+ if(!i){g.kinVote=o;return familyPrompt(g,1)}
+ let a=g.kinVote,b=o,[k,d]=g.stats,[title,,,reunion]=kinStories[g.kin],outcome
+ if(a)k.heat=clamp(k.heat-10);else k.stamina-=5
+ if(b)d.lead=clamp(d.lead+10);else d.stamina-=5
+ if(!a&&!b){for(let s of g.stats)s.stamina=clamp(s.stamina+20);outcome=reunion+' Both gain 20 rest.'}
+ else if(a&&b){for(let s of g.stats)s.meals=Math.max(0,s.meals-2);outcome='Neither brother came home. Two meals go cold on each side.'}
+ else{trust(g,a?-2:2);outcome=(a?'Dean':'Kevin')+' came home alone. The neighbors remember. Two trust earned.'}
+ delete g.kinVote
+ press(g,title,outcome)
+ g.world.snapshot.unshift({shift:g.shift,at:g.leg,place:'Trotter family',title,first:a?'Kevin drove on':'Kevin stayed',second:b?'Dean stayed on duty':'Dean stayed home',msg:outcome})
+ finish(g)
+}
 function scene(key='start',wide=false,day=2){
  let seed=831,rand=n=>(seed=seed*16807%2147483647)%n
  const rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join(''),K='#111',W='#fff',G='#666',L='#ccc'
@@ -1273,7 +1302,7 @@ function plate(id,person=null,phase=1,weather=0){
  b+=g(13,217,1,r(12,0,6,68)+r(119,0,6,68)+r(0,0,137,31,W)+r(2,2,133,27)+text(69,21,Math.min(16,202/A[0].length),A[0],W))
  }
  if(person!=null){
- let n=person,hat=[1,3,5,7,8,10,11,13,14].includes(n),face=[1,4,7,10,13,15].includes(n)?M:S
+ let n=person,hat=[1,3,5,7,8,10,11,13,14,16,17].includes(n),face=[1,4,7,10,13,15].includes(n)?M:S
  let head=path('M-135 83L-117 17 -42 -14 -33 -59 29 -59 34 -19 102 8 134 84Z',K,W,4)+path('M-38 -28L2 55 36 -26 9 -48Z',W)+path('M-45 -38L-76 3 -46 8 -63 25 -7 80 0 57ZM38 -33L71 -1 48 9 66 24 5 76 0 56Z',M,W,2)+path('M-10 -7L9 -7 3 3 10 32 1 51 -7 31 -4 3Z')+
  c(-4,-101,69,K)+(!hat?c(-53,-64,33)+c(40,-57,27):'')+
  path('M-48 -130Q-3 -173 40 -136L49 -87 35 -42 20 -26 -1 -23 -34 -51 -48 -94Z',face,K,4)+
@@ -1290,12 +1319,14 @@ function plate(id,person=null,phase=1,weather=0){
  if(n===5)head+=path('M-88 24L66 82H99L-78 11Z',S,K,3)+text(-70,65,13,'MAIL',W)
  if(n===7)head+=g(5,45,.9,r(-52,-24,104,64,S)+r(-48,-20,96,56)+c(0,8,26,W)+c(0,8,21)+c(-5,3,8,M)+c(-9,0,3,W))
  if(n===2)head+=path('M-55 20L-10 33 40 19V89H-55Z',W,K,4)+rep(5,j=>l('M-48 '+(38+j*6)+'l38 7 43 -9',K,1.2))+text(-3,59,22,'♫')
+ if(n===16)head+=path('M-76 -132Q-86 -178 -19 -188Q39 -194 68 -145L94 -135 36 -126 -15 -139Z',M,W,3)+rep(8,j=>l('M'+(-56+j*13)+' -164l10 22',K,2))+path('M-38 -59Q-5 -18 35 -54L19 -20 -7 -12 -37 -41Z',M,K,2)+path('M-12 -57Q-3 -70 21 -57L31 -48 3 -54 -21 -46Z')+path('M-71 8L-17 51 10 20 50 3 25 82H-32Z',S,K,3)+rep(6,j=>l('M'+(-34+10*j)+' 50v28',M,2))
+ if(n===17)head+=path('M-32 -96H-6V-80H-32ZM12 -96H38V-80H12ZM-6 -91H12','none',K,3)+l('M-25 -90l8 6M16 -91l7 6',W,3)+l('M-56 -148L52 -148',W,5)
  if(n===8||n===14)head+=path('M-66 -137L-60 -167Q-22 -203 40 -180L68 -146 55 -132Z',M,W,3)+rep(6,j=>l('M'+(-48+17*j)+' -174l15 36',S,2))+path('M-72 -135L79 -137 43 -118H-49Z',K,W,2)+path('M-57 0L-44 32H28L42 -4 55 2 47 84H-56L-70 4Z',M,W,2)+l('M-42 48H34V73H-42Z',W,2)
  if(n===9)head+=path('M-75 -134Q-65 -210 33 -184L69 -136 83 -94 39 -115 -3 -140 -67 -111Z',S,K,3)+rep(13,j=>l('M'+(-47+j*7)+' -170l29 33',M,1.5))+path('M-58 -25Q4 25 49 -19L46 8 -2 32 -66 0Z',W,K,3)+c(0,17,9,M)
  if(n===10)head+=g(0,-144,1,l('M-82 -7H74',S,9)+[-27,25].map(x=>c(x,0,22,W)+c(x,0,17,K)+c(x,0,12,M)+l('M'+(x-6)+' 6l10 -12',W,3)).join(''))
  if(n===11||n===15)head+=l('M-39 -29C-73 44 50 47 31 -25',W,5)+c(39,14,13,W)+c(39,14,8,M)+r(-62,16,28,29,W)+r(-51,19,6,22)+r(-59,27,22,6)
  if(n===12)head+=path('M-73 -110Q-87 -179 -13 -191Q51 -201 64 -122L20 -144 -6 -139Z',K,W,3)+l('M-72 -132L46 -157',S,7)+g(41,-160,1,c(0,0,15,W)+c(0,0,9,M))
- if(n===12||n===13||n===14)head+=g(58,26,.7,path('M0 -28L10 -14 28 -13 19 2 22 23 0 16 -20 23 -17 4 -28 -15 -9 -14Z',W,K,2)+c(0,0,11,K)+c(0,0,7,W))
+ if(n===12||n===13||n===14||n===17)head+=g(58,26,.7,path('M0 -28L10 -14 28 -13 19 2 22 23 0 16 -20 23 -17 4 -28 -15 -9 -14Z',W,K,2)+c(0,0,11,K)+c(0,0,7,W))
  b+=g(116,220,.99,head)
  }
  return '<svg viewBox="0 0 480 288" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">'+b+'</svg>'
@@ -1352,7 +1383,7 @@ function scale(){app.style.transform='translate(-50%,-50%) scale('+Math.min(inne
 onresize=scale;scale()
 function read(k,f=null){try{return JSON.parse(localStorage.getItem('trail280'+k))??f}catch{return f}}
 function save(k,x){try{localStorage.setItem('trail280'+k,JSON.stringify(x));return true}catch{return false}}
-let mode=0,tier=1,kits=[0,0],names=['Runner','Marshal'],seat=0,g,v,draft=[1,1,0,0,-1],screen='',returnTo,hidden=false,haptic=read('h',true),net=null,busy=false,stored=true
+let mode=0,tier=1,kits=[0,0],names=brothers.slice(),seat=0,g,v,draft=[1,1,0,0,-1],screen='',returnTo,hidden=false,haptic=read('h',true),net=null,busy=false,stored=true
 const esc=s=>String(s).replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';')
 const btn=(s,a,c='',off=false)=>`<button class="${c}" onclick="${a}" ${off?'disabled':''}>${s}</button>`
 const header=(s='',a='home()')=>`<header><strong>◩ AMUSLATE</strong><span>${s}</span><div>${btn('HAPTICS '+(haptic?'ON':'OFF'),'toggle(this)')}${btn('↻ REFRESH','flash()')}${a?btn('‹ BACK',a):''}</div></header>`
@@ -1370,18 +1401,18 @@ function home(){
  <text x="190" y="165" font-size="81" font-family="Georgia,serif" font-weight="1000" letter-spacing="5" stroke="white" stroke-width="2">TRAIL</text>
  <path d="M10 138l28 -7v14ZM370 138l-28 -7v14Z"/>
  <text x="190" y="209" font-size="14" font-family="monospace" font-weight="bold" letter-spacing="2">APPALACHIA ◆ 1920–33</text></svg><button id="moon" aria-label="Moon" onclick="moon()"></button></div>
- <div class="label">CHOOSE YOUR SIDE</div><div class="cards">${['Bootlegger','Revenuer','Two players'].map((s,i)=>btn('<svg width="44" height="44" viewBox="0 0 48 48" fill="#111">'+symbols[i]+'</svg><span>'+s+'<small>'+['SOLO · DELIVER','SOLO · PURSUE','VERSUS · LOCAL'][i]+'</small></span>','setup('+i+')')).join('')}</div>
+ <div class="label">CHOOSE YOUR SIDE</div><div class="cards">${['Bootlegger','Revenuer','Versus'].map((s,i)=>btn('<svg width="44" height="44" viewBox="0 0 48 48" fill="#111">'+symbols[i]+'</svg><span>'+s+'<small>'+['KEVIN TROTTER','DEAN TROTTER',portal?'ONLINE OR LOCAL':'TWO PLAYERS'][i]+'</small></span>',i===2?'versus()':'setup('+i+')')).join('')}</div>
  <footer>${btn("CAREER","career()","plain")}${btn('SCRAPBOOK','album()','plain')}${btn('RULES','rules(home)','plain')}${old?btn('RESUME '+old.g.shift,'resume()','plain'):''}${room&&location.protocol.startsWith('http')?btn('REJOIN ROOM','rejoin()','plain'):''}<b>BEST RUN · $${read('best',0)}</b></footer>`
 }
 const kitList=[[['Standard','12 jugs · $90 · 2 parts'],['Heavy haul','16 jugs · $55 · 1 part'],['Low profile','9 jugs · $120 · 4 parts']],[['Standard','20 lead · $100'],['Detective','50 lead · $70'],['Reserve','70 fuel · $145']]]
 function setup(m){
  screen='setup';mode=m
  let players=m===2?[0,1]:[m]
- app.innerHTML=header('THE MOONSHINE TRAIL')+`<div class="pad"><div class="bar"><h2>${m===2?'Pass & play':roles[m]+' · Solo'}</h2>${btn(regions[region][0]+' · '+distance+' legs ▾','tripSettings()')+(m===2&&!portal?btn('Two devices →','lobby()'):'')}</div>`+players.map(i=>`<div class="flex" style="margin-top:10px"><b>${roles[i]}</b><input aria-label="${roles[i]} name" maxlength="12" value="${esc(names[i])}" oninput="names[${i}]=this.value"></div><div class="row">${kitList[i].map(([k,d],j)=>btn(k+'<small>'+d+'</small>','kits['+i+']='+j+';setup(mode)','kit '+(kits[i]===j?'on':''))).join('')}</div>`).join('')+(m===2?'':`<br><b>Opponent difficulty</b><div class="row">${['Beginner','Intermediate','Pro'].map((x,i)=>btn(x,'tier='+i+';setup(mode)',i===tier?'on':'')).join('')}</div><p>${m?'Predict the runner’s route. Match it with a checkpoint to force a stop.':'Get at least one jug to the city. Each intact jug pays $45.'}</p>`)+`<div class="bar bottom">${btn('Garage · '+(campaign?years[read('county',blankCounty()).next]+' series':'1924 trip'),'garageMenu(mode===1?1:0)')}<small>${read('game')?'Starting replaces your saved run':'Saves automatically on this device'}</small>${btn('Start run →','start()','solid')}</div></div>`
+ app.innerHTML=header('THE MOONSHINE TRAIL')+`<div class="pad"><div class="bar"><h2>${m===2?'Pass & play':roles[m]+' · Solo'}</h2>${btn(regions[region][0]+' · '+distance+' legs ▾','tripSettings()')+(m===2?btn(portal?'Play online':'Two devices →','lobby()'):'')}</div>`+players.map(i=>`<div class="flex" style="margin-top:10px"><b>${roles[i]}</b><input aria-label="${roles[i]} name" maxlength="16" value="${esc(names[i])}" oninput="names[${i}]=this.value"></div><div class="row">${kitList[i].map(([k,d],j)=>btn(k+'<small>'+d+'</small>','kits['+i+']='+j+';setup(mode)','kit '+(kits[i]===j?'on':''))).join('')}</div>`).join('')+(m===2?'':`<br><b>Opponent difficulty</b><div class="row">${['Beginner','Intermediate','Pro'].map((x,i)=>btn(x,'tier='+i+';setup(mode)',i===tier?'on':'')).join('')}</div><p>${m?'Predict the runner’s route. Match it with a checkpoint to force a stop.':'Get at least one jug to the city. Each intact jug pays $45.'}</p>`)+`<div class="bar bottom">${btn('Garage · '+(campaign?years[read('county',blankCounty()).next]+' series':'1924 trip'),'garageMenu(mode===1?1:0)')}<small>${read('game')?'Starting replaces your saved run':'Saves automatically on this device'}</small>${btn('Start run →','start()','solid')}</div></div>`
 }
 function start(){
  let n=names.map((s,i)=>s.trim()||roles[i])
- if(mode!==2)n[1-mode]=['Beginner','Intermediate','Pro'][tier]+' AI'
+ if(mode!==2)n[1-mode]=brothers[1-mode]
  g=fresh(n,tier,kits,region,distance)
  let last=read('lastTrip')
  g.route=journey(region,last?.start)
@@ -1471,6 +1502,7 @@ function mapPage(j=v.leg){
 }
 function picture(){
  let e=v.event,idx=e?.at??v.leg
+ if(e?.key==='kin')return plate(seat?'depot':'hollow',16+seat,1,v.w)
  if(e?.town)return dispatchArt(e)
  if(e?.key==='blair')return bench()
  if(e?.key==='guise')return plate('club',2,(v.shift-1)%3,v.w)
@@ -1480,6 +1512,7 @@ function picture(){
  return plate(v.route[idx],e?.person,(v.shift-1)%3,v.w)
 }
 function field(j,origin='play',n=null){
+ if(v.event?.key==='kin'&&origin==='play')return brotherCard(seat)
  if(v.event?.key==='blair'&&origin==='play')return workshopCard()
  if(v.event?.member!=null&&origin==='play')return roster()
  screen='field'
@@ -1519,12 +1552,13 @@ function postcard(k){
  `<div class="spread"><div><div class="print">${plate(id,n,phase,w)}</div><div class="bar" style="margin-top:12px">${btn('‹ Prev','postcard('+(k-1)+')','',!k)}<b>Appalachia · Dry years</b>${btn('Next ›','postcard('+(k+1)+')','',k+1===list.length)}</div></div><div><b>${a?a[1]:'On the trail'}</b><h2>${a?a[0]:place}</h2><p>${a?'“'+a[2]+'”':words}</p><hr><b>${a?place:'Local history'}</b><p>${history}</p></div></div>`
 }
 let region=0,distance=8
-function tripSettings(){
+function tripSettings(online=false){
+ let destination=online?'lobby()':'setup(mode)'
  screen='settings'
- app.innerHTML=header('PLAN THE JOURNEY','setup(mode)')+`<div class="pad"><div class="bar"><h2>Choose your territory</h2><b>${campaign?years[read('county',blankCounty()).next]:'October 1924'}</b></div><div class="regionGrid">${regions.map(([state,a,b,city],j)=>btn(state+'<small>'+city+'</small>','region='+j+';tripSettings()','kit '+(region===j?'on':''))).join('')}</div>
- <b>Length · nine landmarks per route</b><div class="row">${[8,20,40].map((d,j)=>btn(['Midnight Run','Mountain Run','Prohibition Campaign'][j]+'<small>'+d+' legs · '+(1.5*d)+' shifts</small>','distance='+d+';tripSettings()','kit '+(distance===d?'on':''))).join('')}</div>
+ app.innerHTML=header('PLAN THE JOURNEY',destination)+`<div class="pad"><div class="bar"><h2>Choose your territory</h2><b>${campaign&&!online?years[read('county',blankCounty()).next]:'October 1924'}</b></div><div class="regionGrid">${regions.map(([state,a,b,city],j)=>btn(state+'<small>'+city+'</small>','region='+j+';tripSettings('+online+')','kit '+(region===j?'on':''))).join('')}</div>
+ <b>Length · nine landmarks per route</b><div class="row">${[8,20,40].map((d,j)=>btn(['Midnight Run','Mountain Run','Prohibition Campaign'][j]+'<small>'+d+' legs · '+(1.5*d)+' shifts</small>','distance='+d+';tripSettings('+online+')','kit '+(distance===d?'on':''))).join('')}</div>
  <p>${regions[region][2]} · ${regions[region][1]} to ${regions[region][3]}. ${distance===8?'One successful stop wins.':'Way stations resupply both sides. Patrol needs '+(distance===20?3:6)+' successful stops.'}</p>
- <div class="bar bottom">${btn('Career ledger','career(1)')}${btn('Use this journey →','setup(mode)','solid')}</div></div>`
+ <div class="bar bottom">${online?'<b>Online · Standard equipment</b>':btn('Career ledger','career(1)')}${btn('Use this journey →',destination,'solid')}</div></div>`
 }
 function roster(){
  screen='crew'
@@ -1629,6 +1663,25 @@ function afterTrail(n){
  else c.future=n?'The old rivals meet again at a dirt track. One drives, the other keeps time.':'The two crews hang a hand-painted sign over a shared repair shop.'
  save('county',c);archive(3)
 }
+function versus(){
+ if(portal)return onlineLobby()
+ mode=2
+ screen='versus'
+ app.innerHTML=header('VERSUS · THE TROTTER BROTHERS')+familyPage()+`<div class="bottom bar">${btn('Pass & play','setup(2)','solid')}${btn('Two devices','lobby()')}</div>`
+}
+function familyPage(){
+ return `<div class="pad"><div class="bar"><h2>One family. Two sides of the law.</h2><b>Appalachia · 1924</b></div><div class="row">${brothers.map((x,i)=>btn('<div style="height:135px;width:115px">'+plate(i?'depot':'hollow',16+i,1).replace('0 0 480 288','9 8 204 265')+'</div><div><b>'+(i?'Revenuer':'Moonshiner')+'</b><h3>'+x+'</h3><small>'+(i?'Build a case and stop the run.':'Deliver the cargo before time runs out.')+'</small></div>','brotherCard('+i+')','crewCard')).join('')}</div></div>`
+}
+function brotherCard(i){
+ let back=screen==='play'?'play()':'versus()'
+ app.innerHTML=header('THE TROTTER BROTHERS',back)+`<div class="spread"><div><div class="print">${plate(i?'depot':'hollow',16+i,1)}</div><div class="bar" style="margin-top:12px"><b>Fictional trail story</b>${btn('Meet '+brothers[1-i],'brotherCard('+(1-i)+')')}</div></div><div><b>${i?'Federal revenuer':'Moonshiner'}</b><h2>${brothers[i]}</h2><p>${i?'Dean knows every bend his brother learned as a boy. His badge gets doors opened, but a neighbor’s trust is harder to earn.':'Kevin learned the mountain roads hauling apples with his brother. These days the load is different, and Dean is the man looking for him.'}</p><hr><p>${i?'“I promised Ma I’d get Kevin home. I never said which car he’d ride in.”':'“Dean knows every road I know. Good thing he never could tell when I was bluffing.”'}</p></div></div>`
+}
+function onlineLobby(){
+ mode=2;screen='lobby';net=null
+ app.innerHTML=header('VERSUS · ONLINE')+familyPage()+`<div style="padding:0 24px"><div class="bar">${btn('Host as Kevin','connect(0)','solid')}<input id="code" autocomplete="off" autocapitalize="characters" aria-label="Room code" style="width:190px;text-transform:uppercase" maxlength="8" placeholder="Room code">${btn('Join as Dean','connect(1)','solid')}${btn('Pass & play','setup(2)')}</div>
+ <div class="bar" style="margin-top:10px">${btn('Host route · '+regions[region][0]+' · '+distance+' legs ▾','tripSettings(true)')}${read('room')?btn('Rejoin '+esc(read('room').code),'rejoin()'):''}</div>
+ <p style="font-size:15px;margin-top:10px" id="err" role="status">Use separate beta accounts. Share the eight-character code privately. Enter it to join or recover your seat. Rooms expire after seven days without a move.</p></div>`
+}
 let moonCount=0,garage=null
 function moon(){
  if(++moonCount===3||read('blair')){
@@ -1721,25 +1774,27 @@ function bench(){
  </svg>`
 }
 function lobby(){
+ if(portal)return onlineLobby()
  screen='lobby';mode=2
  app.innerHTML=header('TWO DEVICES','setup(2)')+'<div class="pad"><h1>Local network</h1><br>'+(location.protocol==='file:'?'<p>Use the multiplayer package to run the included Node server. Open its address on both devices using the same trusted Wi-Fi network. Pass & play works here offline.</p>':'<p>Open this same address on both devices. The host runs the cargo. The second player joins as the Revenuer.</p><br><input id="nick" maxlength="12" placeholder="Your name"><div class="row">'+btn('Host as Bootlegger','connect(0)','solid')+'<input id="code" maxlength="6" placeholder="Room code">'+btn('Join as Revenuer','connect(1)')+'</div><p>Host route · '+regions[region][0]+' · '+distance+' legs. Both use standard equipment.</p><br><p id="err"></p>')+'</div>'
 }
 async function api(body){
- let res=await fetch('/trail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(6000)})
- if(!res.ok)throw Error((await res.json()).error)
+ let res=await fetch('/trail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(18000)})
+ if(!res.headers.get('content-type')?.includes('application/json'))throw Error('Sign in to the beta again and rejoin your room.')
+ if(!res.ok)throw Error((await res.json()).error||'Room unavailable.')
  return res.json()
 }
 async function connect(i){
  if(busy)return
- busy=true
+ busy=true;if($('err'))$('err').textContent='Connecting…'
  try{
- let data=await api({op:i?'join':'host',region,distance,name:$('nick').value,code:$('code').value.trim().toUpperCase()})
+ let data=await api({op:i?'join':'host',region,distance,name:$('nick')?.value,code:$('code').value.trim().toUpperCase()})
  if(screen!=='lobby')return
  stored=save('room',data);begin(data)
  }catch(e){if($('err'))$('err').textContent=e.message}finally{busy=false}
 }
 function rejoin(){begin(read('room'))}
-function begin(data){net=data;mode=2;seat=net.i;net.rev=-1;screen='play';app.innerHTML='<div class="shield">Connecting…</div>';setTimeout(()=>send(),10)}
+function begin(data){v=null;net=data;mode=2;seat=net.i;net.rev=-1;screen='play';app.innerHTML='<div class="shield">Connecting…</div>';setTimeout(()=>send(),10)}
 async function send(o){
  if(busy||!net)return
  let room=net;busy=true
@@ -1748,15 +1803,15 @@ async function send(o){
  if(room!==net)return
  if(data.rev===net.rev)return
  net.rev=data.rev
- if(!data.v){screen='room';app.innerHTML=header('LOCAL NETWORK')+'<div class="pad center"><br><h2>Waiting for the Revenuer</h2><br><p>Join from another device with this room code</p><br><h1>'+net.code+'</h1></div>';return}
+ if(!data.v){screen='room';app.innerHTML=header(portal?'ONLINE VERSUS':'LOCAL NETWORK')+'<div class="pad center"><br><h2>Waiting for the Revenuer</h2><br><p>Share the code with a second player. Choose Versus and join as Dean.</p><br><h1>'+esc(net.code)+'</h1></div>';return}
  v=data.v;region=v.region;distance=v.distance;draft=[1,1,0,0,-1]
  if(v.over)save('room',null)
  if(['room','play','error'].includes(screen))play()
  }catch(e){
  if(net!==room)return
- screen='error';net.rev=-1;app.innerHTML=header('LOCAL NETWORK')+'<div class="pad"><p>'+esc(e.message)+'</p><br>'+btn('Reconnect','send()')+'</div>'
+ screen='error';net.rev=-1;app.innerHTML=header(portal?'ONLINE VERSUS':'LOCAL NETWORK')+'<div class="pad"><p>'+esc(e.message)+'</p><br>'+btn('Reconnect','send()')+'</div>'
  }finally{busy=false}
 }
-setInterval(()=>{if(net&&screen!=='error'&&!busy)send()},1100)
+setInterval(()=>{if(net&&screen!=='error'&&!busy&&!document.hidden&&!(v?.over&&net.rev>0))send()},portal?3500:1100)
 if(location.hash==='#blair'){save('blair',true);tribute()}else home()
 </script></html>

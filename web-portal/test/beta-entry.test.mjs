@@ -52,3 +52,22 @@ test('reject stale, mismatched, unlinked or unavailable sessions without serving
   t.mock.method(globalThis,'fetch',async()=>{throw Error()});
   assert.equal((await get(game,cookie)).status,503);
 });
+
+test('only the signed-in beta origin can forward trail turns',async t=>{
+ const request=(from=origin,cookie='__Host-amuslate=verified.token.example')=>
+  gate.fetch(new Request(origin+'/trail',{method:'POST',body:'{"op":"host"}',
+    headers:{...headers,Origin:from,Cookie:cookie,'Content-Type':'application/json'}}),env);
+ let calls=0;
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+   calls++;
+   assert.ok(url.endsWith('/functions/v1/moonshine'));
+   assert.equal(options.headers.Authorization,'Bearer verified.token.example');
+   assert.equal(options.headers['x-beta-assertion'],'test-assertion');
+   return Response.json({i:0});
+ });
+ assert.equal((await request('https://other.invalid')).status,403);
+ assert.equal((await request(origin,'')).status,403);
+ assert.equal(calls,0);
+ assert.deepEqual(await (await request()).json(),{i:0});
+ assert.equal(calls,1);
+});
